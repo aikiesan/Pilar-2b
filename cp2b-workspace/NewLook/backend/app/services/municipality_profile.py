@@ -30,6 +30,9 @@ LAND_GROUPS: tuple[str, ...] = (
 )  # fmt: skip
 HERD_VARIABLES: tuple[str, ...] = ("bovino", "galinaceos_total", "suino_total")
 TOP_CROPS = 6
+# PAM serves coffee as a total and again by variety: the varieties are parts of
+# the total, so ranking them beside it would count the same tonnes twice.
+PAM_PARTS = frozenset({"pam_cafe_em_grao_arabica", "pam_cafe_em_grao_canephora"})
 CENSUS_YEAR = 2022
 
 _HISTORY_SOURCE = "ibge_censo_historico"
@@ -209,6 +212,8 @@ def load_land(cur, ibge: str) -> dict | None:
 def shape_production(crop_rows: list[dict], herd_rows: list[dict]) -> dict | None:
     best: dict[str, float] = {}
     for r in crop_rows:
+        if r["variable"] in PAM_PARTS:
+            continue
         if r["value"] is not None and float(r["value"]) > 0:
             best[r["variable"]] = max(best.get(r["variable"], 0.0), float(r["value"]))
     crops = [{"key": k, "t": v} for k, v in sorted(best.items(), key=lambda kv: -kv[1])[:TOP_CROPS]]

@@ -206,3 +206,14 @@ def test_map_city_label_comes_from_the_reference_city():
     assert kinds["city"] == "Itaberá · 48 km"
     assert "neighbour" not in kinds
     assert kinds["self"] == "Itararé"
+
+
+def test_production_counts_coffee_once_not_its_varieties_again():
+    # PAM serves coffee as a total and by variety (Patrocínio, MG: 105,109 t twice).
+    crops = [{"variable": v, "year": 2023, "value": t} for v, t in [
+        ("pam_soja_em_grao", 152100), ("pam_cafe_em_grao_total", 105109),
+        ("pam_cafe_em_grao_arabica", 105109), ("pam_cafe_em_grao_canephora", 900),
+        ("pam_milho_em_grao", 88500),
+    ]]  # fmt: skip
+    keys = [c["key"] for c in mp.shape_production(crops, [])["crops"]]
+    assert keys == ["pam_soja_em_grao", "pam_cafe_em_grao_total", "pam_milho_em_grao"]
