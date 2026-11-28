@@ -186,7 +186,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"{code}: {e}", file=sys.stderr)
     with open(args.out, "w", encoding="utf-8") as f:
         f.write(render_sheet(profiles))
-    print(f"{len(profiles)}/{len(codes)} maps → {args.out}")
+    print(f"{len(profiles)}/{len(codes)} maps -> {args.out}")
     return 0 if len(profiles) == len(codes) else 1
 
 
