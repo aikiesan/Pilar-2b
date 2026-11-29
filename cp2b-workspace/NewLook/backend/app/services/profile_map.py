@@ -128,7 +128,7 @@ class Feature:
     x: float  # label anchor, screen coordinates
     y: float
     area: float
-    kind: str  # self | neighbour | other
+    kind: str  # self | member | neighbour | other
     bw: float | None = None  # screen bbox width; None = unknown (label goes inside)
     top: float | None = None  # screen bbox top and bottom
     bottom: float | None = None
@@ -158,6 +158,7 @@ def place_labels(
     w=MAP_W,
     h=MAP_H,
     city: dict | None = None,
+    reserve_corners: bool = True,
 ) -> list[dict]:
     """Where labels go, and which ones fit.
 
@@ -176,13 +177,17 @@ def place_labels(
     - neighbours are placed by descending area and tried at their point, then
       18 and 36 px above and below; a neighbour with no free spot keeps its shape
       and is named in the page text, not on the map;
-    - the scale bar corner is reserved too, and labels never run off the frame.
+    - the scale bar corner is reserved too, and labels never run off the frame;
+    - members (the region map, PR 5b) come after self and before neighbours, by
+      descending area, tried like neighbours. `reserve_corners=False` frees the
+      capital and inset corners, which the region map does not draw.
     """
-    reserved = [
-        (w - 200, 0, w, 50),  # capital label, top right
-        (0, h - 230, 225, h),  # state inset, bottom left
-        (w - 190, h - 50, w, h),  # scale bar, bottom right
-    ]
+    reserved = [(w - 190, h - 50, w, h)]  # scale bar, bottom right
+    if reserve_corners:
+        reserved += [
+            (w - 200, 0, w, 50),  # capital label, top right
+            (0, h - 230, 225, h),  # state inset, bottom left
+        ]
     placed: list[tuple[float, float, float]] = []  # centre x, y, width
 
     def free(cx, cy, lw):
@@ -228,6 +233,17 @@ def place_labels(
                 )
                 placed.append((cx, y, lw))
                 city_code = str(city["ibge_code"])
+                break
+    members = sorted((f for f in features if f.kind == "member"), key=lambda f: -f.area)
+    for f in members:
+        text = _text(f, self_uf)
+        lw = len(text) * NEIGHBOUR_CHAR_W
+        cx = min(max(f.x, lw / 2 + 4), w - lw / 2 - 4)
+        for dy in NEIGHBOUR_OFFSETS:
+            cy = f.y + dy
+            if free(cx, cy, lw) and clear(cx, cy, lw):
+                labels.append({"text": text, "x": round(cx), "y": round(cy), "kind": "member"})
+                placed.append((cx, cy, lw))
                 break
     neighbours = sorted(
         (f for f in features if f.kind == "neighbour" and f.ibge_code != city_code),
