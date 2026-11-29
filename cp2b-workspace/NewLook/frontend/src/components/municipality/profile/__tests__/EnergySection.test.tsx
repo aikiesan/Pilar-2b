@@ -84,3 +84,13 @@ describe('EnergySection', () => {
     expect(screen.queryByText(/GWh/)).toBeNull()
   })
 })
+
+it('links a stat that has an address (the rank to the state ranking)', () => {
+  const stats = [
+    { label: 'No estado', value: '164º de 645', href: '/municipalities/ranking/sp' },
+    { label: 'Em eletricidade', value: '≈ 36,9 GWh/ano' },
+  ]
+  render(<EnergySection hook={{ ...hook, stats }} pending={null} steps={steps} />)
+  expect(screen.getByRole('link', { name: '164º de 645' })).toHaveAttribute('href', '/municipalities/ranking/sp')
+  expect(screen.queryByRole('link', { name: '≈ 36,9 GWh/ano' })).toBeNull()
+})

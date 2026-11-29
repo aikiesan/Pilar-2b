@@ -7,6 +7,7 @@ Reference: docs/superpowers/specs/2026-11-28-perfil-municipal-seo/build_mock.py
 import pytest
 
 from app.services.profile_map import (
+    MAP_H,
     Feature,
     Proj,
     frame_from_bbox,
@@ -245,3 +246,26 @@ def test_city_label_in_a_reserved_corner_is_dropped_and_the_neighbour_label_retu
     labels = place_labels(feats, "MG", city=_city(640, 530))
     assert not [lb for lb in labels if lb["kind"] == "city"]
     assert "Patos de Minas" in {lb["text"] for lb in labels if lb["kind"] == "neighbour"}
+
+
+# PR 5b: the region map labels many members and has no inset or capital label.
+def _member(code, name, x, y, area=1.0):
+    return Feature(code, name, "SP", x, y, area, "member")
+
+
+def test_member_kind_is_labelled():
+    feats = [_member("1", "Itapeva", 300, 200, 5), _member("2", "Itaberá", 500, 350, 3)]
+    labels = place_labels(feats, "SP")
+    assert [lb["kind"] for lb in labels] == ["member", "member"]
+    assert {lb["text"] for lb in labels} == {"Itapeva", "Itaberá"}
+
+
+def test_corners_reserved_by_default():
+    feats = [_member("1", "Taquarivaí", 40, MAP_H - 60)]
+    assert place_labels(feats, "SP") == []
+
+
+def test_corners_free_when_not_reserved():
+    feats = [_member("1", "Taquarivaí", 40, MAP_H - 60)]
+    labels = place_labels(feats, "SP", reserve_corners=False)
+    assert [lb["text"] for lb in labels] == ["Taquarivaí"]

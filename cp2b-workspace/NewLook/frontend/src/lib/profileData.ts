@@ -25,7 +25,7 @@ export interface MapShape {
   d: string
   inScope?: boolean
 }
-export type MapLabelKind = 'self' | 'self_outside' | 'neighbour' | 'city' | 'other'
+export type MapLabelKind = 'self' | 'self_outside' | 'member' | 'neighbour' | 'city' | 'other'
 export interface MapLabel {
   text: string
   x: number
@@ -124,7 +124,8 @@ function city(v: unknown): CityRef | null {
   return o && ibge && name ? { ibge, name, km: num(o.km) } : null
 }
 
-function shape(v: unknown, withScope = false): MapShape | null {
+/** One outline from the API (`ibge_code`, `name`, `d`, optional `uf`); also the region map's. */
+export function mapShapeFrom(v: unknown, withScope = false): MapShape | null {
   const o = obj(v)
   const ibge = str(o?.ibge_code)
   const name = str(o?.name)
@@ -135,9 +136,10 @@ function shape(v: unknown, withScope = false): MapShape | null {
   return out
 }
 
-const LABEL_KINDS: readonly MapLabelKind[] = ['self', 'self_outside', 'neighbour', 'city', 'other']
+const LABEL_KINDS: readonly MapLabelKind[] = ['self', 'self_outside', 'member', 'neighbour', 'city', 'other']
 
-function label(v: unknown): MapLabel | null {
+/** One map label from the API; also the region map's (kind `member`). */
+export function mapLabelFrom(v: unknown): MapLabel | null {
   const o = obj(v)
   const text = str(o?.text)
   const x = num(o?.x)
@@ -161,9 +163,9 @@ function mapFrom(v: unknown): ProfileMap | null {
   const points = obj(o.points)
   return {
     viewbox,
-    self: shape(o.self),
-    neighbours: present(arr(o.neighbours).map((n) => shape(n, true))),
-    others: present(arr(o.others).map((n) => shape(n))),
+    self: mapShapeFrom(o.self),
+    neighbours: present(arr(o.neighbours).map((n) => mapShapeFrom(n, true))),
+    others: present(arr(o.others).map((n) => mapShapeFrom(n))),
     states: present(
       arr(o.states).map((s) => {
         const so = obj(s)
@@ -171,7 +173,7 @@ function mapFrom(v: unknown): ProfileMap | null {
         return so && d ? { uf: str(so.uf) ?? '', d } : null
       }),
     ),
-    labels: present(arr(o.labels).map(label)),
+    labels: present(arr(o.labels).map(mapLabelFrom)),
     points: { self: point(points?.self), nearestCity: point(points?.nearest_city) },
     scale: { km, px },
   }

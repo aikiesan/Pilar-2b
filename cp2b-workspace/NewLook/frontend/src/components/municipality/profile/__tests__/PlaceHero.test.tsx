@@ -65,4 +65,14 @@ describe('PlaceHero', () => {
     expect(screen.getByText('17.983')).toBeInTheDocument()
     expect(screen.getByText('Itapeva')).toBeInTheDocument()
   })
+
+  it('links a chip that has an address, and keeps the others as text', () => {
+    const chips = [
+      { label: 'Região imediata', value: 'Itapeva', href: '/municipalities/region/itapeva-sp' },
+      { label: 'Código IBGE', value: '3521705' },
+    ]
+    render(<PlaceHero {...props} chips={chips} />)
+    expect(screen.getByRole('link', { name: 'Itapeva' })).toHaveAttribute('href', '/municipalities/region/itapeva-sp')
+    expect(screen.queryByRole('link', { name: '3521705' })).toBeNull()
+  })
 })

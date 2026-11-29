@@ -14,6 +14,7 @@ import type { ProfileInset, ProfileMap } from '@/lib/profileData'
 const LABEL_CLASS: Record<ProfileMap['labels'][number]['kind'], string> = {
   self: 'fill-white text-[17px] font-bold',
   self_outside: 'fill-terra-700 stroke-paper-raised text-[17px] font-bold dark:fill-terra-300',
+  member: 'fill-ink stroke-paper-raised text-[13px] font-semibold',
   neighbour: 'fill-ink stroke-paper-raised text-[13px]',
   city: 'fill-ink stroke-paper-raised text-[13px]',
   other: 'fill-ink-muted text-[11px]',

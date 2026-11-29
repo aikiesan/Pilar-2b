@@ -36,7 +36,8 @@ export default function PlaceHero({
   heading: string
   answer: string | null
   facts: HeroFact[]
-  chips: { label: string; value: string }[]
+  /** A chip with `href` links its value (the immediate region to its page). */
+  chips: { label: string; value: string; href?: string }[]
   actions: { mapHref: string; mapLabel: string; compareHref: string | null; compareLabel: string }
   /** "Not your municipality?" search, under the chips. */
   search?: ReactNode
@@ -68,7 +69,15 @@ export default function PlaceHero({
               {chips.map((chip) => (
                 <div key={chip.label} className="flex gap-1.5 border border-line bg-paper-raised px-2 py-1">
                   <dt className="text-ink-muted">{chip.label}</dt>
-                  <dd className="font-semibold text-ink">{chip.value}</dd>
+                  <dd className="font-semibold text-ink">
+                    {chip.href ? (
+                      <Link href={chip.href} className="underline underline-offset-2 hover:text-terra-700">
+                        {chip.value}
+                      </Link>
+                    ) : (
+                      chip.value
+                    )}
+                  </dd>
                 </div>
               ))}
             </dl>

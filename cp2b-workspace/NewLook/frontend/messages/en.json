@@ -2924,7 +2924,8 @@
       "n3_label": "Mobilisable · N3",
       "n3_kept": "{percent} reaches the accessible level",
       "sector_label": "Main sector",
-      "sector_share": "{percent} of the accessible methane"
+      "sector_share": "{percent} of the accessible methane",
+      "rank_link": "See the {state} ranking"
     },
     "composition": {
       "heading": "Where the methane comes from",
@@ -3734,6 +3735,50 @@
         "question": "Who to co-digest with?",
         "answer": "Crosses agricultural with livestock biomass: where the two sit side by side."
       }
+    }
+  },
+  "region_page": {
+    "breadcrumb": "{name} region",
+    "eyebrow": "Immediate region · {state}",
+    "heading": "{name} region ({uf})",
+    "stats": {
+      "count": "Municipalities",
+      "population": "Inhabitants",
+      "n4": "Methane (N4) per year",
+      "n4_unit": "Nm³ of CH₄ per year",
+      "n4_missing": "{count, plural, one {# municipality without data} other {# municipalities without data}}"
+    },
+    "map_title": "Map of the {name} immediate region ({uf}) and the municipalities around it",
+    "map_scale": "{km} km",
+    "table": {
+      "caption": "The municipalities of the {name} region",
+      "name": "Municipality",
+      "population": "Population",
+      "n4": "N4 methane (Nm³/year)",
+      "rank": "Rank in {uf}"
+    },
+    "meta": {
+      "title": "{name} region ({uf}): municipalities, population and biogas potential | CP2b",
+      "description": "The {count} municipalities of the {name} immediate region ({uf}): map, population and biogas (methane) potential of each, with its rank in the state, according to CP2b."
+    }
+  },
+  "ranking_page": {
+    "breadcrumb": "{uf} ranking",
+    "eyebrow": "State ranking · biogas potential",
+    "heading": "Biogas potential ranking of the municipalities of {state}",
+    "lede": "The {count} municipalities of {state} with potential calculated by CP2b, from the most to the least methane per year (N4 scenario). Tied municipalities share the rank.",
+    "table": {
+      "position": "Rank",
+      "name": "Municipality",
+      "region": "Immediate region",
+      "n4": "N4 methane (Nm³/year)",
+      "population": "Population"
+    },
+    "no_data_heading": "No CP2b data",
+    "no_data_lede": "{count, plural, one {# municipality without calculated potential, outside the ranking.} other {# municipalities without calculated potential, outside the ranking.}}",
+    "meta": {
+      "title": "Biogas potential ranking of the municipalities of {state} | CP2b",
+      "description": "The municipalities of {state} ({uf}) ordered by the biogas potential (methane per year) calculated by CP2b, with each one's immediate region and population."
     }
   }
 }

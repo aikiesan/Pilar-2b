@@ -3,6 +3,7 @@ import { CATALOG_SECTORS, allResidueParams } from '@/data/residueCatalog'
 import { MAP_ANALYSES_ENABLED, METHOD_PAGES_ENABLED } from '@/lib/featureFlags'
 import { municipalityDirectory } from '@/lib/municipalityDirectory'
 import { municipalityIndex } from '@/lib/municipalityIndex'
+import { RANKING_UFS, rankingPath, regionPath, regionsFrom } from '@/lib/regionIndex'
 
 const BASE_URL = 'https://cp2b.unicamp.br/pilar2b'
 
@@ -61,6 +62,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: 'monthly' as const,
       priority: 0.6,
       lastModified: updated.get(ibge) ?? PROFILE_FALLBACK_DATE,
+    })),
+    // PR 5b: the rankings exist without the index (their date falls back);
+    // the regions come from it, so without it they wait for the next hour.
+    ...RANKING_UFS.map((uf) => ({
+      path: rankingPath(uf),
+      changeFrequency: 'monthly' as const,
+      priority: 0.6,
+      lastModified: index?.updatedThrough ?? PROFILE_FALLBACK_DATE,
+    })),
+    ...regionsFrom(index?.entries ?? []).map((region) => ({
+      path: regionPath(region),
+      changeFrequency: 'monthly' as const,
+      priority: 0.6,
+      lastModified: region.lastUpdated ?? PROFILE_FALLBACK_DATE,
     })),
   ]
 
