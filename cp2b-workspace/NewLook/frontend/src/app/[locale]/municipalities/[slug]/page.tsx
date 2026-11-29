@@ -62,6 +62,7 @@ import { catalogResidues, loadRegionSeat, mainResidue, seatName } from '@/lib/mu
 import { loadProfileData, type HerdKey, type LandGroup } from '@/lib/profileData'
 import {
   answerParagraph,
+  cropName,
   fallbackAnswer,
   landHeadline,
   landLede,
@@ -79,6 +80,15 @@ import ChapterNav from '@/components/municipality/profile/ChapterNav'
 import PeopleSection from '@/components/municipality/profile/PeopleSection'
 import LandSection from '@/components/municipality/profile/LandSection'
 import ProductionSection from '@/components/municipality/profile/ProductionSection'
+import EnergySection, { type EnergyHookView, type EnergyPendingView } from '@/components/municipality/profile/EnergySection'
+import NeighboursSection, { type NeighbourRow } from '@/components/municipality/profile/NeighboursSection'
+import QuestionsSection from '@/components/municipality/profile/QuestionsSection'
+import ExploreSection, { type ExploreCard } from '@/components/municipality/profile/ExploreSection'
+import { ASSUMPTIONS } from '@/app/[locale]/calculator/calculatorEngine'
+import { bigFigure, calculatorHref, electricityText, energyHook, mainSector as leadingSector, methaneMix, transitionSteps } from '@/lib/profileEnergy'
+import { neighbourBars, neighboursEmptyText, neighboursHeadline } from '@/lib/profileNeighbours'
+import { methaneVolume, profileQuestions } from '@/lib/profileQuestions'
+import { datasetNode, searchDescription, searchTitle } from '@/lib/profileSearch'
 import { residuePath } from '@/data/residueCatalog'
 import { publicUrl } from '@/lib/siteUrl'
 import Cite from '@/components/mandate/Cite'
@@ -112,12 +122,6 @@ async function resolve(slug: string): Promise<{ ibge: string; name?: string }> {
 type Formatter = Awaited<ReturnType<typeof getFormatter>>
 type ProfileT = Awaited<ReturnType<typeof getTranslations<'municipality_profile'>>>
 
-/** "8,9 milhões" / "786 mil" with the unit that reads right after each. */
-function volumeText(t: ProfileT, format: Formatter, key: 'meta' | 'summary', value: number): string {
-  const text = format.number(value, { notation: 'compact', compactDisplay: 'long', maximumFractionDigits: 1 })
-  // By the rounded figure: 999 970 is written "1 milhão" and takes "de m³".
-  return Math.round(value / 1e5) >= 10 ?t(`${key}.volume_millions`, { value: text }) : t(`${key}.volume`, { value: text })
-}
 
 const sharePercent = (format: Formatter, share: number) =>
   format.number(share, { style: 'percent', maximumFractionDigits: share > 0 && share < 0.01 ? 1 : 0 })
@@ -140,7 +144,7 @@ function metaDescription(p: MunicipalityProfile, t: ProfileT, format: Formatter,
         : t('meta.place_no_region', { name: p.name, uf, state, population }),
     main
       ? t('meta.potential', {
-          volume: volumeText(t, format, 'meta', p.n4),
+          volume: methaneVolume(t as unknown as Translator, format as unknown as TextFormatter, p.n4),
           share: sharePercent(format, main.share),
           residue: t(`plain_residues.${main.key}` as Parameters<ProfileT>[0]),
         })
@@ -161,12 +165,16 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { locale, slug } = await params
   if (!isLocale(locale)) return {}
   const profile = await load(slug)
+  // Same cached call as the page: the description says where the place is.
+  const data = await loadProfileData(profile.ibge)
   const t = await getTranslations({ locale, namespace: 'municipality_profile' })
   const format = await getFormatter({ locale })
   const state = getState(ufOf(profile.ibge))
   const uf = state?.sigla ?? ''
   const path = municipalityPath(profile.name, profile.ibge)
-  const description = metaDescription(profile, t, format, uf, state?.nome ?? uf)
+  const description =
+    searchDescription({ profile, data, uf, t: t as unknown as Translator, format: format as unknown as TextFormatter }) ??
+    metaDescription(profile, t, format, uf, state?.nome ?? uf)
   const image = {
     // Absolute: Next adds no basePath (/pilar2b) to a URL given here.
     url: publicUrl(`/${locale}${path}/share-image`),
@@ -174,7 +182,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     height: 630,
     alt: t('og.alt', { name: profile.name, uf }),
   }
-  const title = t('meta.title', { name: profile.name, uf })
+  const title = searchTitle(profile.name, uf, t as unknown as Translator)
   return {
     title,
     description,
@@ -273,12 +281,6 @@ export default async function MunicipalityProfilePage({ params }: Params) {
     addLevel('n4', p.n4, p.envelope?.n4 ?? null)
   }
 
-  const neighbourRows = p.neighbours?.length
-    ? [
-        ...p.neighbours.map((n) => ({ ibge: n.ibge, name: n.name, n4: n.n4, self: false })),
-        { ibge: p.ibge, name: p.name, n4: p.n4, self: true },
-      ].sort((a, b) => (b.n4 ?? -1) - (a.n4 ?? -1))
-    : []
 
   const cite = (sources: DataSource[]) => (
     <Cite sources={sources} describe={(s) => describeSource(s, tSources, (kind) => tSources(`kinds.${kind}`), format)} />
@@ -347,39 +349,11 @@ export default async function MunicipalityProfilePage({ params }: Params) {
       />
     ) : null
   const chapters = profileSections(data)
-  const chapterKey = { pessoas: 'people', terra: 'land', producao: 'production' } as const
-  const chapterItems = [
-    { id: 'onde-fica', label: t('chapters.where') },
-    ...chapters.map((id) => ({ id, label: t(`chapters.${chapterKey[id]}`) })),
-    { id: 'energia', label: t('chapters.energy') },
-  ]
   const pct = (share: number) => format.number(share, { style: 'percent', maximumFractionDigits: 0 })
   const compact = (v: number) =>
     format.number(v, { notation: 'compact', compactDisplay: 'short', maximumSignificantDigits: 3 })
-  const cropLabel = (key: string) => {
-    const messageKey = `crops.${key.replace(/^pam_/, '')}`
-    return tx.has(messageKey) ? tx(messageKey) : null
-  }
+  const cropLabel = (key: string) => cropName(key, tx)
 
-  // The plain-language summary under the heading: no unexplained units.
-  const main = mainResidue(p)
-  const plainResidue = (key: string) => t(`plain_residues.${key}` as Parameters<typeof t>[0])
-  const summary = hasCp2b
-    ? [
-        t('summary.potential', { name: p.name, volume: volumeText(t, format, 'summary', p.n4!) }),
-        main
-          ? p.rank
-            ? t('summary.main_rank', {
-                share: sharePercent(format, main.share),
-                residue: plainResidue(main.key),
-                position: p.rank.position,
-                of: p.rank.of,
-                state: state?.nome ?? uf,
-              })
-            : t('summary.main', { share: sharePercent(format, main.share), residue: plainResidue(main.key) })
-          : null,
-      ].filter(Boolean).join(' ')
-    : null
 
   // Catalog pages for the two largest residues, then the rest of the site.
   const residueLinks = residues
@@ -387,6 +361,112 @@ export default async function MunicipalityProfilePage({ params }: Params) {
     .slice(0, 2)
     .map((r) => ({ key: r.key, pages: catalogResidues(r.key) }))
     .filter((r) => r.pages.length > 0)
+
+  // ----- The page's second half: energy, neighbours, questions, explore -----
+  const ordinal = new Intl.PluralRules(locale, { type: 'ordinal' })
+  const rankText = (position: number) =>
+    `${position}${t(`neighbours.ordinal.${ordinal.select(position)}` as Parameters<typeof t>[0])}`
+  const hookText = hasCp2b ? energyHook(p, tx, fx) : null
+  const calcHref = hasCp2b ? calculatorHref(p) : null
+  const electricity = hasCp2b ? electricityText(p.n4!, tx, fx) : null
+  const figure = hasCp2b ? bigFigure(p.n4!, tx, fx) : null
+  const energyHookView: EnergyHookView | null = hookText
+    ? {
+        ...hookText,
+        big: figure!.value,
+        bigCaption: figure!.caption,
+        stats: [
+          ...(p.rank
+            ? [{ label: t('energy.rank_label'), value: t('energy.rank_value', { position: rankText(p.rank.position), of: p.rank.of }) }]
+            : []),
+          ...(electricity ? [{ label: t('energy.electricity_label'), value: electricity }] : []),
+        ],
+        mixLabel: t('energy.mix_label'),
+        mix: methaneMix(p).map((m) => ({
+          key: m.key,
+          label: m.sector ? residueName(m.key) : t('energy.mix_other'),
+          value: m.n4,
+          share: m.small ? t('energy.under_one') : percent(m.n4 / p.n4!),
+          color: m.sector ? SECTOR_COLORS[m.sector] : '#93A3AB',
+        })),
+        note: t('energy.factors_note', {
+          lhv: format.number(ASSUMPTIONS.ch4LhvMjPerM3),
+          eff: percent(ASSUMPTIONS.elecEfficiency),
+        }),
+        simulate: calcHref ? { href: calcHref, label: t('energy.simulate', { name: p.name }) } : null,
+        how: METHOD_PAGES_ENABLED ? { href: '/method', label: t('energy.how') } : null,
+      }
+    : null
+  const energyPending: EnergyPendingView | null = energyHookView
+    ? null
+    : {
+        title: t('energy.pending_title', { state: stateName }),
+        body: t('energy.pending_body', { name: p.name }),
+        link: METHOD_PAGES_ENABLED ? { href: '/method', label: t('energy.method_link') } : null,
+      }
+  const sector = leadingSector(p)
+  const energySteps = energyHookView && sector ? transitionSteps(sector, tx) : []
+
+  const bars = neighbourBars(p)
+  const neighbourRows: NeighbourRow[] = bars.map((b) => ({
+    ibge: b.ibge,
+    name: b.name,
+    href: b.self ? null : municipalityPath(b.name, b.ibge),
+    n4: b.n4,
+    valueLabel: short(b.n4),
+    self: b.self,
+    uf: ufOf(b.ibge) !== ufOf(p.ibge) ? (getState(ufOf(b.ibge))?.sigla ?? null) : null,
+  }))
+
+  const questions = profileQuestions({ profile: p, data, state: stateName, t: tx, format: fx, locale })
+
+  const exploreCards: ExploreCard[] = [
+    {
+      key: 'map',
+      href: `/map?m=${p.ibge}`,
+      title: t('explore.map_title'),
+      body: t('explore.map_body', { name: p.name }),
+      cta: t('explore.map_cta'),
+    },
+    ...residueLinks.map((r) => ({
+      key: `residue-${r.key}`,
+      href: residuePath(r.pages[0]),
+      title: r.pages[0].name[locale],
+      body: t('explore.residue_body', { residue: t(`plain_residues.${r.key}` as Parameters<typeof t>[0]) }),
+      cta: t('explore.residue_cta'),
+    })),
+    {
+      key: 'compare',
+      href: `/compare?ids=${p.ibge}`,
+      title: t('explore.compare_title'),
+      body: t('explore.compare_body', { name: p.name }),
+      cta: t('explore.compare_cta'),
+    },
+    {
+      key: 'calculator',
+      href: calcHref ?? '/calculator',
+      title: t('explore.calculator_title'),
+      body: calcHref ? t('explore.calculator_body', { name: p.name }) : t('explore.calculator_body_plain'),
+      cta: t('explore.calculator_cta'),
+    },
+  ]
+  const sourcesLine = p.methodVersion
+    ? t('sources_line', { version: p.methodVersion })
+    : t('sources_line_no_version')
+  const biogasAnswer = questions.find((q) => q.id === 'biogas')?.a ?? null
+  const dataset = biogasAnswer
+    ? datasetNode({ profile: p, url, placeId: `${url}#place`, description: biogasAnswer, t: tx })
+    : null
+
+  const chapterKey = { pessoas: 'people', terra: 'land', producao: 'production' } as const
+  const chapterItems = [
+    { id: 'onde-fica', label: t('chapters.where') },
+    ...chapters.map((id) => ({ id, label: t(`chapters.${chapterKey[id]}`) })),
+    { id: 'energia', label: t('chapters.energy') },
+    { id: 'vizinhos', label: t('chapters.neighbours') },
+    ...(questions.length ? [{ id: 'perguntas', label: t('chapters.questions') }] : []),
+    { id: 'explorar', label: t('chapters.explore') },
+  ]
 
   const homeUrl = publicUrl(`/${locale}`)
   const indexUrl = publicUrl(`/${locale}/municipalities`)
@@ -416,9 +496,9 @@ export default async function MunicipalityProfilePage({ params }: Params) {
         },
         identifier: { '@type': 'PropertyValue', propertyID: 'IBGE', value: p.ibge },
       },
+      ...(dataset ? [dataset] : []),
     ],
   }
-  const stamp = p.methodVersion ? t('data.stamp', { version: p.methodVersion }) : t('data.stamp_no_version')
   const today = format.dateTime(new Date(), { dateStyle: 'long' })
   const linkClass = 'font-medium text-terra-800 underline underline-offset-4 hover:text-terra-900 dark:text-terra-300'
 
@@ -542,62 +622,51 @@ export default async function MunicipalityProfilePage({ params }: Params) {
         />
       )}
 
-      {/* 2–7. The biogas potential (redesigned in the next PR) */}
-      <section id="energia" aria-labelledby="energia-h" className="scroll-mt-28">
-      <div className="mx-auto max-w-6xl space-y-5 px-4 py-6 sm:px-6 lg:px-8">
-        <div>
-          <h2 id="energia-h" className="text-2xl text-ink sm:text-3xl">{t('heading', { name: p.name, uf })}</h2>
-          {summary && <p className="mt-2 max-w-2xl text-base text-ink">{summary}</p>}
-        </div>
-        {/* 2. Tiles */}
-        {hasCp2b ? (
-          <section aria-label={t('lede_label')}>
-            <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <StatTile
-                emphasis
-                label={t('kpi.n4_label')}
-                value={big(p.n4!)}
-                unit={t('kpi.unit_year')}
-                note={
-                  perCapita !== null
-                    ? t('per_capita', { value: volume(perCapita) })
-                    : t('kpi.per_day', { value: volume(p.n4! / 365) })
-                }
-              />
-              <StatTile
-                label={t('kpi.rank_label')}
-                value={p.rank ? t('kpi.rank_value', { position: p.rank.position }) : '—'}
-                unit={p.rank ? t('kpi.rank_of', { of: p.rank.of, state: state?.nome ?? uf }) : undefined}
-                note={topShare !== null && topShare <= 50 ? t('top_share', { share: topShare }) : undefined}
-              >
-                {p.rank && <RankStrip position={p.rank.position} of={p.rank.of} />}
-              </StatTile>
-              <StatTile
-                label={t('kpi.n3_label')}
-                value={p.n3 === null ? '—' : big(p.n3)}
-                unit={t('kpi.unit_year')}
-                note={p.n3 ? t('kpi.n3_kept', { percent: percent(p.n4! / p.n3) }) : undefined}
-              />
-              <StatTile
-                label={t('kpi.sector_label')}
-                value={mainSector ? tSectors(mainSector) : '—'}
-                unit={mainSector ? t('kpi.sector_share', { percent: percent(sectorValue(mainSector) / sectorTotal) }) : undefined}
-              >
-                <StackedBar height="h-2" segments={sectorSegments} />
-              </StatTile>
-            </dl>
-            {potentialSources.length > 0 && (
-              <p className="mt-2 flex flex-wrap items-center text-xs text-ink-muted">
-                {tSources('label', { count: potentialSources.length })}
-                {cite(potentialSources)}
-              </p>
-            )}
-          </section>
-        ) : (
-          <section aria-labelledby="lede-h" className="max-w-2xl border border-line border-l-2 border-l-terra-900 bg-paper-raised px-5 py-4">
-            <h2 id="lede-h" className="text-xl text-ink">{t('no_cp2b_title')}</h2>
-            <p className="mt-2 text-ink-muted">{t('no_cp2b_body', { name: p.name })}</p>
-          </section>
+      {/* 6. Energy: the hook, then the biogas panels and the three steps */}
+      <EnergySection hook={energyHookView} pending={energyPending} steps={energySteps}>
+        {hasCp2b && (
+        <section aria-label={t('lede_label')}>
+          <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <StatTile
+              emphasis
+              label={t('kpi.n4_label')}
+              value={big(p.n4!)}
+              unit={t('kpi.unit_year')}
+              note={
+                perCapita !== null
+                  ? t('per_capita', { value: volume(perCapita) })
+                  : t('kpi.per_day', { value: volume(p.n4! / 365) })
+              }
+            />
+            <StatTile
+              label={t('kpi.rank_label')}
+              value={p.rank ? t('kpi.rank_value', { position: p.rank.position }) : '—'}
+              unit={p.rank ? t('kpi.rank_of', { of: p.rank.of, state: state?.nome ?? uf }) : undefined}
+              note={topShare !== null && topShare <= 50 ? t('top_share', { share: topShare }) : undefined}
+            >
+              {p.rank && <RankStrip position={p.rank.position} of={p.rank.of} />}
+            </StatTile>
+            <StatTile
+              label={t('kpi.n3_label')}
+              value={p.n3 === null ? '—' : big(p.n3)}
+              unit={t('kpi.unit_year')}
+              note={p.n3 ? t('kpi.n3_kept', { percent: percent(p.n4! / p.n3) }) : undefined}
+            />
+            <StatTile
+              label={t('kpi.sector_label')}
+              value={mainSector ? tSectors(mainSector) : '—'}
+              unit={mainSector ? t('kpi.sector_share', { percent: percent(sectorValue(mainSector) / sectorTotal) }) : undefined}
+            >
+              <StackedBar height="h-2" segments={sectorSegments} />
+            </StatTile>
+          </dl>
+          {potentialSources.length > 0 && (
+            <p className="mt-2 flex flex-wrap items-center text-xs text-ink-muted">
+              {tSources('label', { count: potentialSources.length })}
+              {cite(potentialSources)}
+            </p>
+          )}
+        </section>
         )}
 
         {hasCp2b && (
@@ -708,47 +777,20 @@ export default async function MunicipalityProfilePage({ params }: Params) {
           </details>
         )}
 
-        <div className="grid gap-5 lg:grid-cols-5">
-          {/* 5. Neighbours */}
-          <Card
-            id="vizinhos"
-            className="lg:col-span-3"
-            title={t('neighbours.heading')}
-            caption={p.neighbours?.length ? t('neighbours.caption', { name: p.name }) : undefined}
-          >
-            {p.neighbours === null ? (
-              <p className="text-ink-muted">{t('neighbours.unavailable')}</p>
-            ) : p.neighbours.length === 0 ? (
-              <p className="text-ink-muted">{t('neighbours.none', { name: p.name })}</p>
-            ) : (
-              <BarList
-                labelWidth="minmax(7rem, 11rem)"
-                rows={neighbourRows.map((n) => ({
-                  key: n.ibge,
-                  emphasis: n.self,
-                  value: n.n4 ?? 0,
-                  valueLabel: n.n4 === null ? t('neighbours.no_data') : short(n.n4),
-                  barClassName: n.self ? 'bg-terra-600 dark:bg-terra-400' : 'bg-line-strong',
-                  label: n.self ? (
-                    <span>
-                      {n.name} <span className="font-normal text-ink-muted">· {t('neighbours.this')}</span>
-                    </span>
-                  ) : (
-                    <Link
-                      href={municipalityPath(n.name, n.ibge)}
-                      className="underline-offset-2 hover:text-terra-700 hover:underline dark:hover:text-terra-300"
-                    >
-                      {n.name}
-                      {ufOf(n.ibge) !== ufOf(p.ibge) && <span className="ml-1 text-ink-muted">({getState(ufOf(n.ibge))?.sigla})</span>}
-                    </Link>
-                  ),
-                }))}
-              />
-            )}
-          </Card>
+      </EnergySection>
 
-          {/* 6. Actions */}
-          <div className="grid content-start gap-5 lg:col-span-2">
+      {/* 7. Neighbours, with share and cite */}
+      <NeighboursSection
+        eyebrow={t('neighbours.eyebrow')}
+        headline={neighboursHeadline(p, bars, tx, locale)}
+        lede={t('neighbours.lede', { name: p.name })}
+        title={t('neighbours.heading')}
+        caption={t('neighbours.caption', { name: p.name })}
+        thisLabel={t('neighbours.this')}
+        emptyText={neighboursEmptyText(p, tx)}
+        rows={neighbourRows}
+        aside={
+          <>
             <Card id="compartilhar" title={t('share.heading')}>
               <ShareLinks url={url} text={t('share.text', { name: p.name, uf })} />
             </Card>
@@ -761,29 +803,28 @@ export default async function MunicipalityProfilePage({ params }: Params) {
               </p>
               {!DATA_EXPORT_ENABLED && <p className="mt-3 text-xs text-ink-muted">{t('data.downloads_paused')}</p>}
             </Card>
-          </div>
-        </div>
+          </>
+        }
+      />
 
-        {/* 6b. Next steps: the tools and the catalog pages for this municipality's residues */}
-        <Card id="continuar" title={t('next.heading')}>
-          <ul className="grid gap-2 text-sm sm:grid-cols-2">
-            <li><Link href={`/map?m=${p.ibge}`} className={linkClass}>{t('next.map', { name: p.name })}</Link></li>
-            <li><Link href={`/compare?ids=${p.ibge}`} className={linkClass}>{t('next.compare', { name: p.name })}</Link></li>
-            {residueLinks.map((r) => (
-              <li key={r.key}>
-                <span className="text-ink">{t('next.residues', { residue: residueName(r.key) })}</span>
-                <span className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
-                  {r.pages.map((page) => (
-                    <Link key={page.code} href={residuePath(page)} className={linkClass}>{page.name[locale]}</Link>
-                  ))}
-                </span>
-              </li>
-            ))}
-            <li><Link href="/data" className={linkClass}>{t('next.data')}</Link></li>
-          </ul>
-        </Card>
+      {/* 8. Questions, answered in visible text */}
+      <QuestionsSection
+        eyebrow={t('questions.eyebrow')}
+        heading={t('questions.heading', { name: p.name })}
+        lede={t('questions.lede')}
+        items={questions}
+      />
 
-        {/* 7. Notes */}
+      {/* 9. Explore */}
+      <ExploreSection
+        eyebrow={t('explore.eyebrow')}
+        heading={t('explore.heading')}
+        lede={t('explore.lede')}
+        cards={exploreCards}
+      />
+
+      {/* 10. Notes and sources */}
+      <div className="mx-auto max-w-6xl space-y-4 px-4 py-8 sm:px-6 lg:px-8">
         <details id="notas" className="group border border-line bg-paper-raised">
           <summary className="flex min-h-[48px] cursor-pointer items-center justify-between gap-4 px-4 text-ink sm:px-5">
             <span className="text-lg">{t('notes.heading')}</span>
@@ -801,10 +842,8 @@ export default async function MunicipalityProfilePage({ params }: Params) {
             </p>
           </div>
         </details>
-
-        <p className="text-xs uppercase tracking-wide text-ink-muted">{stamp}</p>
+        <p className="text-xs text-ink-muted">{sourcesLine}</p>
       </div>
-      </section>
     </div>
   )
 }
