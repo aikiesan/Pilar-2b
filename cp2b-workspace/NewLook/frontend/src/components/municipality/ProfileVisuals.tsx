@@ -164,8 +164,11 @@ export function BarList({
   scale,
   labelWidth = 'minmax(6.5rem, 9rem)',
   dense = false,
+  label,
 }: {
   rows: BarRow[]
+  /** The list's accessible name, when the heading above does not give it one. */
+  label?: string
   /** The value a full-width bar stands for; defaults to the largest row. */
   scale?: number
   labelWidth?: string
@@ -174,7 +177,7 @@ export function BarList({
 }) {
   const max = scale ?? Math.max(0, ...rows.map((r) => r.value))
   return (
-    <ul className={dense ? 'space-y-0.5' : 'space-y-1.5'}>
+    <ul aria-label={label} className={dense ? 'space-y-0.5' : 'space-y-1.5'}>
       {rows.map((r) => (
         <li
           key={r.key}
