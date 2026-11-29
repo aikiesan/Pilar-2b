@@ -63,5 +63,43 @@ it('keeps every profile when the index is unavailable', async () => {
 it('ignores index rows the directory does not list', async () => {
   index.mockResolvedValue({ entries: [entry('3509502', '2026-11-28')], updatedThrough: '2026-11-28' })
   const rows = await sitemap()
-  expect(rows.filter((r) => r.url.includes('/municipalities/')).length).toBe(4)
+  // Profile URLs only (PR 5b adds the ranking and region pages under /municipalities/).
+  expect(rows.filter((r) => /\/municipalities\/[a-z-]+-(sp|mg)$/.test(r.url)).length).toBe(4)
+})
+
+// PR 5b: region pages (dated by their newest member) and the SP ranking.
+const member = (ibge: string, uf: string, regionCode: string, regionName: string, lastUpdated: string | null) => ({
+  ...entry(ibge, lastUpdated),
+  uf,
+  regionCode,
+  regionName,
+})
+
+it('lists every region in both languages, dated by its newest member', async () => {
+  index.mockResolvedValue({
+    entries: [
+      member('3521705', 'SP', '350004', 'Itapeva', '2026-11-20'),
+      member('3522406', 'SP', '350004', 'Itapeva', '2026-11-28'),
+      member('3170206', 'MG', '310060', 'Uberlândia', null),
+    ],
+    updatedThrough: '2026-11-28',
+  })
+  const rows = await sitemap()
+  expect(dateOf(rows, '/municipalities/region/itapeva-sp')).toEqual(['2026-11-28', '2026-11-28'])
+  expect(dateOf(rows, '/municipalities/region/uberlandia-mg')).toEqual(['2026-10-14', '2026-10-14'])
+})
+
+it('lists the SP ranking in both languages dated by updated_through, and never MG', async () => {
+  index.mockResolvedValue({ entries: [member('3521705', 'SP', '350004', 'Itapeva', '2026-11-28')], updatedThrough: '2026-11-27' })
+  const rows = await sitemap()
+  expect(dateOf(rows, '/municipalities/ranking/sp')).toEqual(['2026-11-27', '2026-11-27'])
+  expect(rows.some((r) => r.url.includes('/ranking/mg'))).toBe(false)
+})
+
+it('without the index: SP ranking at the fallback date, no region URLs, every profile still listed', async () => {
+  index.mockResolvedValue(null)
+  const rows = await sitemap()
+  expect(dateOf(rows, '/municipalities/ranking/sp')).toEqual(['2026-10-14', '2026-10-14'])
+  expect(rows.some((r) => r.url.includes('/municipalities/region/'))).toBe(false)
+  expect(rows.filter((r) => /\/municipalities\/[a-z-]+-(sp|mg)$/.test(r.url))).toHaveLength(4)
 })
