@@ -97,3 +97,10 @@ it('metadata: title and canonical; none for mg', async () => {
   expect(meta.alternates?.canonical).toBe(publicUrl('/pt-BR/municipalities/ranking/sp'))
   await expect(generateMetadata(params('mg'))).rejects.toThrow('NEXT_NOT_FOUND')
 })
+
+it('JSON-LD ItemList positions are the table positions, ties sharing one', async () => {
+  const c = await page('sp')
+  const ld = JSON.parse(c.querySelector('script[type="application/ld+json"]')!.textContent!)
+  const list = ld['@graph'].find((n: { '@type': string }) => n['@type'] === 'ItemList')
+  expect(list.itemListElement.map((i: { position: number }) => i.position)).toEqual([1, 164, 620, 620])
+})
