@@ -81,6 +81,8 @@ _MUNICIPALITY_SQL = """
     FROM municipality_cp2b_potential
     WHERE ibge_code = %s AND scenario = %s
 """
+# Built once from constants, so no request value ever reaches the SQL text.
+_MUNICIPALITY_SQL_BY_LEVEL = {lv: _MUNICIPALITY_SQL.format(level=lv) for lv in ("n3", "n4")}
 
 
 def build_municipality(ibge_code: str, rows: list, results: dict[str, GhgResult]) -> dict:
@@ -133,8 +135,7 @@ async def get_ghg_municipality(
             try:
                 if not _table_exists(cursor, POTENTIAL_TABLE):
                     raise HTTPException(status_code=503, detail=NOT_LOADED)
-                # level is a Literal, so formatting it into the SQL is safe.
-                cursor.execute(_MUNICIPALITY_SQL.format(level=level), (int(ibge_code), scenario))
+                cursor.execute(_MUNICIPALITY_SQL_BY_LEVEL[level], (int(ibge_code), scenario))
                 rows = cursor.fetchall()
             finally:
                 cursor.close()

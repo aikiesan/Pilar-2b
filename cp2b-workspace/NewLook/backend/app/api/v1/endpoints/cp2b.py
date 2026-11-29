@@ -295,7 +295,7 @@ async def get_cp2b_municipality(ibge_code: str):
     except HTTPException:
         raise
     except Exception as e:
-        logger.error(f"Error in get_cp2b_municipality({ibge_code}): {e}")
+        logger.error("Error in get_cp2b_municipality(%d): %s", int(ibge_code), e)
         raise HTTPException(status_code=500, detail="Failed to fetch CP2b municipality")
 
     if not rows:
