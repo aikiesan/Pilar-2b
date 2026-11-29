@@ -46,6 +46,9 @@ export interface MunicipalityProfile {
   intermediateRegion: string | null
   population: number | null
   populationYear: number | null
+  /** IBGE territorial area, km², and the year of that measurement. */
+  areaKm2: number | null
+  areaYear: number | null
   methodVersion: string | null
   /** CP2b N4 (Cenário Real) and N3 (Ideal), Nm³ CH₄ per year. */
   n4: number | null
@@ -151,6 +154,8 @@ export function profileFrom(
     intermediateRegion: text(metrics.intermediate_region),
     population: servedNumber(metrics.population),
     populationYear: servedNumber(metrics.population_year),
+    areaKm2: servedNumber(metrics.area_km2),
+    areaYear: servedNumber(metrics.area_year),
     methodVersion: text(metrics.cp2b_method_version),
     n4,
     n3,
