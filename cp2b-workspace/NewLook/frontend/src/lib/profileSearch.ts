@@ -87,7 +87,9 @@ export function datasetNode(args: {
       { '@type': 'CreativeWork', name: 'IBGE: Censo Demográfico 2022, PAM, PPM' },
       { '@type': 'CreativeWork', name: 'MapBiomas Collection 11' },
     ],
-    distribution: { '@type': 'DataDownload', contentUrl: DATASET_DOI_URL, encodingFormat: 'text/html' },
+    // The DOI resolves to a landing page, not a file, so it identifies the dataset.
+    identifier: DATASET_DOI_URL,
+    sameAs: DATASET_DOI_URL,
     spatialCoverage: { '@id': placeId },
     ...(p.methodVersion ? { version: p.methodVersion } : {}),
   }

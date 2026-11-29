@@ -2,7 +2,8 @@
  * The neighbours chapter (PR 4 design, "Vizinhos"). The bars compare methane,
  * so they hold only places that have a profile page and an N4 figure: a
  * neighbour across a border the site does not cover (Itaberá's PR neighbours)
- * is named on the map and in the questions, never shown as an empty bar.
+ * is named on the map and in the questions, never shown as an empty bar. A
+ * served 0 is a modelled result and keeps its bar, for neighbours as for the place.
  */
 import { isPublicMapMunicipality } from '@/lib/mapScope'
 import type { MunicipalityProfile } from '@/lib/municipalityProfile'
@@ -15,10 +16,10 @@ export interface NeighbourBar {
   self: boolean
 }
 
-/** In-scope neighbours with methane, plus the place itself, largest first. */
+/** In-scope neighbours with an N4 figure (0 included), plus the place itself, largest first. */
 export function neighbourBars(p: Pick<MunicipalityProfile, 'ibge' | 'name' | 'n4' | 'neighbours'>): NeighbourBar[] {
   const bars: NeighbourBar[] = (p.neighbours ?? [])
-    .filter((n) => isPublicMapMunicipality(n.ibge) && (n.n4 ?? 0) > 0)
+    .filter((n) => isPublicMapMunicipality(n.ibge) && n.n4 !== null)
     .map((n) => ({ ibge: n.ibge, name: n.name, n4: n.n4!, self: false }))
   if (p.n4 !== null) bars.push({ ibge: p.ibge, name: p.name, n4: p.n4, self: true })
   return bars.sort((a, b) => b.n4 - a.n4)

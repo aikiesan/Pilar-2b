@@ -49,5 +49,7 @@ describe('NeighboursSection', () => {
   it('says so when no neighbour has a bar', () => {
     draw([rows[1]])
     expect(screen.getByText('Nenhum vizinho com potencial calculado.')).toBeInTheDocument()
+    // The N4 caption describes bars; above a message it reads as a broken chart.
+    expect(screen.queryByText('Metano acessível (N4)')).toBeNull()
   })
 })

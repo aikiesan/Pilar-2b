@@ -45,7 +45,7 @@ export default function NeighboursSection({
   return (
     <Chapter id="vizinhos" eyebrow={eyebrow} headline={headline} lede={lede}>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[7fr_5fr] lg:items-start">
-        <Panel title={title} caption={caption}>
+        <Panel title={title} caption={others ? caption : undefined}>
           {others ? (
             <BarList
               label={title}

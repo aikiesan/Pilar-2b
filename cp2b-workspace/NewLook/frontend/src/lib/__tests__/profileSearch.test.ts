@@ -73,7 +73,10 @@ describe('datasetNode', () => {
     expect(d.name).toBe('Potencial de biogás de Itaberá (SP)')
     expect(d.license).toBe(DATASET_LICENSE)
     expect(DATASET_LICENSE).toBe('https://creativecommons.org/licenses/by/4.0/')
-    expect(d.distribution).toMatchObject({ '@type': 'DataDownload', contentUrl: DATASET_DOI_URL })
+    // The DOI is a landing page, not a file: it identifies the dataset, it is no DataDownload.
+    expect(d.identifier).toBe(DATASET_DOI_URL)
+    expect(d.sameAs).toBe(DATASET_DOI_URL)
+    expect(d).not.toHaveProperty('distribution')
     expect(DATASET_DOI_URL).toBe('https://doi.org/10.25824/REDU/F36WP9')
     expect(d.creator).toMatchObject({ '@type': 'Organization' })
     expect(d.version).toBe('v5.1')

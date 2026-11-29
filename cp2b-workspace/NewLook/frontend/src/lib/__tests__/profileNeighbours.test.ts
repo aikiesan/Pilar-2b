@@ -26,9 +26,14 @@ describe('neighbourBars', () => {
     ])
   })
 
-  it('drops in-scope neighbours with no methane', () => {
+  it('drops in-scope neighbours with no N4', () => {
     const p = profileLike({ neighbours: [{ ibge: '3522406', name: 'Itapeva', n4: null }] })
     expect(neighbourBars(p).map((b) => b.name)).toEqual(['Itaberá'])
+  })
+
+  it('keeps a neighbour whose served N4 is 0, like the place itself', () => {
+    const p = profileLike({ neighbours: [{ ibge: '3522406', name: 'Itapeva', n4: 0 }] })
+    expect(neighbourBars(p).map((b) => [b.name, b.n4])).toEqual([['Itaberá', 10.6e6], ['Itapeva', 0]])
   })
 
   it('has no bar for a place without N4', () => {
