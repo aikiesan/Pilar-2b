@@ -33,6 +33,15 @@ describe('servedNumber', () => {
 })
 
 describe('profileFrom', () => {
+  it('reads the area and its year, null when not served', () => {
+    const p = profileFrom('3521705', { ...METRICS, area_km2: 1100.25, area_year: 2024 }, null, null)!
+    expect(p.areaKm2).toBe(1100.25)
+    expect(p.areaYear).toBe(2024)
+    const bare = profileFrom('3521705', METRICS, null, null)!
+    expect(bare.areaKm2).toBeNull()
+    expect(bare.areaYear).toBeNull()
+  })
+
   it('is null without the metrics answer', () => {
     expect(profileFrom('3509502', null, null, null)).toBeNull()
   })
