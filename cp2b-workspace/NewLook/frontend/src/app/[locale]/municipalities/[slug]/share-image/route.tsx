@@ -112,10 +112,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ loca
     {
       ...SIZE,
       headers: {
-        // Without /profile the map is missing: not the image the mark names, so
-        // it is never kept for a year.
+        // Only the full image (with its map) is kept for a year: without /profile,
+        // or with no outline yet, the map could appear later under the same mark.
         'Cache-Control': shareImageCacheControl(
-          data === null ? null : new URL(request.url).searchParams.get('v'),
+          map === null ? null : new URL(request.url).searchParams.get('v'),
           shareImageMark(profile),
         ),
       },

@@ -10,6 +10,8 @@ import { findMunicipality } from '@/lib/municipalityDirectory'
 import { loadMunicipalityProfile } from '@/lib/municipalityProfile'
 import { loadProfileData } from '@/lib/profileData'
 import { shareImageMark } from '@/lib/shareImage'
+import { profileDataFrom } from '@/lib/profileData'
+import fixture from '@/lib/__tests__/fixtures/profile-3521705.json'
 
 jest.mock('next/og', () => ({ ImageResponse: jest.fn() }))
 jest.mock('next-intl/server', () => ({
@@ -18,7 +20,7 @@ jest.mock('next-intl/server', () => ({
 }))
 jest.mock('@/lib/municipalityDirectory', () => ({ findMunicipality: jest.fn() }))
 jest.mock('@/lib/municipalityProfile', () => ({ loadMunicipalityProfile: jest.fn() }))
-jest.mock('@/lib/profileData', () => ({ loadProfileData: jest.fn() }))
+jest.mock('@/lib/profileData', () => ({ ...jest.requireActual('@/lib/profileData'), loadProfileData: jest.fn() }))
 
 const image = ImageResponse as unknown as jest.Mock
 const profile = { ibge: '3521705', name: 'Itaberá', n4: 10.6e6, methodVersion: 'v5.1' }
@@ -27,8 +29,8 @@ beforeEach(() => {
   image.mockReset()
   ;(findMunicipality as jest.Mock).mockResolvedValue({ ibge: '3521705', name: 'Itaberá', slug: 'itabera-sp' })
   ;(loadMunicipalityProfile as jest.Mock).mockResolvedValue(profile)
-  // /profile answered, with no outline: the text-only image is the real image.
-  ;(loadProfileData as jest.Mock).mockResolvedValue({ place: { map: null } })
+  // /profile answered with the outlines: the image drawn is the one the mark names.
+  ;(loadProfileData as jest.Mock).mockResolvedValue(profileDataFrom(fixture))
 })
 
 const call = (query: string) =>
@@ -65,6 +67,14 @@ it('caches a matching mark for five minutes when /profile failed', async () => {
   image.mockReset()
   ;(loadProfileData as jest.Mock).mockResolvedValue(null)
   await call(`?v=${shareImageMark(profile)}`)
+  expect(cacheControl()).toBe('public, max-age=300')
+})
+
+it('caches a matching mark for five minutes when the place has no map', async () => {
+  // A map may arrive later under the same mark: a map-less image is never frozen.
+  ;(loadProfileData as jest.Mock).mockResolvedValue({ ...profileDataFrom(fixture)!, place: { ...profileDataFrom(fixture)!.place, map: null } })
+  await call(`?v=${shareImageMark(profile)}`)
+  expect(image).toHaveBeenCalledTimes(1)
   expect(cacheControl()).toBe('public, max-age=300')
 })
 
