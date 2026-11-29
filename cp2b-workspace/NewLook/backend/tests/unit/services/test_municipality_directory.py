@@ -27,7 +27,9 @@ def row(ibge, uf="SP", n4=None, pos=None, of=None, loaded=None, name=None):
 
 def test_parse_ufs():
     assert parse_ufs(None) is None and parse_ufs("") is None
-    assert parse_ufs("sp, MG") == ["SP", "MG"]
+    assert parse_ufs("sp, MG") == ["MG", "SP"]
+    # One spelling per set: the cache key never multiplies (8-slot shared cache).
+    assert parse_ufs("SP,MG") == parse_ufs("MG,SP,SP") == ["MG", "SP"]
     with pytest.raises(ValueError):
         parse_ufs("SP,XX")
 

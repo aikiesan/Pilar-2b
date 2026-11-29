@@ -40,7 +40,7 @@ POTENTIAL_TABLE = "municipality_cp2b_potential"
 
 
 def parse_ufs(raw: str | None) -> list[str] | None:
-    """`"sp, MG"` -> `["SP", "MG"]`; None or empty -> None (every state).
+    """`"sp, MG"` -> `["MG", "SP"]`; None or empty -> None (every state).
 
     Raises ValueError for anything that is not a Brazilian state's sigla.
     """
@@ -50,7 +50,8 @@ def parse_ufs(raw: str | None) -> list[str] | None:
     bad = [u for u in ufs if u not in UF_SIGLAS]
     if bad or not ufs:
         raise ValueError(f"unknown UF: {', '.join(bad) or raw}")
-    return ufs
+    # Sorted and unique: one cache key per set of states, however it is spelled.
+    return sorted(set(ufs))
 
 
 def _utc_day(value: datetime | date | None) -> date | None:
@@ -99,33 +100,36 @@ def shape_directory(rows: list[dict], ingest_date: date | None) -> dict:
 def _directory_sql(cp2b_view: str, with_potential: bool, with_ufs: bool) -> str:
     potential_join = (
         f"LEFT JOIN (SELECT ibge_code, max(loaded_at) AS loaded_at FROM {POTENTIAL_TABLE}"
-        " GROUP BY ibge_code) p ON p.ibge_code = m.ibge_code::int"
+        " GROUP BY ibge_code) p ON p.ibge_code = m.code"
         if with_potential
         else ""
     )
     potential_col = "p.loaded_at" if with_potential else "NULL::timestamptz"
-    # The rank is computed over the whole state (like _RANK_SQL), then filtered.
+    # The rank is computed over the view's own rows per state, exactly like
+    # _RANK_SQL (the profile's "164º de 645"), then joined to the municipalities.
+    # A code that is not 7 digits is skipped, never cast (one bad row must not
+    # fail the whole directory).
     return f"""
-        SELECT * FROM (
-            SELECT m.ibge_code, m.municipality_name, m.uf,
-                   m.immediate_region_code, m.immediate_region, m.population,
-                   v.ch4_cp2b_n4_m3_year AS n4,
-                   CASE WHEN v.ch4_cp2b_n4_m3_year IS NOT NULL THEN
-                     rank() OVER (PARTITION BY m.ibge_code::int / 100000,
-                                               v.ch4_cp2b_n4_m3_year IS NULL
-                                  ORDER BY v.ch4_cp2b_n4_m3_year DESC)
-                   END AS rank_position,
-                   CASE WHEN v.ch4_cp2b_n4_m3_year IS NOT NULL THEN
-                     count(*) OVER (PARTITION BY m.ibge_code::int / 100000,
-                                                 v.ch4_cp2b_n4_m3_year IS NULL)
-                   END AS rank_of,
-                   {potential_col} AS potential_loaded_at
-            FROM municipalities m
-            LEFT JOIN {cp2b_view} v ON v.ibge_code = m.ibge_code::int
-            {potential_join}
-        ) d
-        {"WHERE d.uf = ANY(%s)" if with_ufs else ""}
-        ORDER BY d.municipality_name
+        WITH ranked AS (
+            SELECT ibge_code, ch4_cp2b_n4_m3_year AS n4,
+                   rank() OVER (PARTITION BY ibge_code / 100000
+                                ORDER BY ch4_cp2b_n4_m3_year DESC) AS rank_position,
+                   count(*) OVER (PARTITION BY ibge_code / 100000) AS rank_of
+            FROM {cp2b_view}
+            WHERE ch4_cp2b_n4_m3_year IS NOT NULL
+        ), m AS (
+            SELECT *, CASE WHEN ibge_code ~ '^[0-9]{{7}}$' THEN ibge_code::int END AS code
+            FROM municipalities
+        )
+        SELECT m.ibge_code, m.municipality_name, m.uf,
+               m.immediate_region_code, m.immediate_region, m.population,
+               r.n4, r.rank_position, r.rank_of,
+               {potential_col} AS potential_loaded_at
+        FROM m
+        LEFT JOIN ranked r ON r.ibge_code = m.code
+        {potential_join}
+        WHERE m.code IS NOT NULL{" AND m.uf = ANY(%s)" if with_ufs else ""}
+        ORDER BY m.municipality_name
     """
 
 

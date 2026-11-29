@@ -44,3 +44,21 @@ def test_mg_has_no_rank(db_connection):
 
 def test_sp_count(sp):
     assert len(sp) == 645
+
+
+def test_bad_code_neither_breaks_nor_shifts_the_rank(db_connection):
+    """A malformed code drops that row only; the rank still counts the view like /context."""
+    cur = db_connection.cursor(cursor_factory=RealDictCursor)
+    try:
+        # FK triggers off for this rolled-back transaction only (test DB superuser).
+        cur.execute("SET LOCAL session_replication_role = replica")
+        cur.execute("UPDATE municipalities SET ibge_code = 'BAD0001' WHERE ibge_code = '3552007'")
+        sp = build_directory(db_connection, ["SP"], cp2b_view=_CP2B_VIEW)["data"]
+        cur.execute(_RANK_SQL, (35, 3521705))
+        ctx = cur.fetchone()
+        itabera = next(r for r in sp if r["ibge_code"] == "3521705")
+        assert itabera["rank"] == {"position": ctx["position"], "of": ctx["of_total"]}
+        assert all(r["ibge_code"] != "BAD0001" for r in sp)
+    finally:
+        cur.close()
+        db_connection.rollback()

@@ -39,7 +39,7 @@ def test_directory_passes_ufs(client, monkeypatch):
     res = client.get(URL, params={"uf": "SP,MG"})
     assert res.status_code == 200
     assert res.json() == BODY
-    assert seen["ufs"] == ["SP", "MG"]
+    assert seen["ufs"] == ["MG", "SP"]  # canonical: one cache key per set
 
 
 def test_directory_rejects_bad_uf(client, monkeypatch):
