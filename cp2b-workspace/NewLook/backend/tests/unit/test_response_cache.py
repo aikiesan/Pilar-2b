@@ -163,3 +163,35 @@ def test_as_duas_variantes_compartilham_etag():
     raw = cached_json_response(FakeRequest(), "k", lambda: {"a": 1})
     assert gz.headers["etag"] == raw.headers["etag"]
     assert gz.headers["vary"] == raw.headers["vary"] == "Accept-Encoding"
+
+
+def test_entradas_por_lugar_nao_expulsam_as_compartilhadas(monkeypatch):
+    # Um robô percorrendo o sitemap pede centenas de perfis e mapas de região.
+    # Se eles disputassem o mesmo teto, expulsariam o mapa nacional de ~15 MB e
+    # o diretório, que voltariam a custar segundos a cada visita.
+    monkeypatch.setattr(response_cache, "MAX_ENTRIES", 3)
+    monkeypatch.setattr(response_cache, "PLACE_MAX_ENTRIES", 3)
+    chamadas = []
+
+    def mapa():
+        chamadas.append(1)
+        return {"mapa": True}
+
+    cached_json_response(FakeRequest(), "mapa", mapa)
+    for i in range(10):
+        cached_json_response(FakeRequest(), f"perfil:{i}", lambda i=i: {"i": i}, pool="place")
+    cached_json_response(FakeRequest(), "mapa", mapa)
+
+    assert len(chamadas) == 1, "uma entrada por lugar expulsou uma compartilhada"
+
+
+def test_pool_de_lugar_tem_teto_proprio(monkeypatch):
+    monkeypatch.setattr(response_cache, "PLACE_MAX_ENTRIES", 3)
+    for i in range(10):
+        cached_json_response(FakeRequest(), f"perfil:{i}", lambda i=i: {"i": i}, pool="place")
+    assert cache_stats()["by_pool"] == {"shared": 0, "place": 3}
+
+
+def test_pool_desconhecido_e_erro():
+    with pytest.raises(ValueError):
+        cached_json_response(FakeRequest(), "k", lambda: {}, pool="outro")

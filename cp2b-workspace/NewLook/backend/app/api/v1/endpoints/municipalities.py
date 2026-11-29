@@ -1124,7 +1124,9 @@ def get_region_map(code: str, request: Request):
         return out
 
     try:
-        return cached_json_response(request, f"region-map:{code}", build, ttl=6 * 3600)
+        return cached_json_response(
+            request, f"region-map:{code}", build, ttl=6 * 3600, pool="place"
+        )
     except _RegionNotFound:
         raise HTTPException(status_code=404, detail=f"Region {code} not found")
     except Exception as e:
@@ -1341,7 +1343,7 @@ def get_municipality_profile(ibge_code: str, request: Request):
 
     try:
         return cached_json_response(
-            request, f"municipality-profile:{ibge_code}", build, ttl=6 * 3600
+            request, f"municipality-profile:{ibge_code}", build, ttl=6 * 3600, pool="place"
         )
     except _ProfileNotFound:
         raise HTTPException(status_code=404, detail=f"Municipality {ibge_code} not found")
