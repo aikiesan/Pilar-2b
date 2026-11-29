@@ -24,6 +24,12 @@ from app.services.canonical_loader import (
 )
 from app.services.dossier_text import DEFAULT_LANG, Lang
 from app.services.map_metrics import compute_municipality_map_metrics
+from app.services.municipality_profile import (
+    _NEIGHBOUR_TOLERANCE_DEG,
+    _NEIGHBOURS_SQL,
+    _SUBDIVIDE_MAX_VERTICES,
+    build_profile,
+)
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -1190,47 +1196,9 @@ async def get_municipality_metrics(ibge_code: str):
 # centroid for the Proximidade link. Read from the same view the map paints, so
 # the rank can never disagree with the choropleth.
 
-# Borders in the simplified polygons can leave slivers: two municipalities that
-# share a boundary may sit a few metres apart. ~50 m in degrees (SRID 4326).
-_NEIGHBOUR_TOLERANCE_DEG = 0.0005
-
 _CONTEXT_BASE_SQL = """
     SELECT ibge_code, municipality_name, centroid_lat, centroid_lng
     FROM municipalities WHERE ibge_code = %s
-"""
-
-# Compared in pieces of at most 256 vertices (ST_Subdivide), not whole outlines.
-# Whole, ST_DWithin compares every segment of one outline against every segment
-# of the other whenever two bounding boxes touch but the outlines do not: Unaí/MG
-# (13,732 vertices) against a candidate of ~100k took 30.5 s on production and
-# hit the 30 s statement_timeout. In pieces, only pieces whose boxes come within
-# the tolerance are compared: 1.4 s for Unaí, 0.43 s for Campinas (2.7 s before).
-# Two outlines are within the tolerance exactly when some piece of each is, so
-# the neighbours are the same; checked on production for both, 19/11/2026.
-_SUBDIVIDE_MAX_VERTICES = 256
-
-_NEIGHBOURS_SQL = """
-    WITH target AS (
-        SELECT geometry AS g FROM municipalities
-        WHERE ibge_code = %(code)s AND geometry IS NOT NULL
-    ),
-    target_pieces AS (
-        SELECT ST_Subdivide(g, %(max_vertices)s) AS p FROM target
-    ),
-    candidate_pieces AS (
-        SELECT n.ibge_code, n.municipality_name,
-               ST_Subdivide(n.geometry, %(max_vertices)s) AS p
-        FROM municipalities n, target
-        WHERE n.ibge_code <> %(code)s
-          AND n.geometry IS NOT NULL
-          AND n.geometry && ST_Expand(target.g, %(tol)s)
-    )
-    SELECT DISTINCT c.ibge_code, c.municipality_name
-    FROM candidate_pieces c
-    JOIN target_pieces t
-      ON c.p && ST_Expand(t.p, %(tol)s)
-     AND ST_DWithin(c.p, t.p, %(tol)s)
-    ORDER BY c.municipality_name
 """
 
 # Ranked within the state (first two IBGE digits) among municipalities with a
@@ -1288,6 +1256,43 @@ def build_context(
             for n in neighbours
         ],
     }
+
+
+class _ProfileNotFound(Exception):
+    """Raised inside the cached build so an unknown code is never cached."""
+
+
+@router.get("/{ibge_code}/profile")
+def get_municipality_profile(ibge_code: str, request: Request):
+    """Everything the profile page needs beyond /metrics and /context: place
+    (distances, map, inset), people, land, production and `available` flags.
+
+    Spec: docs/superpowers/specs/2026-11-28-perfil-municipal-seo-design.md,
+    section 2. A plain `def`: the build is synchronous psycopg2 work (~1–2 s
+    cold), so it runs in the threadpool; the bytes are then cached for 6 h,
+    and the page in front of it uses ISR.
+    """
+    if not _IBGE_RE.match(ibge_code):
+        raise HTTPException(status_code=422, detail="ibge_code must be 7 digits")
+
+    def build() -> dict:
+        with get_db() as conn:
+            out = build_profile(
+                conn, ibge_code, in_scope=_is_enabled_map_ibge_code, cp2b_view=_CP2B_VIEW
+            )
+        if out is None:
+            raise _ProfileNotFound()
+        return out
+
+    try:
+        return cached_json_response(
+            request, f"municipality-profile:{ibge_code}", build, ttl=6 * 3600
+        )
+    except _ProfileNotFound:
+        raise HTTPException(status_code=404, detail=f"Municipality {ibge_code} not found")
+    except Exception as e:
+        logger.error("Error building municipality profile %s: %s", log_safe(ibge_code, 50), e)
+        raise HTTPException(status_code=500, detail="Failed to build municipality profile")
 
 
 @router.get("/{ibge_code}/context")
