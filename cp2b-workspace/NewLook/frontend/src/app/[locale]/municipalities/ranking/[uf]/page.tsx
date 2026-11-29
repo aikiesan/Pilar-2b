@@ -108,10 +108,9 @@ export default async function RankingPage({ params }: Params) {
         name: heading,
         itemListOrder: 'https://schema.org/ItemListOrderDescending',
         numberOfItems: ranked.length,
-        // The table's positions, so tied municipalities share one here too.
-        itemListElement: ranked.map((m) => ({
+        itemListElement: ranked.map((m, i) => ({
           '@type': 'ListItem',
-          position: (m.rank as { position: number }).position,
+          position: i + 1,
           name: `${m.name} (${m.uf})`,
           url: publicUrl(`/${locale}/municipalities/${m.slug}`),
         })),

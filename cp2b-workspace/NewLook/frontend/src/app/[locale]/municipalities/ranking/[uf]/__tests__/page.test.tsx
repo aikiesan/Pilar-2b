@@ -98,9 +98,11 @@ it('metadata: title and canonical; none for mg', async () => {
   await expect(generateMetadata(params('mg'))).rejects.toThrow('NEXT_NOT_FOUND')
 })
 
-it('JSON-LD ItemList positions are the table positions, ties sharing one', async () => {
+it('JSON-LD ItemList positions count the list 1, 2, 3, even where the table shows a tie', async () => {
+  // schema.org / Google read ListItem.position as the place in the list, not the
+  // rank: the shared 620º lives in the visible table only (PR #70 review).
   const c = await page('sp')
   const ld = JSON.parse(c.querySelector('script[type="application/ld+json"]')!.textContent!)
   const list = ld['@graph'].find((n: { '@type': string }) => n['@type'] === 'ItemList')
-  expect(list.itemListElement.map((i: { position: number }) => i.position)).toEqual([1, 164, 620, 620])
+  expect(list.itemListElement.map((i: { position: number }) => i.position)).toEqual([1, 2, 3, 4])
 })
