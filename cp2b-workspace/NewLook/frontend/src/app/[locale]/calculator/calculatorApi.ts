@@ -47,12 +47,19 @@ export interface MunicipalityOption {
   ibge_code: string
 }
 
+/**
+ * SP's municipalities for the calculator, which prices energy and diesel for SP.
+ * The endpoint orders all 5,571 of Brazil alphabetically and has no state
+ * filter, so the whole list is asked for and SP (IBGE 35…) kept: a cap of 1,000
+ * cut SP off around the letter C.
+ */
 export async function fetchSpMunicipalities(): Promise<MunicipalityOption[]> {
   try {
-    const res = await fetch(`${API_BASE}/api/v1/municipalities/names?limit=1000`)
+    const res = await fetch(`${API_BASE}/api/v1/municipalities/names?limit=6000`)
     if (!res.ok) return []
     const data = await res.json()
-    return Array.isArray(data) ? data : (data.data ?? [])
+    const rows: MunicipalityOption[] = Array.isArray(data) ? data : (data.data ?? [])
+    return rows.filter((m) => String(m.ibge_code).startsWith('35'))
   } catch {
     return []
   }
