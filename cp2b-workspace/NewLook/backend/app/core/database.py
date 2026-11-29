@@ -272,3 +272,16 @@ def test_db_connection() -> bool:
     except Exception as e:
         logger.error(f"✗ Database connection failed: {e}")
         return False
+
+
+def table_exists(cursor, table_name: str, schema: str = "public") -> bool:
+    """Whether `schema.table_name` exists (a fresh database lacks optional loads)."""
+    cursor.execute(
+        """
+        SELECT 1 FROM information_schema.tables
+        WHERE table_schema = %s AND table_name = %s
+        LIMIT 1
+        """,
+        (schema, table_name),
+    )
+    return cursor.fetchone() is not None

@@ -12,7 +12,7 @@ from typing import Annotated, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
 
-from app.core.database import get_db
+from app.core.database import get_db, table_exists
 from app.core.log_sanitizer import log_safe
 from app.core.response_cache import cached_json_response
 from app.middleware.auth import optional_auth, require_authenticated
@@ -24,6 +24,7 @@ from app.services.canonical_loader import (
 )
 from app.services.dossier_text import DEFAULT_LANG, Lang
 from app.services.map_metrics import compute_municipality_map_metrics
+from app.services.municipality_directory import build_directory, parse_ufs
 from app.services.municipality_profile import (
     _NEIGHBOUR_TOLERANCE_DEG,
     _NEIGHBOURS_SQL,
@@ -295,16 +296,8 @@ def _derive_activity_biomass(
     return tons, prov
 
 
-def _table_exists(cursor, table_name: str, schema: str = "public") -> bool:
-    cursor.execute(
-        """
-        SELECT 1 FROM information_schema.tables
-        WHERE table_schema = %s AND table_name = %s
-        LIMIT 1
-        """,
-        (schema, table_name),
-    )
-    return cursor.fetchone() is not None
+# Shared with the services; kept under this name, which tests patch.
+_table_exists = table_exists
 
 
 # detail level -> (geometry column, ST_AsGeoJSON precision). Mirrors the
@@ -1075,6 +1068,33 @@ async def get_municipalities(
     except Exception as e:
         logger.error(f"Error fetching municipalities: {e}")
         raise HTTPException(status_code=500, detail="Error fetching municipalities")
+
+
+@router.get("/directory")
+def get_municipality_directory(request: Request, uf: Optional[str] = Query(default=None)):
+    """One compact row per municipality: region, population, CP2b N4, state rank
+    on N4 and the day the page's data last changed (PR 5a design, section 1).
+
+    `uf` takes one or more siglas separated by commas (`?uf=SP,MG`); without
+    it every state is listed. A plain `def`: synchronous psycopg2 work, run in
+    the threadpool; the bytes are cached for an hour.
+    """
+    try:
+        ufs = parse_ufs(uf)
+    except ValueError:
+        raise HTTPException(status_code=422, detail="uf must be Brazilian state siglas")
+
+    def build() -> dict:
+        with get_db() as conn:
+            return build_directory(conn, ufs, cp2b_view=_CP2B_VIEW)
+
+    try:
+        return cached_json_response(
+            request, f"municipality-directory:{','.join(ufs) if ufs else 'all'}", build, ttl=3600
+        )
+    except Exception as e:
+        logger.error("Error building municipality directory: %s", e)
+        raise HTTPException(status_code=500, detail="Failed to build municipality directory")
 
 
 @router.get("/names")
