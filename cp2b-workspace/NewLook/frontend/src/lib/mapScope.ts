@@ -20,6 +20,9 @@
 export const SP_UF_CODE = '35';
 export const MG_UF_CODE = '31';
 
+/** The states with public pages, by sigla (the API's `uf` filter). */
+export const PUBLIC_MAP_UFS = ['SP', 'MG'] as const;
+
 /** Municipalities in São Paulo (IBGE 2023 / the canonical pipeline's universe). */
 export const SP_MUNICIPALITY_COUNT = 645;
 export const MG_MUNICIPALITY_COUNT = 853;
