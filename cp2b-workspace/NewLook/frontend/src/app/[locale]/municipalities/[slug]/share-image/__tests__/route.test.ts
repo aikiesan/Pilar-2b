@@ -1,0 +1,84 @@
+/**
+ * The share-image route (PR 5a design, section 4). It reads `?v=`, so it must
+ * be dynamic: a static route that touches request.url fails in a production
+ * build (DYNAMIC_SERVER_USAGE, a 500 for every image). The header follows the
+ * mark; a missing map still draws the image.
+ */
+import * as route from '../route'
+import { ImageResponse } from 'next/og'
+import { findMunicipality } from '@/lib/municipalityDirectory'
+import { loadMunicipalityProfile } from '@/lib/municipalityProfile'
+import { loadProfileData } from '@/lib/profileData'
+import { shareImageMark } from '@/lib/shareImage'
+
+jest.mock('next/og', () => ({ ImageResponse: jest.fn() }))
+jest.mock('next-intl/server', () => ({
+  getTranslations: async () => (key: string) => key,
+  getFormatter: async () => ({ number: (v: number) => String(v) }),
+}))
+jest.mock('@/lib/municipalityDirectory', () => ({ findMunicipality: jest.fn() }))
+jest.mock('@/lib/municipalityProfile', () => ({ loadMunicipalityProfile: jest.fn() }))
+jest.mock('@/lib/profileData', () => ({ loadProfileData: jest.fn() }))
+
+const image = ImageResponse as unknown as jest.Mock
+const profile = { ibge: '3521705', name: 'Itaberá', n4: 10.6e6, methodVersion: 'v5.1' }
+
+beforeEach(() => {
+  image.mockReset()
+  ;(findMunicipality as jest.Mock).mockResolvedValue({ ibge: '3521705', name: 'Itaberá', slug: 'itabera-sp' })
+  ;(loadMunicipalityProfile as jest.Mock).mockResolvedValue(profile)
+  // /profile answered, with no outline: the text-only image is the real image.
+  ;(loadProfileData as jest.Mock).mockResolvedValue({ place: { map: null } })
+})
+
+const call = (query: string) =>
+  // The handler reads only request.url; jsdom has no Request.
+  route.GET({ url: `http://localhost/pt-BR/municipalities/itabera-sp/share-image${query}` } as Request, {
+    params: Promise.resolve({ locale: 'pt-BR', slug: 'itabera-sp' }),
+  })
+const cacheControl = () => image.mock.calls[0][1].headers['Cache-Control']
+
+it('is a dynamic route, so reading ?v= works in production', () => {
+  expect((route as Record<string, unknown>).dynamic).toBe('force-dynamic')
+  expect(route).not.toHaveProperty('revalidate')
+  expect(route).not.toHaveProperty('generateStaticParams')
+})
+
+it('caches a matching mark for a year', async () => {
+  await call(`?v=${shareImageMark(profile)}`)
+  expect(cacheControl()).toBe('public, max-age=31536000, immutable')
+})
+
+it('caches a forged or missing mark for five minutes', async () => {
+  await call('?v=deadbeef')
+  expect(cacheControl()).toBe('public, max-age=300')
+  image.mockReset()
+  await call('')
+  expect(cacheControl()).toBe('public, max-age=300')
+})
+
+it('caches a matching mark for five minutes when /profile failed', async () => {
+  // The image drawn without the map is not the image the mark names.
+  ;(loadProfileData as jest.Mock).mockRejectedValue(new Error('timeout'))
+  await call(`?v=${shareImageMark(profile)}`)
+  expect(cacheControl()).toBe('public, max-age=300')
+  image.mockReset()
+  ;(loadProfileData as jest.Mock).mockResolvedValue(null)
+  await call(`?v=${shareImageMark(profile)}`)
+  expect(cacheControl()).toBe('public, max-age=300')
+})
+
+it('draws a place without a figure (MG) and caches its mark for a year', async () => {
+  const mg = { ibge: '3170206', name: 'Uberlândia', n4: null, methodVersion: 'v5.1' }
+  ;(findMunicipality as jest.Mock).mockResolvedValue({ ibge: '3170206', name: 'Uberlândia', slug: 'uberlandia-mg' })
+  ;(loadMunicipalityProfile as jest.Mock).mockResolvedValue(mg)
+  await call(`?v=${shareImageMark(mg)}`)
+  expect(image).toHaveBeenCalledTimes(1)
+  expect(cacheControl()).toBe('public, max-age=31536000, immutable')
+})
+
+it('still draws the image when /profile fails', async () => {
+  ;(loadProfileData as jest.Mock).mockRejectedValue(new Error('down'))
+  await call('')
+  expect(image).toHaveBeenCalledTimes(1)
+})
