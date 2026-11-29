@@ -21,6 +21,7 @@ jest.mock('@/components/layout/NavLink', () => ({ __esModule: true, default: () 
 jest.mock('@/components/home/MunicipalitySearch', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/municipality/ShareLinks', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/lib/municipalityDirectory', () => ({ findMunicipality: jest.fn() }))
+jest.mock('@/lib/municipalityIndex', () => ({ municipalityIndex: jest.fn(async () => null) }))
 jest.mock('@/lib/municipalityProfile', () => ({
   ...jest.requireActual('@/lib/municipalityProfile'),
   loadMunicipalityProfile: jest.fn(),

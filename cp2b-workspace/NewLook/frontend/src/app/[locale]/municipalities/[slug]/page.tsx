@@ -49,6 +49,8 @@ import { isLocale } from '@/config/i18n'
 import { DATA_EXPORT_ENABLED, METHOD_PAGES_ENABLED } from '@/lib/featureFlags'
 import { isPublicMapMunicipality } from '@/lib/mapScope'
 import { findMunicipality } from '@/lib/municipalityDirectory'
+import { municipalityIndex } from '@/lib/municipalityIndex'
+import { profileNetworkLinks } from '@/lib/regionIndex'
 import {
   loadMunicipalityProfile,
   PROFILE_SECTORS,
@@ -216,7 +218,12 @@ export default async function MunicipalityProfilePage({ params }: Params) {
   const { ibge, name } = await resolve(slug)
   // The place chapters are optional: without /profile (an older API, a timeout)
   // the page keeps its hero and the biogas part, and drops what it cannot say.
-  const [profile, data] = await Promise.all([loadMunicipalityProfile(ibge, name), loadProfileData(ibge)])
+  // The index only adds the region link (PR 5b): without it the chip stays text.
+  const [profile, data, index] = await Promise.all([
+    loadMunicipalityProfile(ibge, name),
+    loadProfileData(ibge),
+    municipalityIndex().catch(() => null),
+  ])
   if (!profile) throw new Error(`municipality ${ibge} unavailable`)
   // Without /profile the hero still says where the place is, as the page did before.
   const seat = data ? null : await loadRegionSeat(profile)
@@ -235,6 +242,7 @@ export default async function MunicipalityProfilePage({ params }: Params) {
   const uf = state?.sigla ?? ''
   const path = municipalityPath(p.name, p.ibge)
   const url = publicUrl(`/${locale}${path}`)
+  const links = profileNetworkLinks(p.ibge, uf, index)
   const hasCp2b = p.n4 !== null
   // Optional: without the GHG module's answer the card is left out, never zeroed.
   const climate = hasCp2b ? await loadMunicipalityClimate(p.ibge) : null
@@ -330,7 +338,9 @@ export default async function MunicipalityProfilePage({ params }: Params) {
   }
   const chips = [
     ...(p.intermediateRegion ? [{ label: t('hero.region_intermediate'), value: p.intermediateRegion }] : []),
-    ...(p.immediateRegion ? [{ label: t('hero.region_immediate'), value: p.immediateRegion }] : []),
+    ...(p.immediateRegion
+      ? [{ label: t('hero.region_immediate'), value: p.immediateRegion, href: links.regionHref ?? undefined }]
+      : []),
     { label: t('ibge_code'), value: p.ibge },
   ]
   const placeMap = data?.place.map ?? null
@@ -379,7 +389,13 @@ export default async function MunicipalityProfilePage({ params }: Params) {
         bigCaption: figure!.caption,
         stats: [
           ...(p.rank
-            ? [{ label: t('energy.rank_label'), value: t('energy.rank_value', { position: rankText(p.rank.position), of: p.rank.of }) }]
+            ? [
+                {
+                  label: t('energy.rank_label'),
+                  value: t('energy.rank_value', { position: rankText(p.rank.position), of: p.rank.of }),
+                  href: links.rankingHref ?? undefined,
+                },
+              ]
             : []),
           ...(electricity ? [{ label: t('energy.electricity_label'), value: electricity }] : []),
         ],
@@ -647,6 +663,11 @@ export default async function MunicipalityProfilePage({ params }: Params) {
               note={topShare !== null && topShare <= 50 ? t('top_share', { share: topShare }) : undefined}
             >
               {p.rank && <RankStrip position={p.rank.position} of={p.rank.of} />}
+              {p.rank && links.rankingHref && (
+                <Link href={links.rankingHref} className="mt-2 inline-block text-sm text-terra-700 underline hover:text-terra-800 dark:text-terra-300">
+                  {t('kpi.rank_link', { state: state?.nome ?? uf })}
+                </Link>
+              )}
             </StatTile>
             <StatTile
               label={t('kpi.n3_label')}

@@ -15,7 +15,8 @@ export interface EnergyHookView {
   /** The N4 figure in words: "10,6 milhões". */
   big: string
   bigCaption: string
-  stats: { label: string; value: string }[]
+  /** A stat with `href` links its value (the rank to the state ranking). */
+  stats: { label: string; value: string; href?: string }[]
   mixLabel: string
   mix: { key: string; label: string; value: number; share: string; color: string }[]
   note: string
@@ -93,7 +94,15 @@ function Hook({ hook }: { hook: EnergyHookView }) {
           {hook.stats.map((s) => (
             <div key={s.label}>
               <dt className="text-xs font-medium uppercase tracking-[.14em] text-[#A3B5BD]">{s.label}</dt>
-              <dd className="mt-1 text-xl font-bold text-white sm:text-2xl">{s.value}</dd>
+              <dd className="mt-1 text-xl font-bold text-white sm:text-2xl">
+                {s.href ? (
+                  <Link href={s.href} className="underline underline-offset-4 hover:text-cp2b-lima">
+                    {s.value}
+                  </Link>
+                ) : (
+                  s.value
+                )}
+              </dd>
             </div>
           ))}
         </dl>
