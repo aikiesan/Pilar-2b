@@ -973,12 +973,15 @@ def get_land_cover(
         if not _IBGE_RE.match(ibge):
             raise HTTPException(status_code=400, detail="ibge must be a 7-digit IBGE code")
         key, build = f"municipalities:land-cover:ibge={ibge}", (lambda: _build_land_cover_one(ibge))
+        # One municipality's series: a per-place entry, kept off the shared slots.
+        pool = "place"
     else:
         key, build = f"municipalities:land-cover:year={year}", (
             lambda: _build_land_cover_year(year)
         )
+        pool = "shared"
     try:
-        return cached_json_response(request, key, build, ttl=6 * 3600, private=True)
+        return cached_json_response(request, key, build, ttl=6 * 3600, private=True, pool=pool)
     except _LandCoverUnavailable:
         return JSONResponse({"available": False}, headers={"Cache-Control": "no-store"})
 

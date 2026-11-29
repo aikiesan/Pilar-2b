@@ -220,3 +220,11 @@ def test_soy_rows_fold_back_into_crops(signed_in, monkeypatch):
 
     one = signed_in.get(URL, params={"ibge": "3521705"}).json()
     assert dict(zip(one["groups"], one["years"]["2025"]))["crops"] == pytest.approx(58546.6)
+
+
+def test_one_municipality_is_cached_in_the_place_pool(signed_in, monkeypatch):
+    # One municipality's series is a per-place entry: it must not push the
+    # national map out of the shared slots (PR #70 review).
+    _patch(monkeypatch, _table())
+    assert signed_in.get(URL, params={"ibge": "3543402"}).status_code == 200
+    assert response_cache.cache_stats()["by_pool"] == {"shared": 0, "place": 1}

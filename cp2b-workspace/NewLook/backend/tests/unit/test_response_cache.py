@@ -195,3 +195,17 @@ def test_pool_de_lugar_tem_teto_proprio(monkeypatch):
 def test_pool_desconhecido_e_erro():
     with pytest.raises(ValueError):
         cached_json_response(FakeRequest(), "k", lambda: {}, pool="outro")
+
+
+@pytest.mark.parametrize("teto", [0, -1])
+def test_teto_zero_ou_negativo_nao_quebra(monkeypatch, teto):
+    # Um env mal posto não pode virar 500 em toda falta de cache: vale ao menos 1.
+    monkeypatch.setattr(response_cache, "PLACE_MAX_ENTRIES", teto)
+    monkeypatch.setattr(response_cache, "MAX_ENTRIES", teto)
+    for i in range(3):
+        resp = cached_json_response(
+            FakeRequest(), f"perfil:{i}", lambda i=i: {"i": i}, pool="place"
+        )
+        assert resp.status_code == 200
+        cached_json_response(FakeRequest(), f"k{i}", lambda i=i: {"i": i})
+    assert cache_stats()["by_pool"] == {"shared": 1, "place": 1}

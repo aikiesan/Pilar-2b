@@ -80,7 +80,8 @@ _STATS = {"hits": 0, "misses": 0, "not_modified": 0}
 
 def _evict_if_needed(pool: str) -> None:
     """Descarta a entrada do pool que expira primeiro. Chamar com o lock tomado."""
-    limit = PLACE_MAX_ENTRIES if pool == "place" else MAX_ENTRIES
+    # Ao menos 1: um teto 0 ou negativo no env não pode virar 500 a cada falta.
+    limit = max(1, PLACE_MAX_ENTRIES if pool == "place" else MAX_ENTRIES)
     while True:
         mine = [k for k, v in _CACHE.items() if v[4] == pool]
         if len(mine) < limit:
