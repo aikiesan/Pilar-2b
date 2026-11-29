@@ -2,10 +2,15 @@ import type { MetadataRoute } from 'next'
 import { CATALOG_SECTORS, allResidueParams } from '@/data/residueCatalog'
 import { MAP_ANALYSES_ENABLED, METHOD_PAGES_ENABLED } from '@/lib/featureFlags'
 import { municipalityDirectory } from '@/lib/municipalityDirectory'
+import { municipalityIndex } from '@/lib/municipalityIndex'
 
 const BASE_URL = 'https://cp2b.unicamp.br/pilar2b'
 
 const locales = ['en', 'pt-BR'] as const
+
+// A profile with no date from the directory (or no directory) keeps the last
+// date set by hand; never "now", which would ask for a recrawl of every page.
+const PROFILE_FALLBACK_DATE = '2026-10-14'
 
 const publicRoutes = [
   { path: '/',          changeFrequency: 'weekly'  as const, priority: 1.0, lastModified: '2025-01-01' },
@@ -44,12 +49,19 @@ export const revalidate = 3600
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const entries: MetadataRoute.Sitemap = []
-  const municipalities = (await municipalityDirectory()) ?? []
+  // The profiles come from /names, as everywhere else; the directory only
+  // dates them, so its failure costs the dates, never a URL.
+  const [directory, index] = await Promise.all([municipalityDirectory(), municipalityIndex()])
+  const municipalities = directory ?? []
+  const updated = new Map((index?.entries ?? []).map((e) => [e.ibge, e.lastUpdated]))
   const routes = [
     ...publicRoutes,
-    ...municipalities.map(({ slug }) => (
-      { path: `/municipalities/${slug}`, changeFrequency: 'monthly' as const, priority: 0.6, lastModified: '2026-10-14' }
-    )),
+    ...municipalities.map(({ slug, ibge }) => ({
+      path: `/municipalities/${slug}`,
+      changeFrequency: 'monthly' as const,
+      priority: 0.6,
+      lastModified: updated.get(ibge) ?? PROFILE_FALLBACK_DATE,
+    })),
   ]
 
   for (const route of routes) {

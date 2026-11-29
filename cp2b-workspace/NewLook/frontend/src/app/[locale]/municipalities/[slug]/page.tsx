@@ -88,6 +88,7 @@ import { ASSUMPTIONS } from '@/app/[locale]/calculator/calculatorEngine'
 import { bigFigure, calculatorHref, electricityText, energyHook, mainSector as leadingSector, methaneMix, transitionSteps } from '@/lib/profileEnergy'
 import { neighbourBars, neighboursEmptyText, neighboursHeadline } from '@/lib/profileNeighbours'
 import { methaneVolume, profileQuestions } from '@/lib/profileQuestions'
+import { shareImageMark } from '@/lib/shareImage'
 import { datasetNode, searchDescription, searchTitle } from '@/lib/profileSearch'
 import { residuePath } from '@/data/residueCatalog'
 import { publicUrl } from '@/lib/siteUrl'
@@ -177,7 +178,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     metaDescription(profile, t, format, uf, state?.nome ?? uf)
   const image = {
     // Absolute: Next adds no basePath (/pilar2b) to a URL given here.
-    url: publicUrl(`/${locale}${path}/share-image`),
+    // ?v= marks what the image shows, so a new figure gets a new URL (lib/shareImage).
+    url: publicUrl(`/${locale}${path}/share-image?v=${shareImageMark(profile)}`),
     width: 1200,
     height: 630,
     alt: t('og.alt', { name: profile.name, uf }),
