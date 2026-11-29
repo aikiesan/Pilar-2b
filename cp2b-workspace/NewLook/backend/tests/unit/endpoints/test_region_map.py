@@ -56,3 +56,12 @@ def test_returns_body_and_caches(client, monkeypatch):
         assert res.status_code == 200
         assert res.json() == BODY
     assert calls == ["350004"]
+
+
+def test_cached_in_the_place_pool(client, monkeypatch):
+    # Per-region entries must not compete with the national map for its slots.
+    from app.core.response_cache import cache_stats
+
+    monkeypatch.setattr(municipalities, "build_region_map", lambda conn, code: BODY)
+    assert client.get(URL.format("350004")).status_code == 200
+    assert cache_stats()["by_pool"] == {"shared": 0, "place": 1}

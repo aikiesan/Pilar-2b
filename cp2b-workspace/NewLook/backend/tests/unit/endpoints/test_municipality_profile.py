@@ -174,3 +174,12 @@ def test_energy_true_with_n4_and_false_without_view(empty_sections):
     assert _build(n4=10649186.7)["available"]["energy"] is True
     assert _build(n4=0.0)["available"]["energy"] is True  # a modelled zero is a result
     assert _build(view=False, n4=10.0)["available"]["energy"] is False
+
+
+def test_cached_in_the_place_pool(client, monkeypatch):
+    # Per-municipality entries must not compete with the national map for its slots.
+    from app.core.response_cache import cache_stats
+
+    _patch_build(monkeypatch, lambda conn, code, **kw: dict(ITABERA))
+    assert client.get(URL.format("3521705")).status_code == 200
+    assert cache_stats()["by_pool"] == {"shared": 0, "place": 1}

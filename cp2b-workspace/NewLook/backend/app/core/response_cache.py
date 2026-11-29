@@ -63,19 +63,30 @@ BROWSER_MAX_AGE = int(os.environ.get("RESPONSE_CACHE_BROWSER_MAX_AGE", "60"))
 # Teto de entradas. O payload do mapa tem ~15 MB de JSON cru, entao guardar
 # variantes sem limite é um vazamento de memória com outro nome.
 MAX_ENTRIES = int(os.environ.get("RESPONSE_CACHE_MAX_ENTRIES", "8"))
+# Teto separado para as entradas por lugar (perfil de um município, mapa de uma
+# região): pequenas (~40 KB) e numerosas. Um robô que percorre o sitemap pede
+# centenas delas; no mesmo teto, expulsariam o mapa nacional e o diretório, que
+# voltariam a custar segundos. Cada pool só expulsa entradas suas.
+PLACE_MAX_ENTRIES = int(os.environ.get("RESPONSE_CACHE_PLACE_MAX_ENTRIES", "512"))
 
-# key -> (etag, body, gzipped_body, expires_at_monotonic)
-_CACHE: dict[str, tuple[str, bytes, bytes, float]] = {}
+POOLS = ("shared", "place")
+
+# key -> (etag, body, gzipped_body, expires_at_monotonic, pool)
+_CACHE: dict[str, tuple[str, bytes, bytes, float, str]] = {}
 _LOCK = threading.Lock()
 
 _STATS = {"hits": 0, "misses": 0, "not_modified": 0}
 
 
-def _evict_if_needed() -> None:
-    """Descarta a entrada que expira primeiro. Chamar com o lock tomado."""
-    while len(_CACHE) >= MAX_ENTRIES:
-        oldest = min(_CACHE, key=lambda k: _CACHE[k][3])
-        del _CACHE[oldest]
+def _evict_if_needed(pool: str) -> None:
+    """Descarta a entrada do pool que expira primeiro. Chamar com o lock tomado."""
+    # Ao menos 1: um teto 0 ou negativo no env não pode virar 500 a cada falta.
+    limit = max(1, PLACE_MAX_ENTRIES if pool == "place" else MAX_ENTRIES)
+    while True:
+        mine = [k for k, v in _CACHE.items() if v[4] == pool]
+        if len(mine) < limit:
+            return
+        del _CACHE[min(mine, key=lambda k: _CACHE[k][3])]
 
 
 def cached_json_response(
@@ -84,6 +95,7 @@ def cached_json_response(
     build: Callable[[], Any],
     ttl: int = DEFAULT_TTL,
     private: bool = False,
+    pool: str = "shared",
 ) -> Response:
     """Serve `build()` como JSON, com ETag e cache em processo.
 
@@ -93,13 +105,18 @@ def cached_json_response(
 
     `private=True` para dados atrás de login: o navegador pode guardar, mas um
     proxy ou CDN no caminho não, senão serviria a resposta a quem não entrou.
+
+    `pool="place"` para entradas de um só lugar (perfil, mapa de região): têm
+    teto próprio e nunca expulsam as compartilhadas (`"shared"`, o padrão).
     """
+    if pool not in POOLS:
+        raise ValueError(f"unknown cache pool: {pool!r}")
     now = time.monotonic()
 
     with _LOCK:
         entry = _CACHE.get(key)
         if entry and entry[3] > now:
-            etag, body, gz_body, _ = entry
+            etag, body, gz_body, _, _ = entry
             _STATS["hits"] += 1
         else:
             entry = None
@@ -117,8 +134,9 @@ def cached_json_response(
         # uma vez só, então aqui ele é a escolha certa.
         gz_body = gzip.compress(body, compresslevel=9)
         with _LOCK:
-            _evict_if_needed()
-            _CACHE[key] = (etag, body, gz_body, now + ttl)
+            _CACHE.pop(key, None)
+            _evict_if_needed(pool)
+            _CACHE[key] = (etag, body, gz_body, now + ttl, pool)
             _STATS["misses"] += 1
         logger.info(
             "response_cache MISS %s (%.1f KB, gzip %.1f KB)",
@@ -160,6 +178,7 @@ def cache_stats() -> dict[str, Any]:
         return {
             **_STATS,
             "entries": len(_CACHE),
+            "by_pool": {p: sum(1 for v in _CACHE.values() if v[4] == p) for p in POOLS},
             "bytes": sum(len(v[1]) + len(v[2]) for v in _CACHE.values()),
             "ttl_seconds": DEFAULT_TTL,
         }
