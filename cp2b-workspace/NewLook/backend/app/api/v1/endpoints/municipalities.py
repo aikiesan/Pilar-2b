@@ -31,6 +31,7 @@ from app.services.municipality_profile import (
     _SUBDIVIDE_MAX_VERTICES,
     build_profile,
 )
+from app.services.region_map import build_region_map
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -1095,6 +1096,40 @@ def get_municipality_directory(request: Request, uf: Optional[str] = Query(defau
     except Exception as e:
         logger.error("Error building municipality directory: %s", e)
         raise HTTPException(status_code=500, detail="Failed to build municipality directory")
+
+
+_REGION_CODE_RE = re.compile(r"^\d{6}$")
+
+
+class _RegionNotFound(Exception):
+    """Raised inside the cached build so an unknown region is never cached."""
+
+
+@router.get("/regions/{code}/map")
+def get_region_map(code: str, request: Request):
+    """The immediate region's map, framed on the envelope of all its
+    municipalities (PR 5b design, section 5.1). Lists and figures come from
+    /directory; this serves geometry only. Cached for 6 h, like /profile.
+    """
+    if not _REGION_CODE_RE.match(code):
+        raise HTTPException(status_code=422, detail="code must be 6 digits")
+    if code[:2] not in _MAP_ENABLED_UF_PREFIXES:
+        raise HTTPException(status_code=404, detail=f"Region {code} not found")
+
+    def build() -> dict:
+        with get_db() as conn:
+            out = build_region_map(conn, code)
+        if out is None:
+            raise _RegionNotFound()
+        return out
+
+    try:
+        return cached_json_response(request, f"region-map:{code}", build, ttl=6 * 3600)
+    except _RegionNotFound:
+        raise HTTPException(status_code=404, detail=f"Region {code} not found")
+    except Exception as e:
+        logger.error("Error building region map %s: %s", log_safe(code, 50), e)
+        raise HTTPException(status_code=500, detail="Failed to build region map")
 
 
 @router.get("/names")
