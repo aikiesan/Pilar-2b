@@ -173,9 +173,25 @@ describe('answerParagraph', () => {
     expect(answerParagraph(itapeva, 'São Paulo', t, f)).toContain('no sul do estado de São Paulo, a 101 km de Sorocaba e')
   })
 
+  it('keeps the reference city distance when the capital distance is not served', () => {
+    const text = answerParagraph(place({ place: { ...itabera.place, capital: null } }), 'São Paulo', t, f)
+    expect(text).toMatch(/^Itaberá fica no sul do estado de São Paulo, a 25 km de Itapeva, em linha reta\. /)
+  })
+
+  it('keeps the region when there is no reference city', () => {
+    const text = answerParagraph(
+      place({ regions: { immediate: 'Sorocaba', intermediate: 'Sorocaba' }, place: { ...itabera.place, nearestCity: null } }),
+      'São Paulo',
+      t,
+      f,
+    )
+    expect(text).toMatch(/^Itaberá fica no sul do estado de São Paulo, na região de Sorocaba, a 246 km da capital, em linha reta\. /)
+  })
+
   it('does not call a municipality the capital because its capital is missing', () => {
     const text = answerParagraph(place({ place: { ...itabera.place, nearestCity: null, capital: null } }), 'São Paulo', t, f)
-    expect(text).toMatch(/^Itaberá fica no sul do estado de São Paulo\. Faz limite/)
+    expect(text).toMatch(/^Itaberá fica no sul do estado de São Paulo, na região de Itapeva\. Faz limite/)
+    expect(text).not.toContain('capital')
   })
 
   it('drops the position when the inset is missing, and the borders without neighbours', () => {

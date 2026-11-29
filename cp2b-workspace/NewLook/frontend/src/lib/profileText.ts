@@ -141,16 +141,19 @@ export function answerParagraph(
     })
   } else {
     const position = compassWord ? t('where.position', { compass: compassWord, state }) : t('where.in_state', { state })
+    const immediate = p.regions.immediate
     const region =
-      city && p.regions.immediate && !isSeatOf(city.name, p.regions.immediate) && !isSeatOf(p.name, p.regions.immediate)
-        ? t('where.region', { region: p.regions.immediate })
+      immediate && !isSeatOf(p.name, immediate) && !(city && isSeatOf(city.name, immediate))
+        ? t('where.region', { region: immediate })
         : ''
     const distances =
       city && capital
         ? t('where.distances_city', { km: whole(format, city.km!), city: city.name, capKm: whole(format, capital.km!) })
-        : capital
-          ? t('where.distances_capital', { capKm: whole(format, capital.km!) })
-          : null
+        : city
+          ? t('where.distances_city_only', { km: whole(format, city.km!), city: city.name })
+          : capital
+            ? t('where.distances_capital', { capKm: whole(format, capital.km!) })
+            : null
     first = distances
       ? t('where.sentence', { name: p.name, position, region, distances })
       : t('where.sentence_no_distance', { name: p.name, position, region })
