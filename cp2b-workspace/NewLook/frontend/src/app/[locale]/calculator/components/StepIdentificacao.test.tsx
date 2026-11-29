@@ -9,9 +9,9 @@ const fetchMunicipalities = fetchSpMunicipalities as jest.MockedFunction<typeof 
 
 const EMPTY: IdentificacaoData = { nome: '', email: '', municipality_id: null, municipality_name: '', consent_lgpd: false }
 
-function Harness({ onNext = jest.fn() }: { onNext?: () => void }) {
+function Harness({ onNext = jest.fn(), initialIbge }: { onNext?: () => void; initialIbge?: string | null }) {
   const [data, setData] = useState(EMPTY)
-  return <StepIdentificacao data={data} onChange={setData} onNext={onNext} />
+  return <StepIdentificacao data={data} onChange={setData} onNext={onNext} initialIbge={initialIbge} />
 }
 
 const next = () => screen.getByRole('button', { name: /Próximo/ })
@@ -24,6 +24,37 @@ function fillPerson() {
 
 describe('StepIdentificacao', () => {
   beforeEach(() => fetchMunicipalities.mockReset())
+
+  it('selects the municipality given by initialIbge once the list loads', async () => {
+    fetchMunicipalities.mockResolvedValue([
+      { id: 1, municipality_name: 'Campinas', ibge_code: '3509502' },
+      { id: 2, municipality_name: 'Itaberá', ibge_code: '3521705' },
+    ])
+    render(<Harness initialIbge="3521705" />)
+    expect(await screen.findByText('✓ Itaberá')).toBeInTheDocument()
+    expect(screen.getByLabelText(/Município/)).toHaveValue('Itaberá')
+  })
+
+  it('keeps what was typed while the list loaded when it chooses the linked municipality', async () => {
+    let resolve: (v: Awaited<ReturnType<typeof fetchSpMunicipalities>>) => void = () => {}
+    fetchMunicipalities.mockReturnValue(new Promise((r) => { resolve = r }))
+    render(<Harness initialIbge="3521705" />)
+    fillPerson()
+    resolve([{ id: 2, municipality_name: 'Itaberá', ibge_code: '3521705' }])
+    expect(await screen.findByText('✓ Itaberá')).toBeInTheDocument()
+    expect(screen.getByLabelText(/Nome completo/)).toHaveValue('Ana Souza')
+    expect(screen.getByLabelText(/E-mail/)).toHaveValue('ana@unicamp.br')
+    expect(screen.getByRole('checkbox')).toBeChecked()
+  })
+
+  it('ignores an initialIbge that is not in the list', async () => {
+    fetchMunicipalities.mockResolvedValue([{ id: 1, municipality_name: 'Campinas', ibge_code: '3509502' }])
+    render(<Harness initialIbge="3106200" />)
+    const municipality = await screen.findByLabelText(/Município/)
+    await waitFor(() => expect(municipality).toBeEnabled())
+    expect(municipality).toHaveValue('')
+    expect(screen.queryByText(/^✓/)).toBeNull()
+  })
 
   it('advances once every required field is valid and a listed municipality is chosen', async () => {
     fetchMunicipalities.mockResolvedValue([{ id: 7, municipality_name: 'Ribeirão Preto', ibge_code: '3543402' }])

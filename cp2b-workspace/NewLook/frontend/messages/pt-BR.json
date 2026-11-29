@@ -2810,8 +2810,6 @@
     "lede_label": "Potencial de metano acessível",
     "top_share": "entre os {share}% de maior potencial do estado",
     "per_capita": "{value} Nm³ CH₄ por habitante por ano",
-    "no_cp2b_title": "Sem dado CP2b",
-    "no_cp2b_body": "O método CP2b cobre os municípios de São Paulo. Para {name}, ainda não há estimativa de potencial de metano.",
     "unavailable_title": "Dados indisponíveis agora",
     "unavailable_body": "A API da plataforma não respondeu, então os números deste município não aparecem. Tente de novo em alguns minutos.",
     "retry": "Tentar de novo",
@@ -2848,9 +2846,7 @@
       "downloads_paused": "Os downloads estão pausados durante o beta, enquanto a base é validada. A planilha e o relatório deste município voltam junto com os demais arquivos.",
       "cite_label": "Como citar esta página",
       "citation": "CP2b/NIPE-UNICAMP. PILAR-2b: perfil do município de {name} ({uf}). Disponível em: {url}. Acesso em: {date}.",
-      "cite_more": "Outros formatos de citação",
-      "stamp": "Dados: método CP2b, {version}",
-      "stamp_no_version": "Dados: método CP2b"
+      "cite_more": "Outros formatos de citação"
     },
     "share": {
       "heading": "Compartilhar",
@@ -2864,11 +2860,22 @@
     },
     "neighbours": {
       "heading": "Municípios vizinhos",
-      "none": "Nenhum município faz divisa com {name} na base.",
-      "unavailable": "A lista de vizinhos não pôde ser carregada agora.",
-      "no_data": "sem dado CP2b",
       "caption": "Metano acessível (N4) dos municípios que fazem divisa com {name}, em Nm³ CH₄ por ano.",
-      "this": "este município"
+      "this": "este município",
+      "eyebrow": "Vizinhos",
+      "headline": "{name} é o {position} entre os {count} da vizinhança",
+      "headline_plain": "{name} e a vizinhança",
+      "lede": "Potencial de {name} e dos municípios que fazem limite com ele. Juntos, formam um polo onde uma usina pode receber resíduos de mais de uma cidade.",
+      "ordinal": {
+        "zero": "º",
+        "one": "º",
+        "two": "º",
+        "few": "º",
+        "many": "º",
+        "other": "º"
+      },
+      "empty": "Nenhum vizinho de {name} tem potencial calculado no PILAR-2b.",
+      "unavailable": "Os vizinhos de {name} não puderam ser carregados agora."
     },
     "notes": {
       "heading": "Notas e limitações",
@@ -2883,14 +2890,22 @@
       "open": "Abrir"
     },
     "meta": {
-      "title": "{name} ({uf}): potencial de biogás e biometano · PILAR-2b",
+      "title": "{name} ({uf}): onde fica, população e potencial de biogás · PILAR-2b",
       "description_no_data": "Perfil de {name} ({uf}) no PILAR-2b. O método CP2b ainda não cobre este município.",
       "place": "{name} fica na região de {region} ({uf}) e tem {population} habitantes.",
       "place_no_region": "{name} ({uf}) tem {population} habitantes.",
       "potential": "Seus resíduos podem render {volume} de metano por ano, {share} de {residue}.",
       "rank": "{position}º de {of} em {uf}.",
       "volume": "{value} Nm³",
-      "volume_millions": "{value} de Nm³"
+      "volume_millions": "{value} de Nm³",
+      "position": "no {compass} de {uf}",
+      "in_uf": "em {uf}",
+      "lead": "{name} fica {position}, a {km} km de {city}.",
+      "lead_capital": "{name} fica {position}, a {km} km da capital.",
+      "lead_no_distance": "{name} fica {position}.",
+      "people": "{n} habitantes (Censo 2022)",
+      "crops": "lavouras de {crops}",
+      "methane": "potencial de {volume} de metano por ano"
     },
     "og": {
       "alt": "{name} ({uf}): potencial de metano acessível pelo método CP2b, no PILAR-2b.",
@@ -2916,14 +2931,6 @@
       "caption": "Metano acessível (N4) por setor e resíduo, em Nm³ CH₄ por ano.",
       "zero": "Sem metano acessível: {list}."
     },
-    "heading": "Potencial de biogás e biometano em {name} ({uf})",
-    "summary": {
-      "potential": "Os resíduos de {name} podem render cerca de {volume} de metano por ano, contando só o que chega a uma usina viável.",
-      "volume": "{value} metros cúbicos normais",
-      "volume_millions": "{value} de metros cúbicos normais",
-      "main_rank": "{share} vem de {residue}; o município é o {position}º de {of} em {state}.",
-      "main": "{share} vem de {residue}."
-    },
     "plain_residues": {
       "sugarcane": "cana-de-açúcar",
       "soybean": "soja",
@@ -2936,13 +2943,6 @@
       "rsu": "lixo orgânico urbano",
       "rpo": "poda urbana",
       "sewage": "esgoto"
-    },
-    "next": {
-      "heading": "Para continuar",
-      "map": "Ver {name} no mapa",
-      "compare": "Comparar {name} com outros municípios",
-      "residues": "Fichas de {residue}: potencial metanogênico e fontes",
-      "data": "Catálogo de dados por setor e resíduo"
     },
     "where": {
       "position": "no {compass} do estado de {state}",
@@ -3132,7 +3132,167 @@
       "people": "Quem vive",
       "land": "A terra",
       "production": "O que produz",
-      "energy": "Energia"
+      "energy": "Energia",
+      "neighbours": "Vizinhos",
+      "questions": "Perguntas",
+      "explore": "Explorar"
+    },
+    "energy": {
+      "of": {
+        "sugarcane": "da cana-de-açúcar",
+        "soybean": "da soja",
+        "corn": "do milho",
+        "coffee": "do café",
+        "citrus": "dos citros",
+        "cattle": "do gado bovino",
+        "swine": "dos suínos",
+        "poultry": "das aves",
+        "rsu": "do lixo orgânico urbano",
+        "rpo": "da poda urbana",
+        "sewage": "do esgoto"
+      },
+      "hook": {
+        "agricultural": {
+          "eyebrow": "E o que sobra da colheita?",
+          "heading": "O que sobra {residues} pode virar gás",
+          "body": "Depois da colheita, parte do resíduo fica no campo. Num biodigestor, ele produz biogás, que depois de limpo vira biometano, o mesmo gás que abastece veículos a GNV. Aqui, a conta inclui {residues}."
+        },
+        "livestock": {
+          "eyebrow": "E o esterco dos rebanhos?",
+          "heading": "O esterco {residues} pode virar gás",
+          "body": "O esterco que hoje vai para lagoas ou para o pasto pode ir para um biodigestor. Ele produz biogás, que depois de limpo vira biometano, o mesmo gás que abastece veículos a GNV. Aqui, a conta inclui {residues}."
+        },
+        "urban": {
+          "eyebrow": "E o que a cidade joga fora?",
+          "heading": "O que a cidade descarta pode virar gás",
+          "body": "Restos de comida, poda e esgoto produzem biogás num biodigestor, em vez de se decompor em aterros e lagoas. Depois de limpo, ele vira biometano, o mesmo gás que abastece veículos a GNV. Aqui, a conta inclui {residues}."
+        },
+        "zero": {
+          "eyebrow": "Potencial de biogás",
+          "heading": "Hoje, nenhum resíduo de {name} chega ao metano acessível",
+          "body": "Pelo método CP2b, há resíduos aqui, mas nenhum passa pelos filtros que levam ao metano acessível (N4). Os painéis abaixo mostram cada nível do cálculo."
+        }
+      },
+      "steps": {
+        "agricultural": {
+          "1": {
+            "title": "Resíduo vira energia",
+            "body": "O que hoje se decompõe no campo pode gerar biogás perto de onde é produzido."
+          },
+          "2": {
+            "title": "Biometano no lugar do diesel",
+            "body": "Caminhões e máquinas da colheita podem rodar com gás produzido na própria região."
+          },
+          "3": {
+            "title": "O digestato volta à terra",
+            "body": "O que sai do biodigestor é fertilizante e devolve nutrientes à lavoura."
+          }
+        },
+        "livestock": {
+          "1": {
+            "title": "Esterco vira energia",
+            "body": "O esterco tratado num biodigestor gera biogás na própria propriedade."
+          },
+          "2": {
+            "title": "Menos cheiro e menos metano",
+            "body": "O metano que escaparia das lagoas é queimado como combustível."
+          },
+          "3": {
+            "title": "O digestato volta ao pasto",
+            "body": "O que sai do biodigestor é fertilizante e substitui parte do adubo comprado."
+          }
+        },
+        "urban": {
+          "1": {
+            "title": "Lixo orgânico vira energia",
+            "body": "Restos de comida e poda geram biogás em vez de metano no aterro."
+          },
+          "2": {
+            "title": "Biometano na frota da cidade",
+            "body": "Ônibus e caminhões de coleta podem rodar com o gás do próprio lixo."
+          },
+          "3": {
+            "title": "Menos aterro",
+            "body": "O que vai para o biodigestor deixa de ocupar espaço no aterro."
+          }
+        }
+      },
+      "big_caption": "de Nm³ de metano por ano, contando só o que chega a uma usina viável",
+      "rank_label": "No estado",
+      "rank_value": "{position} de {of}",
+      "electricity_label": "Em eletricidade",
+      "electricity_value": "≈ {value} GWh/ano",
+      "mix_label": "De onde viria o metano",
+      "factors_note": "A eletricidade usa os fatores da calculadora: {lhv} MJ/Nm³ e {eff} de eficiência no gerador.",
+      "simulate": "Simular uma usina em {name}",
+      "how": "Como calculamos",
+      "pending_title": "Potencial de biogás em cálculo para {state}",
+      "pending_body": "O método CP2b ainda não cobre {name}. Quando o cálculo estiver pronto, o potencial aparece aqui.",
+      "method_link": "Conheça o método",
+      "mix_other": "Outros resíduos",
+      "under_one": "< 1%",
+      "electricity_under": "< 0,1 GWh/ano",
+      "big_caption_plain": "Nm³ de metano por ano, contando só o que chega a uma usina viável"
+    },
+    "questions": {
+      "eyebrow": "Perguntas",
+      "heading": "Sobre {name}",
+      "lede": "Respostas curtas, com a fonte de cada número.",
+      "where": {
+        "q": "Onde fica {name}?"
+      },
+      "people": {
+        "q": "Quantos habitantes tem {name}?",
+        "a": "{n} pessoas no Censo 2022 (IBGE).",
+        "a_rural": "{n} pessoas no Censo 2022 (IBGE), {rural} delas na zona rural."
+      },
+      "borders": {
+        "q": "Com quais cidades {name} faz divisa?",
+        "a": "{list}.",
+        "a_state": "{list}, todos em {state}.",
+        "a_state_one": "{list}, também em {state}."
+      },
+      "activity": {
+        "crops": "Em toneladas colhidas, as principais lavouras são {crops} (IBGE, PAM {year}).",
+        "crop_one": "Em toneladas colhidas, a principal lavoura é {crop} (IBGE, PAM {year}).",
+        "herd": "A pecuária: {n} cabeças de {herd}, o maior rebanho (IBGE, PPM {year}).",
+        "q_crops": "O que se colhe em {name}?",
+        "q_herd": "Qual é o maior rebanho de {name}?"
+      },
+      "size": {
+        "q": "Qual é o tamanho de {name}?",
+        "a": "{area} km² (IBGE).",
+        "a_density": "{area} km², com {density} habitantes por km² (IBGE)."
+      },
+      "biogas": {
+        "q": "{name} pode produzir biogás?",
+        "a": "Sim. Pelo método CP2b, os resíduos de {name} podem render cerca de {volume} de metano por ano, sobretudo {residues}.",
+        "a_plain": "Sim. Pelo método CP2b, os resíduos de {name} podem render cerca de {volume} de metano por ano.",
+        "a_zero": "Hoje, não. Pelo método CP2b, nenhum resíduo de {name} chega ao metano acessível."
+      }
+    },
+    "dataset": {
+      "name": "Potencial de biogás de {name} ({uf})",
+      "creator": "CP2b – Centro Paulista de Estudos em Biogás e Bioprodutos (NIPE-Unicamp)"
+    },
+    "sources_line": "Dados: Método CP2b, {version} · IBGE · MapBiomas",
+    "sources_line_no_version": "Dados: Método CP2b · IBGE · MapBiomas",
+    "explore": {
+      "eyebrow": "Explorar",
+      "heading": "Continue por aqui",
+      "lede": "Os mesmos dados, em mais profundidade.",
+      "map_title": "Mapa interativo",
+      "map_body": "{name} no WebGIS, com usinas, rodovias, rebanhos e camadas de resíduos de todo o estado.",
+      "map_cta": "Abrir o mapa",
+      "residue_body": "Quanto rende, de onde vêm os fatores e onde há mais {residue}.",
+      "residue_cta": "Ver no catálogo",
+      "compare_title": "Comparar municípios",
+      "compare_body": "{name} ao lado de qualquer município de SP ou MG.",
+      "compare_cta": "Comparar",
+      "calculator_title": "Calculadora",
+      "calculator_body": "Simule uma usina com os resíduos de {name}.",
+      "calculator_body_plain": "Simule uma usina de biogás com os seus resíduos.",
+      "calculator_cta": "Simular"
     }
   },
   "financing": {

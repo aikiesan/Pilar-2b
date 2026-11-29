@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from 'react'
 import { useTranslations } from 'next-intl'
+import { useSearchParams } from 'next/navigation'
 import StepIdentificacao, { type IdentificacaoData } from './StepIdentificacao'
 import StepAtividade, { type AtividadeData } from './StepAtividade'
 import StepSazonalidade, { DEFAULT_CANE_MONTHS, ALL_MONTHS } from './StepSazonalidade'
@@ -14,6 +15,7 @@ import {
   type CalculationResult,
   type CropType,
   type OutputResult,
+  type ActivityType,
   CROP_DEFAULT_MONTHS,
 } from '../calculatorEngine'
 import { submitLead } from '../calculatorApi'
@@ -28,6 +30,14 @@ const STEP_TITLES = [
 ] as const
 
 const CROP_TYPES: CropType[] = ['corn', 'soy', 'coffee', 'citrus']
+const ACTIVITY_TYPES: ActivityType[] = ['sugarcane', 'livestock', 'swine', 'cattle', 'poultry', ...CROP_TYPES]
+
+/** The months an activity runs by default. */
+function defaultMonths(type: ActivityType): number[] {
+  if (type === 'sugarcane') return DEFAULT_CANE_MONTHS
+  if (CROP_TYPES.includes(type as CropType)) return CROP_DEFAULT_MONTHS[type as CropType]
+  return ALL_MONTHS
+}
 
 /** Runs the engine on the form's current answers; null before an activity is chosen. */
 function calculate(
@@ -50,6 +60,12 @@ function calculate(
 export default function BiogasCalculator() {
   const t = useTranslations('calculator')
 
+  // From a profile's "Simular" link: ?m=<SP IBGE code>&a=<activity>. Never a quantity.
+  const params = useSearchParams()
+  const linkedIbge = /^35\d{5}$/.test(params?.get('m') ?? '') ? params!.get('m') : null
+  const linkedParam = params?.get('a') ?? ''
+  const linkedActivity = (ACTIVITY_TYPES as string[]).includes(linkedParam) ? (linkedParam as ActivityType) : null
+
   const [step, setStep] = useState<Step>(0)
 
   const [identificacao, setIdentificacao] = useState<IdentificacaoData>({
@@ -58,14 +74,16 @@ export default function BiogasCalculator() {
   })
 
   const [atividade, setAtividade] = useState<AtividadeData>({
-    activityType: null,
+    activityType: linkedActivity,
     sugarcaneType: 'tons',
     sugarcaneValue: 0,
     livestockHeads: {},
     cropTonnes: 0,
   })
 
-  const [activeMonths, setActiveMonths] = useState<number[]>(DEFAULT_CANE_MONTHS)
+  const [activeMonths, setActiveMonths] = useState<number[]>(() =>
+    linkedActivity ? defaultMonths(linkedActivity) : DEFAULT_CANE_MONTHS,
+  )
   const [selectedOutputs, setSelectedOutputs] = useState<OutputType[]>([])
   const [calcResult, setCalcResult] = useState<CalculationResult | null>(null)
 
@@ -168,6 +186,7 @@ export default function BiogasCalculator() {
           onChange={setIdentificacao}
           onNext={() => setStep(1)}
           onSkip={() => setStep(1)}
+          initialIbge={linkedIbge}
         />
       )}
       {step === 1 && (

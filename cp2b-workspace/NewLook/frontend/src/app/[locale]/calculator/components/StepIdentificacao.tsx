@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useTranslations } from 'next-intl'
 import { firstError, validateConsent, validateEmail, validateRequired } from '@/lib/validation'
 import { useValidationMessage } from '@/hooks/useValidationMessage'
@@ -19,23 +19,39 @@ interface Props {
   onChange: (d: IdentificacaoData) => void
   onNext: () => void
   onSkip?: () => void
+  /** IBGE code to choose once the list loads (from a profile's "Simular" link). */
+  initialIbge?: string | null
 }
 
-export default function StepIdentificacao({ data, onChange, onNext, onSkip }: Props) {
+export default function StepIdentificacao({ data, onChange, onNext, onSkip, initialIbge = null }: Props) {
   const t = useTranslations('calculator')
   const validationMessage = useValidationMessage()
   const [municipalities, setMunicipalities] = useState<MunicipalityOption[]>([])
   const [munSearch, setMunSearch] = useState(data.municipality_name)
   const [loadingMun, setLoadingMun] = useState(true)
   const [munError, setMunError] = useState(false)
+  // The latest answers, for the list callback: it runs after the visitor may
+  // have typed a name, so the snapshot from the first render would erase it.
+  const latest = useRef(data)
+  useEffect(() => {
+    latest.current = data
+  })
 
   useEffect(() => {
     fetchSpMunicipalities()
       .then(list => {
         setMunicipalities(list)
         setMunError(list.length === 0)
+        // A link from a profile names the municipality: choose it when the list
+        // arrives, unless one is already chosen. A code not in the list is ignored.
+        const match = initialIbge ? list.find(m => m.ibge_code === initialIbge) : undefined
+        if (match && latest.current.municipality_id === null) {
+          setMunSearch(match.municipality_name)
+          onChange({ ...latest.current, municipality_id: match.id, municipality_name: match.municipality_name })
+        }
       })
       .finally(() => setLoadingMun(false))
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the list is loaded once, on open
   }, [])
 
   const set = (patch: Partial<IdentificacaoData>) => onChange({ ...data, ...patch })
