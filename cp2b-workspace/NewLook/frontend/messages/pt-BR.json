@@ -2924,7 +2924,8 @@
       "n3_label": "Mobilizável · N3",
       "n3_kept": "{percent} chega ao nível acessível",
       "sector_label": "Setor principal",
-      "sector_share": "{percent} do metano acessível"
+      "sector_share": "{percent} do metano acessível",
+      "rank_link": "Ver o ranking de {state}"
     },
     "composition": {
       "heading": "De onde vem o metano",
@@ -3734,6 +3735,50 @@
         "question": "Com quem codigerir?",
         "answer": "Cruza a biomassa agrícola com a pecuária: onde as duas estão lado a lado."
       }
+    }
+  },
+  "region_page": {
+    "breadcrumb": "Região de {name}",
+    "eyebrow": "Região imediata · {state}",
+    "heading": "Região de {name} ({uf})",
+    "stats": {
+      "count": "Municípios",
+      "population": "Habitantes",
+      "n4": "Metano (N4) por ano",
+      "n4_unit": "Nm³ de CH₄ por ano",
+      "n4_missing": "{count, plural, one {# município sem dado} other {# municípios sem dado}}"
+    },
+    "map_title": "Mapa da região imediata de {name} ({uf}) e dos municípios vizinhos",
+    "map_scale": "{km} km",
+    "table": {
+      "caption": "Os municípios da região de {name}",
+      "name": "Município",
+      "population": "População",
+      "n4": "Metano N4 (Nm³/ano)",
+      "rank": "Posição em {uf}"
+    },
+    "meta": {
+      "title": "Região de {name} ({uf}): municípios, população e potencial de biogás | CP2b",
+      "description": "Os {count} municípios da região imediata de {name} ({uf}): mapa, população e potencial de biogás (metano) de cada um, com a posição no estado, segundo a CP2b."
+    }
+  },
+  "ranking_page": {
+    "breadcrumb": "Ranking {uf}",
+    "eyebrow": "Ranking estadual · potencial de biogás",
+    "heading": "Ranking de potencial de biogás dos municípios de {state}",
+    "lede": "Os {count} municípios de {state} com potencial calculado pela CP2b, do maior ao menor metano por ano (cenário N4). Municípios empatados dividem a posição.",
+    "table": {
+      "position": "Posição",
+      "name": "Município",
+      "region": "Região imediata",
+      "n4": "Metano N4 (Nm³/ano)",
+      "population": "População"
+    },
+    "no_data_heading": "Sem dado CP2b",
+    "no_data_lede": "{count, plural, one {# município sem potencial calculado, fora do ranking.} other {# municípios sem potencial calculado, fora do ranking.}}",
+    "meta": {
+      "title": "Ranking de potencial de biogás dos municípios de {state} | CP2b",
+      "description": "Os municípios de {state} ({uf}) ordenados pelo potencial de biogás (metano por ano) calculado pela CP2b, com a região imediata e a população de cada um."
     }
   }
 }
