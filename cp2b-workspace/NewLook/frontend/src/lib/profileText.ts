@@ -117,7 +117,8 @@ function isSeatOf(city: string, region: string): boolean {
 
 /**
  * The paragraph under the heading: where the municipality is, how far from its
- * reference city and from the capital, and what it borders.
+ * reference city and from the capital, and what it borders (left out with
+ * `withNeighbours = false`, for the "where" question).
  */
 export function answerParagraph(
   p: ProfileData,
@@ -125,6 +126,7 @@ export function answerParagraph(
   t: Translator,
   format: TextFormatter,
   locale = 'pt-BR',
+  withNeighbours = true,
 ): string | null {
   const compass = statePosition(p.place.inset)
   const compassWord = compass ? t(`compass.${compass}`) : null
@@ -159,6 +161,7 @@ export function answerParagraph(
       : t('where.sentence_no_distance', { name: p.name, position, region })
   }
 
+  if (!withNeighbours) return first
   const names = neighbourNames(p.place.map, p.uf, locale)
   const borders =
     names.length === 0
@@ -352,11 +355,17 @@ export function landLede(p: ProfileData, t: Translator, format: TextFormatter): 
 
 // ---------- production ----------
 
+/** A PAM crop's name (`pam_soja_em_grao` → "Soja"), or null when the catalogs have none. */
+export function cropName(key: string, t: Translator): string | null {
+  const crop = key.replace(/^pam_/, '')
+  return t.has(`crops.${crop}`) ? t(`crops.${crop}`) : null
+}
+
 /** The served crops that have a name in the catalogs, largest first, with that name. */
 export function namedCrops(p: ProfileData, t: Translator): { key: string; t: number; label: string }[] {
   return (p.production?.crops ?? []).flatMap((c) => {
-    const messageKey = `crops.${c.key.replace(/^pam_/, '')}`
-    return t.has(messageKey) ? [{ ...c, label: t(messageKey) }] : []
+    const label = cropName(c.key, t)
+    return label ? [{ ...c, label }] : []
   })
 }
 

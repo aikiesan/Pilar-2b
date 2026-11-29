@@ -17,7 +17,9 @@
  *   - a template key, `t(\`scenario_${id}\`)`, marks every key starting with
  *     `ns.scenario_` as used, since the suffix is only known at runtime;
  *   - a call on a translator the file received as a parameter (namespace
- *     unknown) marks every key ending in `.key` as used, anywhere;
+ *     unknown) marks every key ending in `.key` as used, anywhere; a template
+ *     on it, `t(\`compass.${dir}\`)`, marks every key under a `compass.`
+ *     segment, in any namespace;
  *   - a key kept in data and passed to `t` later — `nameKey:
  *     'residue_scenarios.baseline_name'`, a validation code `'required'` — is
  *     used when some string literal in the source equals the key minus one of
@@ -68,6 +70,8 @@ const CALL = /\b(\w+)(?:\.(rich|raw|has|markup))?\(\s*(?:(['"])([^'"]+)\3|`([^`]
 const exact = new Set();
 const prefixes = new Set();
 const suffixes = new Set();
+/** Static heads of templates on translators of unknown namespace (`compass.`). */
+const infixes = new Set();
 /** Every namespace some translator is bound to, and every key-like string literal. */
 const boundNamespaces = new Set();
 const literals = new Set();
@@ -101,6 +105,7 @@ for (const file of SOURCE_DIRS.flatMap((dir) => sourceFiles(dir))) {
         // beyond "some key under some namespace", so only the tail counts.
         const tail = template.split('}').pop();
         if (tail) suffixes.add(tail.replace(/^\./, ''));
+        if (staticHead.includes('.')) infixes.add(staticHead);
       } else if (staticHead) {
         prefixes.add(join_(staticHead));
       } else {
@@ -120,6 +125,7 @@ const isUsed = (key) => {
     return true;
   }
   for (const suffix of suffixes) if (key === suffix || key.endsWith(`.${suffix}`)) return true;
+  for (const infix of infixes) if (key.startsWith(infix) || key.includes(`.${infix}`)) return true;
   if (literals.has(key)) return true;
   for (const ns of boundNamespaces) {
     if (key.startsWith(`${ns}.`) && literals.has(key.slice(ns.length + 1))) return true;

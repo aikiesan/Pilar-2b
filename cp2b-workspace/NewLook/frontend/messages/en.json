@@ -2810,8 +2810,6 @@
     "lede_label": "Accessible methane potential",
     "top_share": "in the state's top {share}% by potential",
     "per_capita": "{value} Nm³ CH₄ per inhabitant per year",
-    "no_cp2b_title": "No CP2b data",
-    "no_cp2b_body": "The CP2b method covers the municipalities of São Paulo. There is no methane potential estimate for {name} yet.",
     "unavailable_title": "Data unavailable right now",
     "unavailable_body": "The platform's API did not answer, so this municipality's figures cannot be shown. Try again in a few minutes.",
     "retry": "Try again",
@@ -2848,9 +2846,7 @@
       "downloads_paused": "Downloads are paused during the beta while the database is validated. This municipality's workbook and report return with the other files.",
       "cite_label": "How to cite this page",
       "citation": "CP2b/NIPE-UNICAMP. PILAR-2b: profile of the municipality of {name} ({uf}). Available at: {url}. Accessed: {date}.",
-      "cite_more": "Other citation formats",
-      "stamp": "Data: CP2b method, {version}",
-      "stamp_no_version": "Data: CP2b method"
+      "cite_more": "Other citation formats"
     },
     "share": {
       "heading": "Share",
@@ -2864,11 +2860,22 @@
     },
     "neighbours": {
       "heading": "Neighbouring municipalities",
-      "none": "No municipality borders {name} in the database.",
-      "unavailable": "The list of neighbours could not be loaded right now.",
-      "no_data": "no CP2b data",
       "caption": "Accessible methane (N4) of the municipalities bordering {name}, in Nm³ CH₄ per year.",
-      "this": "this municipality"
+      "this": "this municipality",
+      "eyebrow": "Neighbours",
+      "headline": "{name} ranks {position} of the {count} in its neighbourhood",
+      "headline_plain": "{name} and its neighbours",
+      "lede": "The potential of {name} and of the municipalities that border it. Together they form a hub where one plant can take residues from more than one town.",
+      "ordinal": {
+        "zero": "th",
+        "one": "st",
+        "two": "nd",
+        "few": "rd",
+        "many": "th",
+        "other": "th"
+      },
+      "empty": "No neighbour of {name} has a calculated potential on PILAR-2b.",
+      "unavailable": "The neighbours of {name} could not be loaded right now."
     },
     "notes": {
       "heading": "Notes and limitations",
@@ -2883,14 +2890,22 @@
       "open": "Open"
     },
     "meta": {
-      "title": "{name} ({uf}): biogas and biomethane potential · PILAR-2b",
+      "title": "{name} ({uf}): where it is, population and biogas potential · PILAR-2b",
       "description_no_data": "Profile of {name} ({uf}) on PILAR-2b. The CP2b method does not cover this municipality yet.",
       "place": "{name} ({uf}, Brazil) is in the {region} region and has {population} inhabitants.",
       "place_no_region": "{name} ({uf}, Brazil) has {population} inhabitants.",
       "potential": "Its residues could yield {volume} of methane a year, {share} from {residue}.",
       "rank": "Ranked {position, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} of {of} in {uf}.",
       "volume": "{value} Nm³",
-      "volume_millions": "{value} Nm³"
+      "volume_millions": "{value} Nm³",
+      "position": "in the {compass} of {uf}",
+      "in_uf": "in {uf}",
+      "lead": "{name} is {position}, {km} km from {city}.",
+      "lead_capital": "{name} is {position}, {km} km from the state capital.",
+      "lead_no_distance": "{name} is {position}.",
+      "people": "{n} inhabitants (2022 Census)",
+      "crops": "{crops} crops",
+      "methane": "a potential of {volume} of methane a year"
     },
     "og": {
       "alt": "{name} ({uf}): accessible methane potential by the CP2b method, on PILAR-2b.",
@@ -2916,14 +2931,6 @@
       "caption": "Accessible methane (N4) by sector and residue, in Nm³ CH₄ per year.",
       "zero": "No accessible methane: {list}."
     },
-    "heading": "Biogas and biomethane potential in {name} ({uf})",
-    "summary": {
-      "potential": "{name}'s residues could yield about {volume} of methane a year, counting only what can reach a viable plant.",
-      "volume": "{value} normal cubic metres",
-      "volume_millions": "{value} normal cubic metres",
-      "main_rank": "{share} comes from {residue}; it ranks {position, selectordinal, one {#st} two {#nd} few {#rd} other {#th}} of {of} in {state}.",
-      "main": "{share} comes from {residue}."
-    },
     "plain_residues": {
       "sugarcane": "sugarcane",
       "soybean": "soybean",
@@ -2936,13 +2943,6 @@
       "rsu": "urban organic waste",
       "rpo": "urban pruning",
       "sewage": "sewage"
-    },
-    "next": {
-      "heading": "Next steps",
-      "map": "See {name} on the map",
-      "compare": "Compare {name} with other municipalities",
-      "residues": "{residue} residue pages: methane potential and sources",
-      "data": "Data catalog by sector and residue"
     },
     "where": {
       "position": "in the {compass} of {state} state",
@@ -3132,7 +3132,167 @@
       "people": "People",
       "land": "Land",
       "production": "Production",
-      "energy": "Energy"
+      "energy": "Energy",
+      "neighbours": "Neighbours",
+      "questions": "Questions",
+      "explore": "Explore"
+    },
+    "energy": {
+      "of": {
+        "sugarcane": "sugarcane",
+        "soybean": "soybean",
+        "corn": "corn",
+        "coffee": "coffee",
+        "citrus": "citrus",
+        "cattle": "cattle",
+        "swine": "pigs",
+        "poultry": "poultry",
+        "rsu": "urban organic waste",
+        "rpo": "urban pruning",
+        "sewage": "sewage"
+      },
+      "hook": {
+        "agricultural": {
+          "eyebrow": "And what is left after the harvest?",
+          "heading": "What is left of the {residues} can become gas",
+          "body": "After the harvest, part of the residue stays in the field. In a digester it produces biogas, which, once cleaned, becomes biomethane: the same gas that fuels natural-gas vehicles. Here the count includes {residues}."
+        },
+        "livestock": {
+          "eyebrow": "And the manure from the herds?",
+          "heading": "Manure from {residues} can become gas",
+          "body": "Manure that now goes to lagoons or to pasture can go to a digester. It produces biogas, which, once cleaned, becomes biomethane: the same gas that fuels natural-gas vehicles. Here the count includes {residues}."
+        },
+        "urban": {
+          "eyebrow": "And what the city throws away?",
+          "heading": "What the city throws away can become gas",
+          "body": "Food waste, pruning and sewage produce biogas in a digester instead of rotting in landfills and lagoons. Once cleaned, it becomes biomethane: the same gas that fuels natural-gas vehicles. Here the count includes {residues}."
+        },
+        "zero": {
+          "eyebrow": "Biogas potential",
+          "heading": "Today none of the residues of {name} reaches accessible methane",
+          "body": "The CP2b method finds residues here, but none passes the filters that lead to accessible methane (N4). The panels below show each level of the calculation."
+        }
+      },
+      "steps": {
+        "agricultural": {
+          "1": {
+            "title": "Residue becomes energy",
+            "body": "What now rots in the field can make biogas close to where it is produced."
+          },
+          "2": {
+            "title": "Biomethane instead of diesel",
+            "body": "Harvest trucks and machines can run on gas made in the region."
+          },
+          "3": {
+            "title": "Digestate goes back to the land",
+            "body": "What leaves the digester is fertiliser and returns nutrients to the crops."
+          }
+        },
+        "livestock": {
+          "1": {
+            "title": "Manure becomes energy",
+            "body": "Manure treated in a digester makes biogas on the farm itself."
+          },
+          "2": {
+            "title": "Less smell, less methane",
+            "body": "Methane that would escape from lagoons is burned as fuel."
+          },
+          "3": {
+            "title": "Digestate goes back to pasture",
+            "body": "What leaves the digester is fertiliser and replaces part of the bought fertiliser."
+          }
+        },
+        "urban": {
+          "1": {
+            "title": "Organic waste becomes energy",
+            "body": "Food waste and pruning make biogas instead of methane in the landfill."
+          },
+          "2": {
+            "title": "Biomethane for the city's fleet",
+            "body": "Buses and waste trucks can run on gas from the city's own waste."
+          },
+          "3": {
+            "title": "Less landfill",
+            "body": "What goes to the digester no longer takes up landfill space."
+          }
+        }
+      },
+      "big_caption": "Nm³ of methane a year, counting only what can reach a viable plant",
+      "rank_label": "In the state",
+      "rank_value": "{position} of {of}",
+      "electricity_label": "As electricity",
+      "electricity_value": "≈ {value} GWh/year",
+      "mix_label": "Where the methane would come from",
+      "factors_note": "Electricity uses the calculator's factors: {lhv} MJ/Nm³ and {eff} generator efficiency.",
+      "simulate": "Simulate a plant in {name}",
+      "how": "How we calculate",
+      "pending_title": "Biogas potential being calculated for {state}",
+      "pending_body": "The CP2b method does not cover {name} yet. When the calculation is ready, the potential will appear here.",
+      "method_link": "About the method",
+      "mix_other": "Other residues",
+      "under_one": "< 1%",
+      "electricity_under": "< 0.1 GWh/year",
+      "big_caption_plain": "Nm³ of methane a year, counting only what can reach a viable plant"
+    },
+    "questions": {
+      "eyebrow": "Questions",
+      "heading": "About {name}",
+      "lede": "Short answers, with the source of every number.",
+      "where": {
+        "q": "Where is {name}?"
+      },
+      "people": {
+        "q": "How many people live in {name}?",
+        "a": "{n} people in the 2022 Census (IBGE).",
+        "a_rural": "{n} people in the 2022 Census (IBGE), {rural} of them in rural areas."
+      },
+      "borders": {
+        "q": "Which towns border {name}?",
+        "a": "{list}.",
+        "a_state": "{list}, all in {state}.",
+        "a_state_one": "{list}, also in {state}."
+      },
+      "activity": {
+        "crops": "By tonnes harvested, the main crops are {crops} (IBGE, PAM {year}).",
+        "crop_one": "By tonnes harvested, the main crop is {crop} (IBGE, PAM {year}).",
+        "herd": "Livestock: {n} head of {herd}, the largest herd (IBGE, PPM {year}).",
+        "q_crops": "What is harvested in {name}?",
+        "q_herd": "What is the largest herd in {name}?"
+      },
+      "size": {
+        "q": "How big is {name}?",
+        "a": "{area} km² (IBGE).",
+        "a_density": "{area} km², with {density} people per km² (IBGE)."
+      },
+      "biogas": {
+        "q": "Can {name} produce biogas?",
+        "a": "Yes. By the CP2b method, the residues of {name} could yield about {volume} of methane a year, mostly from {residues}.",
+        "a_plain": "Yes. By the CP2b method, the residues of {name} could yield about {volume} of methane a year.",
+        "a_zero": "Not today. By the CP2b method, none of the residues of {name} reaches accessible methane."
+      }
+    },
+    "dataset": {
+      "name": "Biogas potential of {name} ({uf})",
+      "creator": "CP2b – São Paulo Center for Biogas and Bioproducts Studies (NIPE-Unicamp)"
+    },
+    "sources_line": "Data: CP2b method, {version} · IBGE · MapBiomas",
+    "sources_line_no_version": "Data: CP2b method · IBGE · MapBiomas",
+    "explore": {
+      "eyebrow": "Explore",
+      "heading": "Keep going",
+      "lede": "The same data, in more depth.",
+      "map_title": "Interactive map",
+      "map_body": "{name} on the WebGIS, with plants, roads, herds and residue layers for the whole state.",
+      "map_cta": "Open the map",
+      "residue_body": "How much it yields, where the factors come from and where there is most {residue}.",
+      "residue_cta": "See in the catalog",
+      "compare_title": "Compare municipalities",
+      "compare_body": "{name} next to any municipality in SP or MG.",
+      "compare_cta": "Compare",
+      "calculator_title": "Calculator",
+      "calculator_body": "Simulate a plant with the residues of {name}.",
+      "calculator_body_plain": "Simulate a biogas plant with your own residues.",
+      "calculator_cta": "Simulate"
     }
   },
   "financing": {
