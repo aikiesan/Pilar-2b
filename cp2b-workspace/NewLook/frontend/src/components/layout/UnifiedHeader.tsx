@@ -20,7 +20,7 @@
  */
 
 import React, { useCallback, useState, useSyncExternalStore } from 'react'
-import { Link, usePathname } from '@/navigation'
+import { Link, usePathname, useRouter } from '@/navigation'
 import Image from 'next/image'
 import { useTranslations } from 'next-intl'
 import { ArrowRight, ChevronDown, LogOut, Menu, Settings, User, X } from 'lucide-react'
@@ -55,6 +55,7 @@ const atPageTop = () => window.scrollY < 24
 
 export default function UnifiedHeader() {
   const pathname = usePathname()
+  const router = useRouter()
   const { user, logout } = useAuth()
   const hasRealSession = useRealSession()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -66,6 +67,19 @@ export default function UnifiedHeader() {
   const tWay = useTranslations('wayfinding')
   const hasTabBar = !isFullViewport(pathname)
   const atTop = useSyncExternalStore(subscribeScroll, atPageTop, () => true)
+
+  // The sign-in link renders as a plain /login (rel=nofollow): with ?next=<page>
+  // in the href every page of the site handed crawlers its own noindex login
+  // URL. The way back is added on the click instead; a new tab (modifier or
+  // middle click) opens the plain login, which returns to the map.
+  const goToLogin = useCallback(
+    (event: React.MouseEvent<HTMLAnchorElement>) => {
+      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+      event.preventDefault()
+      router.push(loginHref(pathname))
+    },
+    [router, pathname],
+  )
 
   const setGroupOpen = useCallback(
     (id: NavGroupId, open: boolean) =>
@@ -290,7 +304,7 @@ export default function UnifiedHeader() {
                     )}
                   </div>
                 ) : (
-                  <Link href={loginHref(pathname)} className={plainLink(false)}>
+                  <Link href="/login" rel="nofollow" onClick={goToLogin} className={plainLink(false)}>
                     {t('auth.login')}
                   </Link>
                 )}
@@ -375,9 +389,13 @@ export default function UnifiedHeader() {
               ) : (
                 <div className="border-t border-line px-4 py-4">
                   <Link
-                    href={loginHref(pathname)}
+                    href="/login"
+                    rel="nofollow"
                     className="block w-full min-h-[44px] px-4 py-2.5 text-center text-sm font-medium rounded border border-ink/70 text-ink hover:bg-ink hover:text-paper"
-                    onClick={() => setMobileMenuOpen(false)}
+                    onClick={(event) => {
+                      setMobileMenuOpen(false)
+                      goToLogin(event)
+                    }}
                   >
                     {t('auth.login')}
                   </Link>

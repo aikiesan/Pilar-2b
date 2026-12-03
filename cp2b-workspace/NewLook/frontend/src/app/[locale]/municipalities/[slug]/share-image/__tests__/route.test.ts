@@ -46,6 +46,15 @@ it('is a dynamic route, so reading ?v= works in production', () => {
   expect(route).not.toHaveProperty('generateStaticParams')
 })
 
+it('keeps the image out of search results, without touching its type or cache', async () => {
+  await call(`?v=${shareImageMark(profile)}`)
+  const headers = image.mock.calls[0][1].headers
+  expect(headers['X-Robots-Tag']).toBe('noindex, noarchive')
+  expect(headers['Cache-Control']).toBe('public, max-age=31536000, immutable')
+  // ImageResponse sets Content-Type: image/png itself; nothing here overrides it.
+  expect(headers).not.toHaveProperty('Content-Type')
+})
+
 it('caches a matching mark for a year', async () => {
   await call(`?v=${shareImageMark(profile)}`)
   expect(cacheControl()).toBe('public, max-age=31536000, immutable')

@@ -24,6 +24,7 @@ import { municipalityIndex } from '@/lib/municipalityIndex'
 import { hasRanking, rankingPath, regionBySlug, regionPath, regionsFrom, type Region } from '@/lib/regionIndex'
 import { loadRegionMap } from '@/lib/regionMap'
 import { publicUrl } from '@/lib/siteUrl'
+import { NOT_INDEXED } from '@/lib/pageMetadata'
 
 export const revalidate = 3600
 // Rendered on first visit, then kept, like the profiles.
@@ -62,6 +63,9 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   return {
     title,
     description,
+    // No member with CP2b N4 (MG today): no potential to show, so kept out of
+    // the index with its links followed, until the state's potential is served.
+    ...(region.totals.n4 === null ? { robots: NOT_INDEXED } : {}),
     alternates: alternates(locale, regionPath(region)),
     openGraph: { title, description, url: publicUrl(`/${locale}${regionPath(region)}`), type: 'website' },
   }

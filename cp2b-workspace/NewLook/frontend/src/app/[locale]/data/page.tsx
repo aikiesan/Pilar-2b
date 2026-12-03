@@ -3,8 +3,10 @@
  * to its product page. Server-rendered from src/data/residueFactors.ts.
  */
 import type { Metadata } from 'next';
-import { getTranslations } from 'next-intl/server';
-import { canonical } from '@/lib/pageMetadata';
+import { notFound } from 'next/navigation';
+import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { isLocale } from '@/config/i18n';
+import { localeAlternates } from '@/lib/pageMetadata';
 import { ArrowRight } from 'lucide-react';
 import { Link } from '@/navigation';
 import ResidueTable from '@/components/data/ResidueTable';
@@ -12,17 +14,27 @@ import { CATALOG_SECTORS, SECTOR_SWATCH, residuesInSector } from '@/data/residue
 import { METHOD_PAGES_ENABLED } from '@/lib/featureFlags';
 import { HeaderLeaves } from '@/components/ui/ArcOrnament'
 
-export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations('data_catalog');
+// Static, kept for an hour: the locale comes from the route, not the headers.
+export const revalidate = 3600
+
+type Params = { params: Promise<{ locale: string }> };
+
+export async function generateMetadata({ params }: Params): Promise<Metadata> {
+  const { locale } = await params;
+  if (!isLocale(locale)) return {};
+  const t = await getTranslations({ locale, namespace: 'data_catalog' });
   return {
     title: `${t('catalog.title')} · PILAR-2b`,
     description: METHOD_PAGES_ENABLED ? t('catalog.lede') : t('held.catalog_lede'),
-    ...(await canonical('/data')),
+    alternates: localeAlternates(locale, '/data'),
   };
 }
 
-export default async function DataCatalogPage() {
-  const t = await getTranslations('data_catalog');
+export default async function DataCatalogPage({ params }: Params) {
+  const { locale } = await params;
+  if (!isLocale(locale)) notFound();
+  setRequestLocale(locale);
+  const t = await getTranslations({ locale, namespace: 'data_catalog' });
   const sectors = CATALOG_SECTORS.filter((s) => residuesInSector(s).length > 0);
 
   return (

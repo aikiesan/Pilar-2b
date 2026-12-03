@@ -15,6 +15,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useRealSession } from '@/lib/betaAccess'
 
 let mockPathname = '/'
+const mockPush = jest.fn()
 
 jest.mock('next-intl', () => jest.requireActual('@/test/mocks/next-intl-real'))
 jest.mock('next/image', () => ({ __esModule: true, default: () => null }))
@@ -25,6 +26,7 @@ jest.mock('@/navigation', () => ({
     </a>
   ),
   usePathname: () => mockPathname,
+  useRouter: () => ({ push: mockPush }),
 }))
 jest.mock('@/contexts/AuthContext', () => ({ useAuth: jest.fn() }))
 jest.mock('@/lib/betaAccess', () => ({ useRealSession: jest.fn() }))
@@ -52,6 +54,7 @@ const trigger = (name: string) => within(mainNav()).getByRole('button', { name }
 
 beforeEach(() => {
   mockPathname = '/'
+  mockPush.mockClear()
   signIn(TEST_USER, false)
 })
 
@@ -166,9 +169,19 @@ describe('UnifiedHeader navigation', () => {
 
   it('offers "Entrar" in open mode instead of the test user\'s account menu', () => {
     render(<UnifiedHeader />)
-    // The link remembers the page, so signing in returns the visitor to it.
-    expect(screen.getAllByRole('link', { name: 'Entrar' })[0]).toHaveAttribute('href', `/login?next=${encodeURIComponent(mockPathname)}`)
+    // A plain, nofollow /login in the HTML: one URL for crawlers, not one per page.
+    const link = screen.getAllByRole('link', { name: 'Entrar' })[0]
+    expect(link).toHaveAttribute('href', '/login')
+    expect(link).toHaveAttribute('rel', 'nofollow')
     expect(screen.queryByText('Test User')).not.toBeInTheDocument()
+  })
+
+  it('remembers the page on click, so signing in returns the visitor to it', async () => {
+    mockPathname = '/municipalities/pereiras-sp'
+    const user = userEvent.setup()
+    render(<UnifiedHeader />)
+    await user.click(screen.getAllByRole('link', { name: 'Entrar' })[0])
+    expect(mockPush).toHaveBeenCalledWith(`/login?next=${encodeURIComponent('/municipalities/pereiras-sp')}`)
   })
 })
 

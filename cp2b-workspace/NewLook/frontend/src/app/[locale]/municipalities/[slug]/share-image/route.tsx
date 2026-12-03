@@ -118,6 +118,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ loca
           map === null ? null : new URL(request.url).searchParams.get('v'),
           shareImageMark(profile),
         ),
+        // The card is for link previews (WhatsApp, LinkedIn, Open Graph), which
+        // ignore this header; search engines listed it as a page of its own.
+        'X-Robots-Tag': 'noindex, noarchive',
       },
     },
   )

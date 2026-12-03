@@ -4,6 +4,7 @@
  * and the calculator. The state ranking card comes with its page (PR 5).
  */
 import { Link } from '@/navigation'
+import { crawlRel } from '@/lib/crawlRel'
 import { Chapter } from './parts'
 
 export interface ExploreCard {
@@ -32,6 +33,7 @@ export default function ExploreSection({
           <li key={c.key}>
             <Link
               href={c.href}
+              rel={crawlRel(c.href)}
               className="block h-full border border-line bg-paper-raised p-4 transition-colors hover:border-terra-600 sm:p-5"
             >
               <h3 className="text-base font-semibold text-ink">{c.title}</h3>

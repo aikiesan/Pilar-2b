@@ -94,6 +94,7 @@ import { shareImageMark } from '@/lib/shareImage'
 import { datasetNode, searchDescription, searchTitle } from '@/lib/profileSearch'
 import { residuePath } from '@/data/residueCatalog'
 import { publicUrl } from '@/lib/siteUrl'
+import { NOT_INDEXED } from '@/lib/pageMetadata'
 import Cite from '@/components/mandate/Cite'
 import { serverGetJson } from '@/lib/serverApi'
 import { SOURCES_PATH, describeSource, pageSources, type DataSource, type SourceCatalog } from '@/lib/dataSources'
@@ -190,6 +191,10 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   return {
     title,
     description,
+    // Without CP2b N4 the page says "potencial em cálculo" (MG today): kept out
+    // of the index, its links still followed. It turns indexable by itself once
+    // the potential is served. The sitemap leaves these states out too.
+    ...(profile.n4 === null ? { robots: NOT_INDEXED } : {}),
     alternates: {
       canonical: publicUrl(`/${locale}${path}`),
       languages: {

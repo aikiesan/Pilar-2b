@@ -20,7 +20,10 @@
  * (METHOD_PAGES_ENABLED off) the copy does not name the factors one by one.
  */
 import type { Metadata } from 'next';
-import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
+import { notFound } from 'next/navigation';
+import { connection } from 'next/server';
+import { getFormatter, getTranslations, setRequestLocale } from 'next-intl/server';
+import { isLocale } from '@/config/i18n';
 import { ArrowRight } from 'lucide-react';
 import { Link } from '@/navigation';
 import NavLink from '@/components/layout/NavLink';
@@ -29,7 +32,7 @@ import HomeVideo from '@/components/home/HomeVideo';
 import HeroStage from '@/components/home/HeroStage';
 import MunicipalitySearch from '@/components/home/MunicipalitySearch';
 import { DETAILED_RESIDUES } from '@/data/residueFactors';
-import { canonical } from '@/lib/pageMetadata';
+import { localeAlternates } from '@/lib/pageMetadata';
 import { CATALOG_SECTORS, SECTOR_SWATCH, residuePath, residuesInSector } from '@/data/residueCatalog';
 import patchNotes from '@/data/patch-notes.json';
 import { MAP_ANALYSES_ENABLED, METHOD_PAGES_ENABLED } from '@/lib/featureFlags';
@@ -101,16 +104,30 @@ const MAP_CTA_BASE =
 const MAP_CTA_ON_DARK = `${MAP_CTA_BASE} bg-cp2b-lima text-cp2b-petroleo hover:bg-white focus-visible:ring-white focus-visible:ring-offset-cp2b-petroleo`;
 const MAP_CTA_ON_LIGHT = `${MAP_CTA_BASE} bg-cp2b-petroleo text-cp2b-lima hover:bg-dusk-950 focus-visible:ring-terra-600 focus-visible:ring-offset-paper`;
 
+// Static, kept for an hour like the profiles: the locale comes from the route
+// (setRequestLocale), so next-intl never reads the request headers.
+export const revalidate = 3600;
+
+type Params = { params: Promise<{ locale: string }> };
+
 // Title and description come from the locale layout; the home adds its own
 // canonical, so /pilar2b/pt-BR?utm_… and the like count as this page.
-export const generateMetadata = (): Promise<Metadata> => canonical('/');
+export async function generateMetadata({ params }: Params): Promise<Metadata> {
+  const { locale } = await params;
+  return isLocale(locale) ? { alternates: localeAlternates(locale, '/') } : {};
+}
 
-export default async function LandingPage() {
-  const t = await getTranslations('home');
-  const tA = await getTranslations('Map.analyses');
-  const format = await getFormatter();
-  const locale = ((await getLocale()) === 'en' ? 'en' : 'pt-BR') as Locale;
+export default async function LandingPage({ params }: Params) {
+  const { locale: requested } = await params;
+  if (!isLocale(requested)) notFound();
+  setRequestLocale(requested);
+  const t = await getTranslations({ locale: requested, namespace: 'home' });
+  const tA = await getTranslations({ locale: requested, namespace: 'Map.analyses' });
+  const format = await getFormatter({ locale: requested });
+  const locale = (requested === 'en' ? 'en' : 'pt-BR') as Locale;
   const { municipalities, references } = await liveCounts();
+  // Without the directory the count says "unavailable": that render is not kept.
+  if (municipalities === null) await connection();
 
   const sectors = CATALOG_SECTORS.map((sector) => ({
     sector,
@@ -154,6 +171,9 @@ export default async function LandingPage() {
             <span className="block text-6xl font-bold leading-none tracking-[-0.03em] sm:text-7xl lg:text-8xl xl:text-[8.5rem]">
               {t('v2.hero.name')}
             </span>
+            {/* Both spans are blocks, so this space is invisible; it keeps the
+                heading's text "PILAR-2b Plataforma…", not "PILAR-2bPlataforma…". */}
+            {' '}
             <span className="mt-5 block max-w-[34ch] text-xl font-semibold leading-snug text-white sm:text-2xl lg:text-[1.75rem]">
               {t('v2.hero.full_name')}
             </span>

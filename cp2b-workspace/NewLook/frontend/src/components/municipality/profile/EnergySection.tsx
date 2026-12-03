@@ -7,6 +7,7 @@
  */
 import type { ReactNode } from 'react'
 import { Link } from '@/navigation'
+import { crawlRel } from '@/lib/crawlRel'
 
 export interface EnergyHookView {
   eyebrow: string
@@ -139,6 +140,7 @@ function Hook({ hook }: { hook: EnergyHookView }) {
             {hook.simulate && (
               <Link
                 href={hook.simulate.href}
+                rel={crawlRel(hook.simulate.href)}
                 className="inline-flex min-h-[44px] items-center rounded-md bg-cp2b-lima px-4 font-bold text-dusk-700 hover:bg-[#c8ea67]"
               >
                 {hook.simulate.label}

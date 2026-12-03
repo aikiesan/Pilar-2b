@@ -138,6 +138,12 @@
     @apply text-[11px] sm:text-xs font-medium uppercase tracking-[0.14em] text-ink-muted;
   }
 
+  /* One name in the /municipalities A–Z list (~1,500 of them): one short class
+     instead of the utility list repeated per link. */
+  .directory-link {
+    @apply inline-flex min-h-[32px] items-center text-ink underline-offset-2 hover:text-terra-700 hover:underline dark:hover:text-terra-300;
+  }
+
   /* A title's underline: a short Verde Limão rule on a full hairline. */
   .section-rule {
     @apply relative border-b border-line pb-3;
