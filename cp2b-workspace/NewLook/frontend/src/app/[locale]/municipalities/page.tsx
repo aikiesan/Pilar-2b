@@ -6,32 +6,60 @@
  * The list and its count come from the API (lib/municipalityDirectory). Without
  * it the page says so and keeps the search; it never lists a name or a number
  * it did not receive.
+ *
+ * Rendered statically and kept for an hour, like the profiles: the locale comes
+ * from the route (setRequestLocale), never from the request headers.
  */
 import type { Metadata } from 'next';
-import { getTranslations } from 'next-intl/server';
-import { canonical } from '@/lib/pageMetadata';
-import { Link } from '@/navigation';
+import { notFound } from 'next/navigation';
+import { connection } from 'next/server';
+import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { isLocale } from '@/config/i18n';
+import { localeAlternates } from '@/lib/pageMetadata';
+import { withBasePath } from '@/lib/basePath';
 import MunicipalitySearch from '@/components/home/MunicipalitySearch';
 import { municipalityDirectory, type DirectoryEntry } from '@/lib/municipalityDirectory';
 import { HeaderLeaves } from '@/components/ui/ArcOrnament'
 
-export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations('municipalities_index');
-  return { title: `${t('title')} · PILAR-2b`, description: t('lede'), ...(await canonical('/municipalities')) };
+export const revalidate = 3600
+
+type Params = { params: Promise<{ locale: string }> };
+
+export async function generateMetadata({ params }: Params): Promise<Metadata> {
+  const { locale } = await params;
+  if (!isLocale(locale)) return {};
+  const t = await getTranslations({ locale, namespace: 'municipalities_index' });
+  return {
+    title: `${t('title')} · PILAR-2b`,
+    description: t('lede'),
+    alternates: localeAlternates(locale, '/municipalities'),
+  };
 }
 
 // "Ábaco" files under A, as people look for it.
 const initial = (name: string) => name.normalize('NFD').replace(/[̀-ͯ]/g, '').charAt(0).toUpperCase();
 
-export default async function MunicipalitiesPage() {
-  const t = await getTranslations('municipalities_index');
+export default async function MunicipalitiesPage({ params }: Params) {
+  const { locale } = await params;
+  if (!isLocale(locale)) notFound();
+  setRequestLocale(locale);
+  const t = await getTranslations({ locale, namespace: 'municipalities_index' });
   const names = await municipalityDirectory();
+  // Without the list this render is not kept: it opts out of the static cache,
+  // so the hour-long copy never says "unavailable" (and a regeneration that
+  // lands here keeps serving the last good list).
+  if (names === null) await connection();
 
   const groups = new Map<string, DirectoryEntry[]>();
   for (const m of names ?? []) {
     const letter = initial(m.name);
     groups.set(letter, [...(groups.get(letter) ?? []), m]);
   }
+
+  // ~1,500 links: plain anchors with one short class. A client <Link> per name
+  // serialised its props and the long utility list twice (HTML and RSC payload)
+  // and prefetched every profile scrolled past.
+  const profileHref = (slug: string) => withBasePath(`/${locale}/municipalities/${slug}`);
 
   return (
     <div className="bg-paper">
@@ -79,12 +107,7 @@ export default async function MunicipalitiesPage() {
                   <ul className="mt-3 columns-2 gap-6 text-sm sm:columns-3 lg:columns-4">
                     {list.map((m) => (
                       <li key={m.ibge} className="break-inside-avoid">
-                        <Link
-                          href={`/municipalities/${m.slug}`}
-                          className="inline-flex min-h-[32px] items-center text-ink underline-offset-2 hover:text-terra-700 hover:underline dark:hover:text-terra-300"
-                        >
-                          {m.name}
-                        </Link>
+                        <a href={profileHref(m.slug)} className="directory-link">{m.name}</a>
                       </li>
                     ))}
                   </ul>

@@ -11,6 +11,7 @@
 import type { ReactNode } from 'react'
 import { Map as MapIcon } from 'lucide-react'
 import { Link } from '@/navigation'
+import { crawlRel } from '@/lib/crawlRel'
 import { HeaderLeaves } from '@/components/ui/ArcOrnament'
 
 export interface HeroFact {
@@ -83,7 +84,7 @@ export default function PlaceHero({
             </dl>
           )}
           <div className="mt-5 flex flex-wrap gap-3">
-            <Link href={actions.mapHref} className="btn-primary inline-flex items-center gap-2">
+            <Link href={actions.mapHref} rel={crawlRel(actions.mapHref)} className="btn-primary inline-flex items-center gap-2">
               <MapIcon aria-hidden="true" className="h-4 w-4" />
               {actions.mapLabel}
             </Link>
