@@ -69,7 +69,7 @@ MAX_ENTRIES = int(os.environ.get("RESPONSE_CACHE_MAX_ENTRIES", "8"))
 # voltariam a custar segundos. Cada pool só expulsa entradas suas.
 PLACE_MAX_ENTRIES = int(os.environ.get("RESPONSE_CACHE_PLACE_MAX_ENTRIES", "512"))
 
-POOLS = ("shared", "place")
+POOLS = ("shared", "place", "monitor")
 
 # key -> (etag, body, gzipped_body, expires_at_monotonic, pool)
 _CACHE: dict[str, tuple[str, bytes, bytes, float, str]] = {}
@@ -81,7 +81,7 @@ _STATS = {"hits": 0, "misses": 0, "not_modified": 0}
 def _evict_if_needed(pool: str) -> None:
     """Descarta a entrada do pool que expira primeiro. Chamar com o lock tomado."""
     # Ao menos 1: um teto 0 ou negativo no env não pode virar 500 a cada falta.
-    limit = max(1, PLACE_MAX_ENTRIES if pool == "place" else MAX_ENTRIES)
+    limit = max(1, PLACE_MAX_ENTRIES if pool in ("place", "monitor") else MAX_ENTRIES)
     while True:
         mine = [k for k, v in _CACHE.items() if v[4] == pool]
         if len(mine) < limit:

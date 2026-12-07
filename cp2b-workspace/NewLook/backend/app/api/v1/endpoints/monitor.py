@@ -1,0 +1,152 @@
+"""Biomass Monitor API: bbp releases, read-only.
+
+Contract: docs/monitor/api-contract.md. Behind MONITOR_ENABLED: while it is
+off, every route answers 404 as if it did not exist.
+"""
+
+from __future__ import annotations
+
+from typing import Callable, Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
+
+from app.core.config import settings
+from app.core.monitor_db import monitor_connection
+from app.core.response_cache import cached_json_response
+from app.services import monitor_service as svc
+from app.services.monitor_service import MonitorError
+
+CACHE_TTL = 900
+
+
+def _enabled() -> None:
+    if not settings.MONITOR_ENABLED:
+        raise HTTPException(status_code=404, detail="Not Found")
+
+
+router = APIRouter(dependencies=[Depends(_enabled)])
+
+
+def _error(e: MonitorError) -> JSONResponse:
+    return JSONResponse(status_code=e.status, content={"code": e.code, "message": e.message})
+
+
+def _serve(
+    request: Request,
+    route: str,
+    release: Optional[str],
+    params: dict,
+    build: Callable,
+    to_csv: Optional[Callable[[dict], str]] = None,
+) -> Response:
+    """Resolve the release, then serve `build(cur)` from the cache (or as CSV).
+
+    `format` is read here for every route, so a route without a CSV form
+    answers 400 instead of silently serving JSON.
+    """
+    fmt = request.query_params.get("format")
+    if fmt not in (None, "", "json", "csv") or (fmt == "csv" and to_csv is None):
+        return _error(MonitorError(400, "bad_param", "format must be json or csv"))
+    try:
+        with monitor_connection() as conn:
+            with conn.cursor() as cur:
+                rel = svc.resolve_release(cur, release)
+                if fmt == "csv":
+                    payload = build(cur)
+                    return Response(
+                        content=to_csv(payload),
+                        media_type="text/csv; charset=utf-8",
+                        headers={
+                            "Content-Disposition": (
+                                f'attachment; filename="monitor_{route}_r{rel["release_id"]}.csv"'
+                            ),
+                            "Cache-Control": "public, max-age=60",
+                        },
+                    )
+                key = (
+                    "monitor:"
+                    + route
+                    + ":"
+                    + "&".join(
+                        f"{k}={params[k]}" for k in sorted(params) if params[k] not in (None, "")
+                    )
+                    + f":r{rel['release_id']}"
+                )
+                return cached_json_response(
+                    request, key, lambda: build(cur), ttl=CACHE_TTL, pool="monitor"
+                )
+    except MonitorError as e:
+        return _error(e)
+
+
+@router.get("/releases")
+def releases(request: Request):
+    return _serve(request, "releases", None, {}, svc.get_releases)
+
+
+@router.get("/crops")
+def crops(request: Request, release: Optional[str] = None):
+    return _serve(request, "crops", release, {}, lambda cur: svc.get_crops(cur, release))
+
+
+@router.get("/areas")
+def areas(
+    request: Request,
+    release: Optional[str] = None,
+    level: Optional[str] = None,
+    q: Optional[str] = None,
+    parent: Optional[str] = None,
+):
+    return _serve(
+        request,
+        "areas",
+        release,
+        {"level": level, "q": q, "parent": parent},
+        lambda cur: svc.get_areas(cur, release, level, q, parent),
+    )
+
+
+@router.get("/timeseries")
+def timeseries(
+    request: Request,
+    crop: Optional[str] = None,
+    level: Optional[str] = None,
+    code: Optional[str] = None,
+    metric: Optional[str] = None,
+    year_from: Optional[str] = None,
+    year_to: Optional[str] = None,
+    release: Optional[str] = None,
+):
+    return _serve(
+        request,
+        "timeseries",
+        release,
+        {
+            "crop": crop,
+            "level": level,
+            "code": code,
+            "metric": metric,
+            "year_from": year_from,
+            "year_to": year_to,
+        },
+        lambda cur: svc.get_timeseries(cur, release, crop, level, code, metric, year_from, year_to),
+        to_csv=svc.timeseries_csv,
+    )
+
+
+@router.get("/coverage")
+def coverage(request: Request, release: Optional[str] = None):
+    return _serve(
+        request,
+        "coverage",
+        release,
+        {},
+        lambda cur: svc.get_coverage(cur, release),
+        to_csv=svc.coverage_csv,
+    )
+
+
+@router.get("/checks")
+def checks(request: Request, release: Optional[str] = None):
+    return _serve(request, "checks", release, {}, lambda cur: svc.get_checks(cur, release))

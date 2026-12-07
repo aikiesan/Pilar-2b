@@ -1,0 +1,656 @@
+"""Biomass Monitor: read bbp releases and shape them for the API.
+
+Contract: docs/monitor/api-contract.md. Every value is passed through from the
+bbp `v_*` views unchanged; nothing here computes a quantity. The Monitor shows
+biomass only (area, production, residue): methane and factor-envelope columns
+of `v_n1_municipal` are never selected.
+
+Views hold the current release only. A request for another release reads
+`bbp.v_<table>_all` when bbp publishes it, and answers `not_in_release`
+otherwise.
+"""
+
+from __future__ import annotations
+
+import csv
+import io
+import unicodedata
+from typing import Any, Iterable
+
+CROPS = (
+    "soybean",
+    "sugarcane",
+    "corn_2nd",
+    "corn_1st",
+    "cotton",
+    "coffee",
+    "citrus",
+    "rice",
+)
+# bbp has no residue ratio for these crops.
+NO_RESIDUE_RATIO = frozenset({"cotton", "rice"})
+LEVELS = ("brazil", "uf", "rgint", "municipality")
+METRICS = ("area", "production", "residue")
+STAGE_ORDER = ("ingest", "harmonise", "reconcile", "inventory", "reach", "publish", "monitor")
+SEARCH_LIMIT = 50
+
+TIMESERIES_CSV = (
+    "release_id",
+    "crop",
+    "level",
+    "code",
+    "metric",
+    "source",
+    "rule",
+    "spatial_unit",
+    "unit",
+    "year",
+    "value",
+    "min",
+    "max",
+    "preliminary",
+    "flag",
+)
+
+
+class MonitorError(Exception):
+    """A contract error: becomes `{"code", "message"}` with this status."""
+
+    def __init__(self, status: int, code: str, message: str):
+        super().__init__(message)
+        self.status = status
+        self.code = code
+        self.message = message
+
+
+def _not_in_release(what: str) -> MonitorError:
+    return MonitorError(404, "not_in_release", f"{what} is not in this release")
+
+
+# ---------------------------------------------------------------------------
+# Releases
+# ---------------------------------------------------------------------------
+
+
+def _iso(ts: Any) -> str | None:
+    if ts is None:
+        return None
+    return ts.isoformat().replace("+00:00", "Z")
+
+
+def resolve_release(cur, release: str | None) -> dict:
+    """The release row the request is about, with `current` telling which views apply."""
+    cur.execute(
+        "SELECT release_id, version, label, git_commit, year_start, year_end, "
+        "loaded_at, is_current, manifest FROM bbp.release ORDER BY release_id"
+    )
+    rows = cur.fetchall()
+    if not rows:
+        raise MonitorError(404, "unknown_release", "no bbp release is loaded")
+    current = next((r for r in rows if r["is_current"]), None)
+    if release is None or release == "":
+        if current is None:
+            raise MonitorError(404, "unknown_release", "no bbp release is marked current")
+        return dict(current)
+    try:
+        rid = int(release)
+    except ValueError:
+        raise MonitorError(400, "bad_param", "release must be an integer release_id")
+    row = next((r for r in rows if r["release_id"] == rid), None)
+    if row is None:
+        raise MonitorError(404, "unknown_release", f"release {rid} does not exist")
+    return dict(row)
+
+
+def _view(cur, rel: dict, table: str) -> tuple[str, bool]:
+    """(view name, needs a release_id filter) for a bbp table in this release."""
+    if rel["is_current"]:
+        return f"bbp.v_{table}", False
+    cur.execute("SELECT to_regclass(%s) AS v", (f"bbp.v_{table}_all",))
+    found = cur.fetchone()
+    if found and found["v"]:
+        return f"bbp.v_{table}_all", True
+    raise MonitorError(
+        404, "not_in_release", f"rows of release {rel['release_id']} are not published yet"
+    )
+
+
+def _from(cur, rel: dict, table: str) -> tuple[str, list]:
+    """`FROM <view> WHERE <release filter>` and its params, ready to extend with AND."""
+    name, filtered = _view(cur, rel, table)
+    if filtered:
+        return f"FROM {name} WHERE release_id = %s", [rel["release_id"]]
+    return f"FROM {name} WHERE TRUE", []
+
+
+def _preliminary_years(cur, rel: dict) -> list[int]:
+    frm, params = _from(cur, rel, "crop_area")
+    cur.execute(
+        f"SELECT DISTINCT year::int AS year {frm} AND dec_preliminary ORDER BY 1",
+        params,
+    )
+    return [r["year"] for r in cur.fetchall()]
+
+
+def envelope(rel: dict) -> dict:
+    return {"release_id": rel["release_id"], "release_label": rel["label"]}
+
+
+def get_releases(cur) -> dict:
+    current = resolve_release(cur, None)
+    cur.execute(
+        "SELECT release_id, version, label, git_commit, year_start, year_end, "
+        "loaded_at, is_current FROM bbp.release ORDER BY release_id DESC"
+    )
+    rows = [dict(r) for r in cur.fetchall()]
+    out = []
+    for r in rows:
+        try:
+            prelim: list[int] | None = _preliminary_years(cur, r)
+        except MonitorError:
+            prelim = None  # this release's rows are not readable yet
+        out.append(
+            {
+                "release_id": r["release_id"],
+                "version": r["version"],
+                "label": r["label"],
+                "git_commit": r["git_commit"],
+                "year_start": r["year_start"],
+                "year_end": r["year_end"],
+                "loaded_at": _iso(r["loaded_at"]),
+                "is_current": r["is_current"],
+                "preliminary_years": prelim,
+                "files": [],
+                "fidelity": None,
+            }
+        )
+    return {**envelope(current), "releases": out}
+
+
+# ---------------------------------------------------------------------------
+# Crops and coverage
+# ---------------------------------------------------------------------------
+
+_SPAN_COLUMNS = {
+    "mapbiomas_area": "a_obs_ha",
+    "pam_planted": "a_dec_ha",
+    "pam_harvested": "a_harv_ha",
+    "pam_production": "prod_t",
+}
+
+
+def _spans(cur, rel: dict) -> dict[str, dict[str, list[int] | None]]:
+    """crop -> source_key -> [first, last] year with a non-null value, or None."""
+    frm, params = _from(cur, rel, "crop_area")
+    parts = []
+    for key, col in _SPAN_COLUMNS.items():
+        parts.append(
+            f"MIN(year) FILTER (WHERE {col} IS NOT NULL)::int AS {key}_lo, "
+            f"MAX(year) FILTER (WHERE {col} IS NOT NULL)::int AS {key}_hi"
+        )
+    cur.execute(f"SELECT crop, {', '.join(parts)} {frm} GROUP BY crop", params)
+    out: dict[str, dict[str, list[int] | None]] = {}
+    for r in cur.fetchall():
+        out[r["crop"]] = {
+            key: ([r[f"{key}_lo"], r[f"{key}_hi"]] if r[f"{key}_lo"] is not None else None)
+            for key in _SPAN_COLUMNS
+        }
+    return out
+
+
+def get_crops(cur, release: str | None) -> dict:
+    rel = resolve_release(cur, release)
+    spans = _spans(cur, rel)
+    crops = []
+    for code in CROPS:
+        s = spans.get(code)
+        if s is None:
+            continue
+        pam = [
+            y
+            for key in ("pam_planted", "pam_harvested", "pam_production")
+            if s[key]
+            for y in s[key]
+        ]
+        crops.append(
+            {
+                "code": code,
+                "has_observed": s["mapbiomas_area"] is not None,
+                "has_residue": False,
+                "years": {
+                    "mapbiomas": s["mapbiomas_area"],
+                    "pam": [min(pam), max(pam)] if pam else None,
+                    "residue": None,
+                },
+            }
+        )
+    return {**envelope(rel), "crops": crops}
+
+
+def get_coverage(cur, release: str | None) -> dict:
+    """Interim coverage: which rows exist in the release. No value is computed."""
+    rel = resolve_release(cur, release)
+    spans = _spans(cur, rel)
+    cells = []
+    for crop in CROPS:
+        s = spans.get(crop)
+        if s is None:
+            continue
+        for key in ("mapbiomas_area", "pam_planted", "pam_harvested", "pam_production"):
+            note = None
+            if key == "mapbiomas_area":
+                if s[key] is None:
+                    note = "no_class"
+                elif crop == "corn_2nd":
+                    note = "ends_2024_second_crop_raster"
+            cells.append(
+                {
+                    "crop": crop,
+                    "source_key": key,
+                    "available": s[key] is not None,
+                    "years": s[key],
+                    "modelled": False,
+                    "note_key": note,
+                }
+            )
+        cells.append(
+            {
+                "crop": crop,
+                "source_key": "residue",
+                "available": False,
+                "years": None,
+                "modelled": False,
+                "note_key": "no_residue_ratio" if crop in NO_RESIDUE_RATIO else "not_in_release",
+            }
+        )
+    return {**envelope(rel), "cells": cells}
+
+
+COVERAGE_CSV = (
+    "release_id",
+    "crop",
+    "source_key",
+    "available",
+    "year_first",
+    "year_last",
+    "modelled",
+    "note_key",
+)
+
+
+def coverage_csv(payload: dict) -> str:
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\n")
+    w.writerow(COVERAGE_CSV)
+    for c in payload["cells"]:
+        first, last = c["years"] or ("", "")
+        w.writerow(
+            [payload["release_id"], c["crop"], c["source_key"], str(c["available"]).lower()]
+            + [first, last, str(c["modelled"]).lower(), c["note_key"] or ""]
+        )
+    return buf.getvalue()
+
+
+# ---------------------------------------------------------------------------
+# Areas
+# ---------------------------------------------------------------------------
+
+
+def _fold(text: str | None) -> str:
+    if not text:
+        return ""
+    nfkd = unicodedata.normalize("NFKD", text)
+    return "".join(c for c in nfkd if not unicodedata.combining(c)).casefold()
+
+
+def _attributes(cur, rel: dict) -> list[dict]:
+    frm, params = _from(cur, rel, "municipality_attributes")
+    cur.execute(
+        f"SELECT geocode, name, uf, cd_uf, cd_rgint, nm_rgint {frm} ORDER BY geocode",
+        params,
+    )
+    return [dict(r) for r in cur.fetchall()]
+
+
+def _validate_level(level: str | None) -> str:
+    if level not in LEVELS:
+        raise MonitorError(400, "bad_param", f"level must be one of {', '.join(LEVELS)}")
+    return level
+
+
+def get_areas(
+    cur, release: str | None, level: str | None, q: str | None, parent: str | None
+) -> dict:
+    rel = resolve_release(cur, release)
+    level = _validate_level(level)
+    if level == "brazil":
+        return {**envelope(rel), "areas": [{"level": "brazil", "code": "BR", "name": None}]}
+
+    rows = _attributes(cur, rel)
+    if level == "uf":
+        seen: dict[str, dict] = {}
+        for r in rows:
+            seen.setdefault(
+                r["uf"],
+                {"level": "uf", "code": r["uf"], "cd_uf": str(r["cd_uf"]), "name": None},
+            )
+        areas = sorted(seen.values(), key=lambda a: a["code"])
+        if q:
+            fq = _fold(q)
+            areas = [a for a in areas if _fold(a["code"]).startswith(fq)]
+        return {**envelope(rel), "areas": areas[:SEARCH_LIMIT] if q else areas}
+
+    if parent:
+        rows = [r for r in rows if parent in (r["uf"], str(r["cd_rgint"]))]
+
+    if level == "rgint":
+        seen = {}
+        for r in rows:
+            code = str(r["cd_rgint"])
+            seen.setdefault(
+                code, {"level": "rgint", "code": code, "name": r["nm_rgint"], "uf": r["uf"]}
+            )
+        areas = sorted(seen.values(), key=lambda a: a["code"])
+    else:
+        areas = [
+            {
+                "level": "municipality",
+                "code": str(r["geocode"]),
+                "name": r["name"],
+                "uf": r["uf"],
+                "rgint": str(r["cd_rgint"]),
+            }
+            for r in rows
+        ]
+
+    if q:
+        fq = _fold(q)
+        areas = [a for a in areas if _fold(a["name"]).startswith(fq)][:SEARCH_LIMIT]
+    return {**envelope(rel), "areas": areas}
+
+
+def _check_area(cur, rel: dict, level: str, code: str | None) -> str:
+    if not code:
+        raise MonitorError(400, "bad_param", "code is required")
+    if level == "brazil":
+        if code != "BR":
+            raise MonitorError(404, "unknown_area", f"brazil has code BR, not {code}")
+        return code
+    rows = _attributes(cur, rel)
+    known = {
+        "uf": {r["uf"] for r in rows},
+        "rgint": {str(r["cd_rgint"]) for r in rows},
+        "municipality": {str(r["geocode"]) for r in rows},
+    }[level]
+    if code not in known:
+        raise MonitorError(404, "unknown_area", f"no {level} with code {code}")
+    return code
+
+
+# ---------------------------------------------------------------------------
+# Time series
+# ---------------------------------------------------------------------------
+
+
+def _year(value: str | None, name: str) -> int | None:
+    if value is None or value == "":
+        return None
+    try:
+        return int(value)
+    except ValueError:
+        raise MonitorError(400, "bad_param", f"{name} must be a year")
+
+
+def _points(rows: Iterable[dict], col: str, prelim: set[int], use_prelim: bool) -> list[dict]:
+    pts = []
+    for r in rows:
+        v = r[col]
+        if v is None:
+            continue
+        pts.append(
+            {
+                "year": int(r["year"]),
+                "value": v,
+                "min": None,
+                "max": None,
+                "preliminary": use_prelim and int(r["year"]) in prelim,
+                "flag": None,
+            }
+        )
+    return pts
+
+
+def get_timeseries(
+    cur,
+    release: str | None,
+    crop: str | None,
+    level: str | None,
+    code: str | None,
+    metric: str | None,
+    year_from: str | None,
+    year_to: str | None,
+) -> dict:
+    rel = resolve_release(cur, release)
+    if not crop:
+        raise MonitorError(400, "bad_param", "crop is required")
+    if crop not in CROPS:
+        raise MonitorError(404, "unknown_crop", f"no crop {crop}")
+    level = _validate_level(level)
+    if metric not in METRICS:
+        raise MonitorError(400, "bad_param", f"metric must be one of {', '.join(METRICS)}")
+    y0, y1 = _year(year_from, "year_from"), _year(year_to, "year_to")
+    if y0 is not None and y1 is not None and y0 > y1:
+        raise MonitorError(400, "bad_param", "year_from is after year_to")
+    code = _check_area(cur, rel, level, code)
+
+    if metric == "residue":
+        raise _not_in_release("residue")
+    if level == "brazil":
+        raise _not_in_release("Brazil totals")
+    if metric == "production" and level != "municipality":
+        raise _not_in_release(f"production at {level} level")
+
+    prelim = set(_preliminary_years(cur, rel))
+    yr_sql, yr_params = "", []
+    if y0 is not None:
+        yr_sql += " AND year >= %s"
+        yr_params.append(y0)
+    if y1 is not None:
+        yr_sql += " AND year <= %s"
+        yr_params.append(y1)
+
+    frm, params = _from(cur, rel, "crop_area")
+    cur.execute(f"SELECT 1 {frm} AND crop = %s AND a_obs_ha IS NOT NULL LIMIT 1", params + [crop])
+    has_observed = cur.fetchone() is not None
+
+    out: dict[str, Any] = {
+        **envelope(rel),
+        "crop": crop,
+        "level": level,
+        "code": code,
+        "metric": metric,
+        "unit": "ha" if metric == "area" else "t",
+        "spatial_unit": level,
+        "series": [],
+        "harvested": None,
+        "ratio": None,
+    }
+
+    obs: dict[str, Any]
+    if metric == "area" and level == "municipality":
+        cur.execute(
+            f"SELECT year, a_obs_ha, a_dec_ha, a_harv_ha {frm} AND crop = %s AND geocode = %s"
+            f"{yr_sql} ORDER BY year",
+            params + [crop, int(code)] + yr_params,
+        )
+        rows = cur.fetchall()
+        obs = {
+            "source": "mapbiomas",
+            "rule": "mapbiomas_zonal_sum",
+            "label_key": "observed",
+            "points": _points(rows, "a_obs_ha", prelim, False),
+        }
+        dec = {
+            "source": "pam",
+            "rule": "pam_declared",
+            "label_key": "declared",
+            "points": _points(rows, "a_dec_ha", prelim, True),
+        }
+        out["harvested"] = {
+            "source": "pam",
+            "rule": "pam_declared",
+            "points": _points(rows, "a_harv_ha", prelim, True),
+        }
+    elif metric == "area":
+        ufrm, uparams = _from(cur, rel, "unit_ratios")
+        cur.execute(
+            f"SELECT year, a_obs_ha, a_dec_ha {ufrm} AND scale = %s AND unit = %s AND crop = %s"
+            f"{yr_sql} ORDER BY year",
+            uparams + [level, code, crop] + yr_params,
+        )
+        rows = cur.fetchall()
+        obs = {
+            "source": "mapbiomas",
+            "rule": "sum_of_amc",
+            "label_key": "observed",
+            "points": _points(rows, "a_obs_ha", prelim, False),
+        }
+        dec = {
+            "source": "pam",
+            "rule": "sum_of_amc",
+            "label_key": "declared",
+            "points": _points(rows, "a_dec_ha", prelim, True),
+        }
+    else:  # production, municipality
+        cur.execute(
+            f"SELECT year, prod_t {frm} AND crop = %s AND geocode = %s{yr_sql} ORDER BY year",
+            params + [crop, int(code)] + yr_params,
+        )
+        dec = {
+            "source": "pam",
+            "rule": "pam_declared",
+            "label_key": "declared",
+            "points": _points(cur.fetchall(), "prod_t", prelim, True),
+        }
+        nfrm, nparams = _from(cur, rel, "n1_municipal")
+        # One row per year: production repeats across feedstocks of a crop.
+        cur.execute(
+            f"SELECT DISTINCT ON (year) year, production_t {nfrm} AND crop = %s "
+            f"AND geocode = %s AND variant = 'obs'{yr_sql} ORDER BY year, feedstock",
+            nparams + [crop, int(code)] + yr_params,
+        )
+        obs_rows = cur.fetchall()
+        obs = {
+            "source": "mapbiomas",
+            "rule": "obs_area_x_dec_yield",
+            "label_key": "obs_area_x_yield",
+            "points": _points(obs_rows, "production_t", prelim, False) if has_observed else [],
+        }
+        if has_observed and not obs_rows:
+            obs["unavailable"] = "not_in_release"
+
+    if not has_observed:
+        obs["points"] = []
+        obs["unavailable"] = "no_class"
+    out["series"] = [obs, dec]
+
+    if metric == "area":
+        ufrm, uparams = _from(cur, rel, "unit_ratios")
+        cur.execute(
+            f"SELECT year, ratio {ufrm} AND scale = %s AND unit = %s AND crop = %s"
+            f"{yr_sql} ORDER BY year",
+            uparams + [level, code, crop] + yr_params,
+        )
+        out["ratio"] = {
+            "unit": "1",
+            "rule": "obs_over_dec",
+            "points": [
+                {
+                    "year": int(r["year"]),
+                    "value": r["ratio"],
+                    "preliminary": int(r["year"]) in prelim,
+                }
+                for r in cur.fetchall()
+                if r["ratio"] is not None
+            ],
+        }
+    return out
+
+
+def timeseries_csv(payload: dict) -> str:
+    """One row per value. Harvested and ratio rows say so in `metric`."""
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\n")
+    w.writerow(TIMESERIES_CSV)
+    base = [payload["release_id"], payload["crop"], payload["level"], payload["code"]]
+
+    def emit(metric, source, rule, unit, points):
+        for p in points:
+            w.writerow(
+                base
+                + [metric, source, rule, payload["spatial_unit"], unit, p["year"]]
+                + [_cell(p["value"]), _cell(p.get("min")), _cell(p.get("max"))]
+                + [str(bool(p.get("preliminary"))).lower(), p.get("flag") or ""]
+            )
+
+    for s in payload["series"]:
+        emit(payload["metric"], s["source"], s["rule"], payload["unit"], s["points"])
+    if payload.get("harvested"):
+        h = payload["harvested"]
+        emit("area_harvested", h["source"], h["rule"], payload["unit"], h["points"])
+    if payload.get("ratio"):
+        r = payload["ratio"]
+        emit("ratio", "", r["rule"], r["unit"], r["points"])
+    return buf.getvalue()
+
+
+def _cell(v: Any) -> str:
+    return "" if v is None else repr(v) if isinstance(v, float) else str(v)
+
+
+# ---------------------------------------------------------------------------
+# Checks
+# ---------------------------------------------------------------------------
+
+
+def get_checks(cur, release: str | None) -> dict:
+    rel = resolve_release(cur, release)
+    manifest = rel.get("manifest") or {}
+    checks = manifest.get("checks") or {}
+    order = {s: i for i, s in enumerate(STAGE_ORDER)}
+    stages, findings = [], []
+    for stage in sorted(checks, key=lambda s: (order.get(s, len(order)), s)):
+        c = checks[stage] or {}
+        failed = c.get("failed") or []
+        warnings = c.get("warnings") or []
+        stages.append(
+            {
+                "stage": stage,
+                "group": stage,
+                "pass": int(c.get("passed") or 0),
+                "warn": len(warnings),
+                "error": len(failed),
+            }
+        )
+        findings += [
+            {"stage": stage, "name": n, "severity": "error", "detail": None} for n in failed
+        ]
+        findings += [
+            {"stage": stage, "name": n, "severity": "warn", "detail": None} for n in warnings
+        ]
+    inputs = [
+        {"path": path, "sha256": (meta or {}).get("sha256"), "bytes": (meta or {}).get("bytes")}
+        for path, meta in sorted((manifest.get("inputs") or {}).items())
+    ]
+    return {
+        **envelope(rel),
+        "release": {
+            "version": rel["version"],
+            "git_commit": rel["git_commit"],
+            "loaded_at": _iso(rel["loaded_at"]),
+            "years": [rel["year_start"], rel["year_end"]],
+            "inputs": inputs,
+        },
+        "stages": stages,
+        "findings": findings,
+    }

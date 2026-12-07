@@ -62,6 +62,11 @@ class Settings(BaseSettings):
     DATABASE_URL: str = "postgresql://user:password@localhost:5432/cp2b_maps"
     DATABASE_URL_SYNC: str = "postgresql://user:password@localhost:5432/cp2b_maps"
 
+    # Biomass Monitor: read-only role on the bbp schema (pilar_reader). Unset
+    # falls back to DATABASE_URL; the pool forces read-only transactions either way.
+    MONITOR_ENABLED: bool = False
+    MONITOR_DATABASE_URL: Optional[str] = None
+
     # PostgreSQL connection details (parsed from DATABASE_URL or set individually)
     POSTGRES_HOST: str = "localhost"
     POSTGRES_PORT: int = 5432

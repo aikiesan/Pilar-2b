@@ -189,7 +189,7 @@ def test_pool_de_lugar_tem_teto_proprio(monkeypatch):
     monkeypatch.setattr(response_cache, "PLACE_MAX_ENTRIES", 3)
     for i in range(10):
         cached_json_response(FakeRequest(), f"perfil:{i}", lambda i=i: {"i": i}, pool="place")
-    assert cache_stats()["by_pool"] == {"shared": 0, "place": 3}
+    assert cache_stats()["by_pool"] == {"shared": 0, "place": 3, "monitor": 0}
 
 
 def test_pool_desconhecido_e_erro():
@@ -208,4 +208,4 @@ def test_teto_zero_ou_negativo_nao_quebra(monkeypatch, teto):
         )
         assert resp.status_code == 200
         cached_json_response(FakeRequest(), f"k{i}", lambda i=i: {"i": i})
-    assert cache_stats()["by_pool"] == {"shared": 1, "place": 1}
+    assert cache_stats()["by_pool"] == {"shared": 1, "place": 1, "monitor": 0}
