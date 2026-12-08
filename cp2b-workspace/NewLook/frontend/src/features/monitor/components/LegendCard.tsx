@@ -72,7 +72,7 @@ export default function LegendCard({
   const title =
     state.source === 'ratio'
       ? t('legend.title_ratio', { crop, year: state.year ?? '' })
-      : t('legend.title', { crop, metric: t(`metrics.${state.metric}`).toLowerCase(), year: state.year ?? '' })
+      : t('legend.title', { crop, metric: t(`metrics.${state.qty}`).toLowerCase(), year: state.year ?? '' })
 
   if (collapsed) {
     return (

@@ -43,7 +43,7 @@ export default function SidePanel({
 }) {
   const t = useTranslations('monitor')
   const f = useMonitorFormat()
-  const series = useTimeseries(release, { crop: state.crop, level: state.level, code: area.code, metric: state.metric })
+  const series = useTimeseries(release, { crop: state.crop, level: state.level, code: area.code, metric: state.qty })
   const value = map && !map.unavailable ? map.values[area.code] : undefined
   const name = area.name ?? (t.has(`uf.${ufKey(area.code)}`) ? t(`uf.${ufKey(area.code)}`) : area.code)
   const place =

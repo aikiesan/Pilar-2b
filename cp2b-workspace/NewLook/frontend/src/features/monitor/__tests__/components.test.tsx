@@ -148,7 +148,7 @@ describe('LegendCard', () => {
 
   it('shows "not in this release" instead of a number', () => {
     const error = new MonitorApiError(404, { code: 'not_in_release', message: 'residue is not in this release' })
-    render(<LegendCard state={{ ...STATE, metric: 'residue' }} map={undefined} loading={false} error={error} {...legendProps} />)
+    render(<LegendCard state={{ ...STATE, qty: 'residue' }} map={undefined} loading={false} error={error} {...legendProps} />)
     expect(screen.getByText('Não está nesta versão')).toBeInTheDocument()
   })
 

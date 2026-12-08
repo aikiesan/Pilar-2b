@@ -73,12 +73,31 @@ describe('view state in the URL', () => {
   const maize: Crop = { ...soybean, code: 'corn_1st', has_observed: false, years: { mapbiomas: null, pam: [2018, 2025], residue: null } }
 
   it('round-trips a full view', () => {
-    const state = { ...DEFAULT_STATE, crop: 'sugarcane', metric: 'production' as const, year: 2023, area: '5102504', prelim: true, display: 'dots' as const }
+    const state = { ...DEFAULT_STATE, crop: 'sugarcane', qty: 'production' as const, year: 2023, area: '5102504', prelim: true, display: 'dots' as const }
     expect(parseState(new URLSearchParams(serializeState(state)))).toEqual(state)
   })
 
+  it('keeps the page’s own parameters when it writes the view', () => {
+    const base = new URLSearchParams('scope=35&mode=dots&tool=compare&metric=biogas&crop=maize&qty=production')
+    const written = new URLSearchParams(serializeState({ ...DEFAULT_STATE, year: 2024 }, base))
+    expect(written.get('scope')).toBe('35')
+    expect(written.get('mode')).toBe('dots')
+    expect(written.get('tool')).toBe('compare')
+    // /map's own `metric` is not the Monitor's: it is left alone.
+    expect(written.get('metric')).toBe('biogas')
+    // The Monitor's parameters are replaced, never doubled.
+    expect(written.getAll('crop')).toEqual(['soybean'])
+    expect(written.getAll('qty')).toEqual(['area'])
+    expect(parseState(written)).toEqual({ ...DEFAULT_STATE, year: 2024 })
+  })
+
+  it('drops its own optional parameters when the view no longer has them', () => {
+    const base = new URLSearchParams('scope=35&area=5102504&prelim=1&display=dots')
+    expect(serializeState(DEFAULT_STATE, base)).toBe('scope=35&crop=soybean&qty=area&source=pam&level=municipality')
+  })
+
   it('falls back to defaults on values it does not know', () => {
-    const parsed = parseState(new URLSearchParams('metric=nitrogen&source=x&level=planet&year=abc&area=<script>'))
+    const parsed = parseState(new URLSearchParams('qty=nitrogen&source=x&level=planet&year=abc&area=<script>'))
     expect(parsed).toEqual(DEFAULT_STATE)
   })
 
@@ -88,9 +107,9 @@ describe('view state in the URL', () => {
   })
 
   it('fits the view to what the release offers', () => {
-    const resolved = resolveState({ ...DEFAULT_STATE, metric: 'residue', source: 'ratio' }, [soybean], [2025])
-    expect(resolved).toMatchObject({ metric: 'area', source: 'ratio', year: 2024 })
-    expect(resolveState({ ...DEFAULT_STATE, metric: 'production', source: 'ratio' }, [soybean], [2025]).source).toBe('pam')
+    const resolved = resolveState({ ...DEFAULT_STATE, qty: 'residue', source: 'ratio' }, [soybean], [2025])
+    expect(resolved).toMatchObject({ qty: 'area', source: 'ratio', year: 2024 })
+    expect(resolveState({ ...DEFAULT_STATE, qty: 'production', source: 'ratio' }, [soybean], [2025]).source).toBe('pam')
     expect(resolveState({ ...DEFAULT_STATE, crop: 'unknown' }, [soybean], []).crop).toBe('soybean')
     expect(resolveState({ ...DEFAULT_STATE, crop: 'corn_1st', source: 'mapbiomas' }, [soybean, maize], [2025]).year).toBe(2024)
   })

@@ -33,7 +33,7 @@ export default function OverTimePlate({
   const wide = useWide()
   const level = area ? state.level : 'brazil'
   const code = area ? area.code : 'BR'
-  const series = useTimeseries(release, { crop: state.crop, level, code, metric: state.metric })
+  const series = useTimeseries(release, { crop: state.crop, level, code, metric: state.qty })
   const crop = t.has(`crops.${cropKey(state.crop)}`) ? t(`crops.${cropKey(state.crop)}`) : state.crop
   const place = area ? (areaName ?? code) : t('plates.brazil')
   const d = series.data
@@ -44,7 +44,7 @@ export default function OverTimePlate({
       number={2}
       numberLabel={t('plates.label')}
       title={t('plates.over_time.title')}
-      caption={t('plates.over_time.caption', { crop, metric: t(`metrics.${state.metric}`).toLowerCase(), place })}
+      caption={t('plates.over_time.caption', { crop, metric: t(`metrics.${state.qty}`).toLowerCase(), place })}
       margin={
         <>
           {!area && <p className='text-[0.8125rem] text-ink-muted'>{t('plates.over_time.pick')}</p>}

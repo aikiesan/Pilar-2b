@@ -67,9 +67,11 @@ export default function MonitorClient() {
     [fromUrl, crops.data, preliminaryYears]
   )
 
+  // Write the view into the current query, keeping parameters that belong to the page around the Monitor.
   const write = useCallback((next: MonitorState) => {
-    const query = serializeState(next)
-    if (query !== window.location.search.replace(/^\?/, '')) window.history.replaceState(null, '', `?${query}`)
+    const current = window.location.search.replace(/^\?/, '')
+    const query = serializeState(next, new URLSearchParams(current))
+    if (query !== current) window.history.replaceState(null, '', `?${query}`)
   }, [])
   // Put the resolved view (default year, fitted options) in the URL, so it can be shared as is.
   useEffect(() => {
@@ -90,7 +92,7 @@ export default function MonitorClient() {
   const rgints = useAreas(release, 'rgint')
   const values = useMapValues(
     release,
-    state.year === null ? null : { crop: state.crop, metric: state.metric, source: state.source, year: state.year, level: state.level }
+    state.year === null ? null : { crop: state.crop, metric: state.qty, source: state.source, year: state.year, level: state.level }
   )
 
   const unitsByCode = useMemo(() => {

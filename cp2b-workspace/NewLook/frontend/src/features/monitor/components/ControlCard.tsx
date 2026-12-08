@@ -55,7 +55,7 @@ export default function ControlCard({
         <span>
           {t('controls.summary', {
             crop: cropLabel(state.crop),
-            metric: t(`metrics.${state.metric}`).toLowerCase(),
+            metric: t(`metrics.${state.qty}`).toLowerCase(),
             source: t(`sources.${state.source}`),
             year: state.year ?? '',
           })}
@@ -87,8 +87,8 @@ export default function ControlCard({
           <span className='mb-1 block text-[0.8125rem] text-ink-muted'>{t('controls.quantity')}</span>
           <Segmented<Metric>
             label={t('controls.quantity')}
-            value={state.metric}
-            onChange={metric => onChange({ metric })}
+            value={state.qty}
+            onChange={qty => onChange({ qty })}
             options={(['area', 'production', 'residue'] as const).map(m => ({
               value: m,
               label: t(`metrics.${m}`),
@@ -106,7 +106,7 @@ export default function ControlCard({
             options={(['mapbiomas', 'pam', 'ratio'] as const).map(s => ({
               value: s,
               label: t(`sources.${s}`),
-              disabled: s === 'ratio' && state.metric !== 'area',
+              disabled: s === 'ratio' && state.qty !== 'area',
               reason: t('controls.ratio_off'),
             }))}
           />
