@@ -19,6 +19,7 @@ from app.api.v1.endpoints import (
     intermediate_regions,
     mandate,
     mapbiomas,
+    monitor,
     municipalities,
     newsletter,
     proximity,
@@ -114,6 +115,9 @@ api_router.include_router(
 
 # Biomethane mandate panel: CNPE targets against ANP production (C26)
 api_router.include_router(mandate.router, prefix="/mandate", tags=["mandate", "biomethane"])
+
+# Biomass Monitor: bbp releases, read-only, behind MONITOR_ENABLED (docs/monitor/)
+api_router.include_router(monitor.router, prefix="/monitor", tags=["monitor", "biomass"])
 
 # Sources of every map layer and page block (fontes_dados.yaml)
 api_router.include_router(sources.router, prefix="/sources", tags=["sources"])

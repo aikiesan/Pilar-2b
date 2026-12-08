@@ -227,4 +227,4 @@ def test_one_municipality_is_cached_in_the_place_pool(signed_in, monkeypatch):
     # national map out of the shared slots (PR #70 review).
     _patch(monkeypatch, _table())
     assert signed_in.get(URL, params={"ibge": "3543402"}).status_code == 200
-    assert response_cache.cache_stats()["by_pool"] == {"shared": 0, "place": 1}
+    assert response_cache.cache_stats()["by_pool"] == {"shared": 0, "place": 1, "monitor": 0}
