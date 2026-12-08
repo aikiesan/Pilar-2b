@@ -33,7 +33,7 @@ jest.mock('@/lib/betaAccess', () => ({ useRealSession: jest.fn() }))
 // Each pulls in data hooks or browser APIs that are beside the point here.
 jest.mock('@/components/ui/GlobalSearch', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/ui/LanguageSwitcher', () => ({ __esModule: true, default: () => null }))
-jest.mock('@/components/ui/ThemeToggle', () => ({ ThemeToggle: () => null }))
+jest.mock('@/components/ui/ThemeToggle', () => ({ ThemeToggle: () => <button type="button">theme</button> }))
 
 const mockedUseAuth = useAuth as jest.MockedFunction<typeof useAuth>
 const mockedRealSession = useRealSession as jest.MockedFunction<typeof useRealSession>
@@ -223,5 +223,24 @@ describe('UnifiedHeader phone menu', () => {
     await user.click(toggle)
     expect(screen.getByRole('button', { name: 'Fechar menu' })).toHaveAttribute('aria-expanded', 'true')
     expect(within(drawer()).getByRole('heading', { name: 'Método' })).toBeInTheDocument()
+  })
+})
+
+describe('UnifiedHeader on the map', () => {
+  it('offers the theme toggle on ordinary pages', () => {
+    mockPathname = '/pt-BR/data'
+    render(<UnifiedHeader />)
+    expect(screen.getAllByRole('button', { name: 'theme' }).length).toBeGreaterThan(0)
+  })
+
+  it('leaves the theme toggle out on /map, which is light only', () => {
+    mockPathname = '/pt-BR/map'
+    render(<UnifiedHeader />)
+    expect(screen.queryByRole('button', { name: 'theme' })).not.toBeInTheDocument()
+  })
+
+  it('names the home link by what it shows, then the full name', () => {
+    render(<UnifiedHeader />)
+    expect(screen.getByRole('link', { name: /^PILAR-2b Beta \(Plataforma Inteligente/ })).toHaveAttribute('href', expect.stringMatching(/\/$|^\/?$/))
   })
 })
