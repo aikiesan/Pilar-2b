@@ -9,6 +9,7 @@ appears.
 from __future__ import annotations
 
 import datetime as _dt
+import math
 import uuid
 from decimal import Decimal
 from typing import Any
@@ -17,7 +18,10 @@ from typing import Any
 def json_default(value: Any) -> Any:
     """Turn DB types into JSON-safe values; raise TypeError for anything else."""
     if isinstance(value, Decimal):
-        return float(value)
+        # NUMERIC holds 'NaN' and 'Infinity'; JSON has no such tokens, and
+        # json.dumps would write them anyway. A non-finite value is null.
+        number = float(value)
+        return number if math.isfinite(number) else None
     if isinstance(value, (_dt.datetime, _dt.date, _dt.time)):
         return value.isoformat()
     if isinstance(value, uuid.UUID):
