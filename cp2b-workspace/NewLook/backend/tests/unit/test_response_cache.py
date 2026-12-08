@@ -209,3 +209,19 @@ def test_teto_zero_ou_negativo_nao_quebra(monkeypatch, teto):
         assert resp.status_code == 200
         cached_json_response(FakeRequest(), f"k{i}", lambda i=i: {"i": i})
     assert cache_stats()["by_pool"] == {"shared": 1, "place": 1}
+
+
+def test_tipos_do_banco_serializam():
+    """NUMERIC vem como Decimal e DATE como date: sem default, json.dumps dá 500."""
+    import datetime as dt
+    import uuid
+    from decimal import Decimal
+
+    uid = uuid.UUID("12345678-1234-5678-1234-567812345678")
+    resp = cached_json_response(
+        FakeRequest(),
+        "tipos",
+        lambda: {"v": Decimal("1.5"), "d": dt.date(2026, 12, 8), "u": uid},
+    )
+    assert resp.status_code == 200
+    assert json.loads(resp.body) == {"v": 1.5, "d": "2026-12-08", "u": str(uid)}
