@@ -7,6 +7,7 @@ off, every route answers 404 as if it did not exist.
 from __future__ import annotations
 
 from typing import Callable, Optional
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
@@ -18,6 +19,7 @@ from app.services import monitor_service as svc
 from app.services.monitor_service import MonitorError
 
 CACHE_TTL = 900
+RELEASES_TTL = 60
 
 
 def _enabled() -> None:
@@ -39,6 +41,7 @@ def _serve(
     params: dict,
     build: Callable,
     to_csv: Optional[Callable[[dict], str]] = None,
+    ttl: int = CACHE_TTL,
 ) -> Response:
     """Resolve the release, then serve `build(cur)` from the cache (or as CSV).
 
@@ -46,8 +49,10 @@ def _serve(
     answers 400 instead of silently serving JSON.
     """
     fmt = request.query_params.get("format")
-    if fmt not in (None, "", "json", "csv") or (fmt == "csv" and to_csv is None):
+    if fmt not in (None, "", "json", "csv"):
         return _error(MonitorError(400, "bad_param", "format must be json or csv"))
+    if fmt == "csv" and to_csv is None:
+        return _error(MonitorError(400, "bad_param", "format=csv is not offered on this route"))
     try:
         with monitor_connection() as conn:
             with conn.cursor() as cur:
@@ -64,17 +69,13 @@ def _serve(
                             "Cache-Control": "public, max-age=60",
                         },
                     )
-                key = (
-                    "monitor:"
-                    + route
-                    + ":"
-                    + "&".join(
-                        f"{k}={params[k]}" for k in sorted(params) if params[k] not in (None, "")
-                    )
-                    + f":r{rel['release_id']}"
+                # urlencode: a value holding & or = cannot pose as another parameter.
+                query = urlencode(
+                    [(k, params[k]) for k in sorted(params) if params[k] not in (None, "")]
                 )
+                key = f"monitor:{route}:{query}:r{rel['release_id']}"
                 return cached_json_response(
-                    request, key, lambda: build(cur), ttl=CACHE_TTL, pool="monitor"
+                    request, key, lambda: build(cur), ttl=ttl, pool="monitor"
                 )
     except MonitorError as e:
         return _error(e)
@@ -82,7 +83,8 @@ def _serve(
 
 @router.get("/releases")
 def releases(request: Request):
-    return _serve(request, "releases", None, {}, svc.get_releases)
+    # Short TTL: pruning an old release leaves the current id, and so the key, as is.
+    return _serve(request, "releases", None, {}, svc.get_releases, ttl=RELEASES_TTL)
 
 
 @router.get("/crops")

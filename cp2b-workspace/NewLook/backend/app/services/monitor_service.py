@@ -30,6 +30,9 @@ CROPS = (
 )
 # bbp has no residue ratio for these crops.
 NO_RESIDUE_RATIO = frozenset({"cotton", "rice"})
+# Crops whose MapBiomas area comes (in part) from the second-crop rasters,
+# which end in 2024 (bbp config/crops.yaml: mapbiomas_second_crop).
+SECOND_CROP_RASTER = frozenset({"corn_2nd", "cotton"})
 LEVELS = ("brazil", "uf", "rgint", "municipality")
 METRICS = ("area", "production", "residue")
 STAGE_ORDER = ("ingest", "harmonise", "reconcile", "inventory", "reach", "publish", "monitor")
@@ -83,7 +86,7 @@ def resolve_release(cur, release: str | None) -> dict:
     """The release row the request is about, with `current` telling which views apply."""
     cur.execute(
         "SELECT release_id, version, label, git_commit, year_start, year_end, "
-        "loaded_at, is_current, manifest FROM bbp.release ORDER BY release_id"
+        "loaded_at, is_current FROM bbp.release ORDER BY release_id"
     )
     rows = cur.fetchall()
     if not rows:
@@ -103,8 +106,15 @@ def resolve_release(cur, release: str | None) -> dict:
     return dict(row)
 
 
+# The bbp tables this service reads. `table` is formatted into SQL, so it is
+# checked here and never left to the caller.
+_ALLOWED_TABLES = frozenset({"crop_area", "municipality_attributes", "unit_ratios", "n1_municipal"})
+
+
 def _view(cur, rel: dict, table: str) -> tuple[str, bool]:
     """(view name, needs a release_id filter) for a bbp table in this release."""
+    if table not in _ALLOWED_TABLES:
+        raise ValueError(f"not a Monitor table: {table}")
     if rel["is_current"]:
         return f"bbp.v_{table}", False
     cur.execute("SELECT to_regclass(%s) AS v", (f"bbp.v_{table}_all",))
@@ -119,9 +129,10 @@ def _view(cur, rel: dict, table: str) -> tuple[str, bool]:
 def _from(cur, rel: dict, table: str) -> tuple[str, list]:
     """`FROM <view> WHERE <release filter>` and its params, ready to extend with AND."""
     name, filtered = _view(cur, rel, table)
+    # Aliased `t`, so a query can read optional columns with to_jsonb(t).
     if filtered:
-        return f"FROM {name} WHERE release_id = %s", [rel["release_id"]]
-    return f"FROM {name} WHERE TRUE", []
+        return f"FROM {name} t WHERE release_id = %s", [rel["release_id"]]
+    return f"FROM {name} t WHERE TRUE", []
 
 
 def _preliminary_years(cur, rel: dict) -> list[int]:
@@ -242,7 +253,7 @@ def get_coverage(cur, release: str | None) -> dict:
             if key == "mapbiomas_area":
                 if s[key] is None:
                     note = "no_class"
-                elif crop == "corn_2nd":
+                elif crop in SECOND_CROP_RASTER:
                     note = "ends_2024_second_crop_raster"
             cells.append(
                 {
@@ -402,7 +413,27 @@ def _year(value: str | None, name: str) -> int | None:
         raise MonitorError(400, "bad_param", f"{name} must be a year")
 
 
-def _points(rows: Iterable[dict], col: str, prelim: set[int], use_prelim: bool) -> list[dict]:
+# SIDRA flags the contract passes through; anything else bbp writes is null.
+SIDRA_FLAGS = frozenset({"ok", "zero", "not_available", "not_applicable", "suppressed"})
+# Read with to_jsonb(t): releases loaded before bbp kept the flags lack them.
+_FLAG_SQL = (
+    "to_jsonb(t) ->> 'dec_flag' AS dec_flag, to_jsonb(t) ->> 'harv_flag' AS harv_flag, "
+    "to_jsonb(t) ->> 'prod_flag' AS prod_flag"
+)
+
+
+def _flag(r: dict, col: str | None) -> str | None:
+    v = r.get(col) if col else None
+    return v if v in SIDRA_FLAGS else None
+
+
+def _points(
+    rows: Iterable[dict],
+    col: str,
+    prelim: set[int],
+    use_prelim: bool,
+    flag_col: str | None = None,
+) -> list[dict]:
     pts = []
     for r in rows:
         v = r[col]
@@ -415,7 +446,7 @@ def _points(rows: Iterable[dict], col: str, prelim: set[int], use_prelim: bool) 
                 "min": None,
                 "max": None,
                 "preliminary": use_prelim and int(r["year"]) in prelim,
-                "flag": None,
+                "flag": _flag(r, flag_col),
             }
         )
     return pts
@@ -480,7 +511,8 @@ def get_timeseries(
     obs: dict[str, Any]
     if metric == "area" and level == "municipality":
         cur.execute(
-            f"SELECT year, a_obs_ha, a_dec_ha, a_harv_ha {frm} AND crop = %s AND geocode = %s"
+            f"SELECT year, a_obs_ha, a_dec_ha, a_harv_ha, {_FLAG_SQL} {frm} "
+            f"AND crop = %s AND geocode = %s"
             f"{yr_sql} ORDER BY year",
             params + [crop, int(code)] + yr_params,
         )
@@ -495,12 +527,12 @@ def get_timeseries(
             "source": "pam",
             "rule": "pam_declared",
             "label_key": "declared",
-            "points": _points(rows, "a_dec_ha", prelim, True),
+            "points": _points(rows, "a_dec_ha", prelim, True, "dec_flag"),
         }
         out["harvested"] = {
             "source": "pam",
             "rule": "pam_declared",
-            "points": _points(rows, "a_harv_ha", prelim, True),
+            "points": _points(rows, "a_harv_ha", prelim, True, "harv_flag"),
         }
     elif metric == "area":
         ufrm, uparams = _from(cur, rel, "unit_ratios")
@@ -524,14 +556,15 @@ def get_timeseries(
         }
     else:  # production, municipality
         cur.execute(
-            f"SELECT year, prod_t {frm} AND crop = %s AND geocode = %s{yr_sql} ORDER BY year",
+            f"SELECT year, prod_t, {_FLAG_SQL} {frm} AND crop = %s AND geocode = %s"
+            f"{yr_sql} ORDER BY year",
             params + [crop, int(code)] + yr_params,
         )
         dec = {
             "source": "pam",
             "rule": "pam_declared",
             "label_key": "declared",
-            "points": _points(cur.fetchall(), "prod_t", prelim, True),
+            "points": _points(cur.fetchall(), "prod_t", prelim, True, "prod_flag"),
         }
         nfrm, nparams = _from(cur, rel, "n1_municipal")
         # One row per year: production repeats across feedstocks of a crop.
@@ -616,7 +649,10 @@ def _cell(v: Any) -> str:
 
 def get_checks(cur, release: str | None) -> dict:
     rel = resolve_release(cur, release)
-    manifest = rel.get("manifest") or {}
+    # The manifest is read here only: every other route skips the JSONB.
+    cur.execute("SELECT manifest FROM bbp.release WHERE release_id = %s", (rel["release_id"],))
+    row = cur.fetchone()
+    manifest = (row or {}).get("manifest") or {}
     checks = manifest.get("checks") or {}
     order = {s: i for i, s in enumerate(STAGE_ORDER)}
     stages, findings = [], []
@@ -839,21 +875,36 @@ def get_map(
 
     prelim = set(_preliminary_years(cur, rel))
     frm, params = _from(cur, rel, "crop_area")
+    cur.execute(f"SELECT 1 {frm} AND crop = %s AND a_obs_ha IS NOT NULL LIMIT 1", params + [crop])
+    has_observed = cur.fetchone() is not None
+    needs_observed = source in ("mapbiomas", "ratio")
     if y is None:
+        # The latest year this source has: the second-crop rasters stop at 2024
+        # while PAM goes on, so a year that is all null for MapBiomas is skipped.
+        if needs_observed and has_observed:
+            has = "a_obs_ha IS NOT NULL"
+        elif source == "pam":
+            has = "a_dec_ha IS NOT NULL" if metric == "area" else "prod_t IS NOT NULL"
+        else:
+            has = "TRUE"
         cur.execute(
-            f"SELECT DISTINCT year::int AS year {frm} AND crop = %s ORDER BY 1", params + [crop]
+            f"SELECT DISTINCT year::int AS year {frm} AND crop = %s AND {has} ORDER BY 1",
+            params + [crop],
         )
         years = [r["year"] for r in cur.fetchall() if r["year"] not in prelim]
         if not years:
             raise _not_in_release(f"{crop} years")
         y = years[-1]
-    cur.execute(f"SELECT 1 {frm} AND crop = %s AND a_obs_ha IS NOT NULL LIMIT 1", params + [crop])
-    has_observed = cur.fetchone() is not None
 
     unavailable = None
-    if source == "mapbiomas" and not has_observed:
-        rule, rows = ("mapbiomas_zonal_sum" if level == "municipality" else "sum_of_amc"), []
-        unavailable = "no_class"
+    if needs_observed and not has_observed:
+        if source == "ratio":
+            rule = "obs_over_dec"
+        elif metric == "production":
+            rule = "obs_area_x_dec_yield"
+        else:
+            rule = "mapbiomas_zonal_sum" if level == "municipality" else "sum_of_amc"
+        rows, unavailable = [], "no_class"
     else:
         rule, rows = _map_rows(cur, rel, crop, metric, source, level, y)
         if not rows and metric == "production" and source == "mapbiomas":
@@ -864,6 +915,11 @@ def get_map(
     found = {r["code"]: r["value"] for r in rows}
     values = {code: found.get(code) for code in _map_codes(cur, rel, level)}
     vals = list(values.values())
+    # A row is kept when any of its columns is non-zero, so a 0 appears only
+    # where the other source was not 0: counting it would make one source's
+    # count depend on the other. Units with a positive value are counted; a
+    # ratio counts whenever it is there (0 means nothing observed).
+    with_value = sum(v is not None and (source == "ratio" or v > 0) for v in vals)
     if source == "ratio":
         breaks, classing, breaks_source = list(RATIO_BREAKS), "fixed", "fixed"
     else:
@@ -880,7 +936,7 @@ def get_map(
         "spatial_unit": level,
         "preliminary": source != "mapbiomas" and y in prelim,
         "values": values,
-        "counts": {"with_value": sum(v is not None for v in vals), "total": len(vals)},
+        "counts": {"with_value": with_value, "total": len(vals)},
         "breaks": breaks,
         "classing": classing,
         "breaks_source": breaks_source,

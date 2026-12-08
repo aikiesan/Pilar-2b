@@ -65,7 +65,7 @@ def test_old_release_without_all_view_is_not_in_release():
 
 def test_old_release_reads_all_view_with_filter():
     frm, params = svc._from(FakeCursor([{"v": "bbp.v_crop_area_all"}]), OLD, "crop_area")
-    assert frm == "FROM bbp.v_crop_area_all WHERE release_id = %s"
+    assert frm == "FROM bbp.v_crop_area_all t WHERE release_id = %s"
     assert params == [1]
 
 
@@ -87,6 +87,8 @@ def test_coverage_notes(monkeypatch):
     assert cells[("corn_1st", "mapbiomas_area")]["note_key"] == "no_class"
     assert cells[("corn_1st", "mapbiomas_area")]["available"] is False
     assert cells[("corn_2nd", "mapbiomas_area")]["note_key"] == "ends_2024_second_crop_raster"
+    # Cotton sums the second-crop raster too, so its MapBiomas series also ends in 2024.
+    assert cells[("cotton", "mapbiomas_area")]["note_key"] == "ends_2024_second_crop_raster"
     assert cells[("cotton", "residue")]["note_key"] == "no_residue_ratio"
     assert cells[("corn_2nd", "residue")]["note_key"] == "not_in_release"
     assert not any(c["modelled"] for c in cells.values())
@@ -100,8 +102,8 @@ def test_checks_from_manifest(monkeypatch):
         },
         "inputs": {"raw/pam.csv": {"sha256": "aa", "bytes": 10}},
     }
-    monkeypatch.setattr(svc, "resolve_release", lambda cur, r: {**REL, "manifest": manifest})
-    out = svc.get_checks(None, None)
+    monkeypatch.setattr(svc, "resolve_release", lambda cur, r: REL)
+    out = svc.get_checks(FakeCursor([{"manifest": manifest}]), None)
     assert [s["stage"] for s in out["stages"]] == ["ingest", "reconcile"]
     assert out["stages"][1] == {
         "stage": "reconcile",
@@ -174,3 +176,48 @@ def test_timeseries_csv_matches_json_rows():
     assert lines[2].endswith(",2024,1.5,,,true,")
     assert ",area_harvested,pam," in lines[3]
     assert ",ratio,,obs_over_dec,municipality,1,2024,0.9," in lines[4]
+
+
+def test_view_refuses_a_table_outside_the_list():
+    with pytest.raises(ValueError):
+        svc._view(FakeCursor(), REL, "crop_area; DROP TABLE x")
+
+
+def test_points_pass_sidra_flags_through():
+    rows = [
+        {"year": 2023, "v": 0.0, "f": "zero"},
+        {"year": 2024, "v": 5.0, "f": "ok"},
+        {"year": 2025, "v": 6.0, "f": "no_record"},
+    ]
+    assert [p["flag"] for p in svc._points(rows, "v", set(), True, "f")] == ["zero", "ok", None]
+    # Without a flag column (MapBiomas, upper scales) the flag stays null.
+    assert [p["flag"] for p in svc._points(rows, "v", set(), True)] == [None, None, None]
+
+
+def test_timeseries_reads_the_flags(monkeypatch):
+    monkeypatch.setattr(svc, "resolve_release", lambda cur, r: REL)
+    monkeypatch.setattr(svc, "_check_area", lambda cur, rel, level, code: code)
+    monkeypatch.setattr(svc, "_preliminary_years", lambda cur, rel: [])
+    sqls = []
+
+    class Rec(FakeCursor):
+        def execute(self, sql, params=None):
+            sqls.append(sql)
+            super().execute(sql, params)
+
+    rows = [
+        {
+            "year": 2024,
+            "a_obs_ha": 1.0,
+            "a_dec_ha": 2.0,
+            "a_harv_ha": 2.0,
+            "dec_flag": "ok",
+            "harv_flag": "suppressed",
+            "prod_flag": None,
+        }
+    ]
+    cur = Rec([{"x": 1}], rows, [], [], [])
+    out = svc.get_timeseries(cur, None, "soybean", "municipality", "3550308", "area", None, None)
+    assert any("dec_flag" in s for s in sqls)
+    assert out["series"][1]["points"][0]["flag"] == "ok"
+    assert out["harvested"]["points"][0]["flag"] == "suppressed"

@@ -32,7 +32,14 @@ def _get_pool() -> pool.ThreadedConnectionPool:
     if _pool is None:
         with _lock:
             if _pool is None:
-                dsn = settings.MONITOR_DATABASE_URL or settings.DATABASE_URL
+                dsn = settings.MONITOR_DATABASE_URL
+                if not dsn:
+                    # Read-only transactions still hold, but the role is the app's.
+                    logger.warning(
+                        "MONITOR_DATABASE_URL is unset: the Monitor reads bbp with "
+                        "DATABASE_URL's role instead of pilar_reader"
+                    )
+                    dsn = settings.DATABASE_URL
                 _pool = pool.ThreadedConnectionPool(
                     minconn=1,
                     maxconn=8,
@@ -53,8 +60,11 @@ def monitor_connection() -> Iterator[psycopg2.extensions.connection]:
     try:
         yield conn
     finally:
+        # A connection that died mid-request (a restart, a timeout) is closed,
+        # not handed to the next request.
+        broken = False
         try:
             conn.rollback()
         except Exception:
-            pass
-        p.putconn(conn)
+            broken = True
+        p.putconn(conn, close=broken or bool(conn.closed))

@@ -65,3 +65,75 @@ def test_geometry_point_kind_is_municipality_only(monkeypatch, level, kind):
     with pytest.raises(MonitorError) as e:
         svc.get_geometry(None, None, level, kind)
     assert e.value.code == "bad_param"
+
+
+def _map(monkeypatch, cur, **kw):
+    monkeypatch.setattr(svc, "resolve_release", lambda c, r: REL)
+    monkeypatch.setattr(svc, "_preliminary_years", lambda c, rel: [])
+    monkeypatch.setattr(svc, "_map_codes", lambda c, rel, level: ["1", "2", "3"])
+    args = {
+        "crop": "soybean",
+        "metric": "area",
+        "source": "mapbiomas",
+        "year": "2024",
+        "level": "municipality",
+        **kw,
+    }
+    return svc.get_map(
+        cur, None, args["crop"], args["metric"], args["source"], args["year"], args["level"]
+    )
+
+
+class Cur:
+    """Answers each execute() with the next canned result and keeps the SQL."""
+
+    def __init__(self, *results):
+        self.results, self.sql = list(results), []
+
+    def execute(self, sql, params=None):
+        self.sql.append(sql)
+        self._rows = self.results.pop(0)
+
+    def fetchall(self):
+        return self._rows
+
+    def fetchone(self):
+        return self._rows[0] if self._rows else None
+
+
+@pytest.mark.parametrize(
+    "metric,source,rule",
+    [
+        ("production", "mapbiomas", "obs_area_x_dec_yield"),
+        ("area", "mapbiomas", "mapbiomas_zonal_sum"),
+        ("area", "ratio", "obs_over_dec"),
+    ],
+)
+def test_crop_without_class_says_no_class(monkeypatch, metric, source, rule):
+    out = _map(monkeypatch, Cur([]), crop="corn_1st", metric=metric, source=source)
+    assert (out["rule"], out["unavailable"]) == (rule, "no_class")
+    assert out["counts"]["with_value"] == 0
+
+
+def test_with_value_counts_positive_units(monkeypatch):
+    rows = [{"code": "1", "value": 0.0}, {"code": "2", "value": 5.0}]
+    out = _map(monkeypatch, Cur([{"x": 1}], rows))
+    # The 0 stays a 0 (its own legend swatch); it is just not counted.
+    assert out["values"] == {"1": 0.0, "2": 5.0, "3": None}
+    assert out["counts"] == {"with_value": 1, "total": 3}
+
+
+def test_ratio_zero_is_a_value(monkeypatch):
+    out = _map(
+        monkeypatch, Cur([{"x": 1}], [{"code": "1", "value": 0.0}]), source="ratio", level="uf"
+    )
+    assert out["values"]["1"] == 0.0
+    assert out["counts"]["with_value"] == 1
+
+
+def test_default_year_is_the_source_s_latest(monkeypatch):
+    # PAM goes to 2025; the second-crop raster, and so a_obs_ha, stops at 2024.
+    cur = Cur([{"x": 1}], [{"year": 2023}, {"year": 2024}], [])
+    out = _map(monkeypatch, cur, crop="corn_2nd", year=None)
+    assert "a_obs_ha IS NOT NULL ORDER BY 1" in cur.sql[1]
+    assert out["year"] == 2024

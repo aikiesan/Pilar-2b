@@ -91,4 +91,20 @@ def test_csv_only_where_offered():
     with TestClient(app) as c:
         r = c.get("/api/v1/monitor/checks?format=csv")
     assert r.status_code == 400
-    assert r.json()["code"] == "bad_param"
+    assert r.json() == {"code": "bad_param", "message": "format=csv is not offered on this route"}
+
+
+def test_cache_key_values_are_encoded(monkeypatch):
+    """A value holding & or = must not share a cache entry with real parameters."""
+    seen = []
+
+    def fake_cached(request, key, build, **kw):
+        seen.append(key)
+        return ep.Response(content=b"{}", media_type="application/json")
+
+    monkeypatch.setattr(ep, "cached_json_response", fake_cached)
+    req = type("R", (), {"query_params": {}})()
+    ep._serve(req, "areas", None, {"parent": "SP&q=Sao"}, lambda cur: {})
+    ep._serve(req, "areas", None, {"parent": "SP", "q": "Sao"}, lambda cur: {})
+    assert seen[0] != seen[1]
+    assert seen[0] == "monitor:areas:parent=SP%26q%3DSao:r2"

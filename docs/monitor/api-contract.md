@@ -198,8 +198,10 @@ place the Dots view.
 ```
 - `values` has one key for every unit of the level (5,571 municipalities, 133 rgint, 27 uf), `null` where there is
   no value. The client joins on `/geometry` ids.
-- `year` defaults to the last non-preliminary year of the crop. `preliminary` is true only for `pam` and `ratio` in
-  a preliminary year.
+- `year` defaults to the last non-preliminary year in which the requested source has values (MapBiomas for
+  `mapbiomas` and `ratio`, so second-crop crops default to 2024). `preliminary` is true only for `pam` and `ratio`
+  in a preliminary year.
+- `counts.with_value` counts units with a positive value (any value for `ratio`). A `0` stays `0` in `values`.
 - Sources and rules:
   - Area, municipality: `v_crop_area` (`a_obs_ha` with `mapbiomas_zonal_sum`, `a_dec_ha` with `pam_declared`).
   - Area, rgint/uf: `v_unit_ratios` (`sum_of_amc`).
@@ -208,7 +210,8 @@ place the Dots view.
   - Production, municipality only: `pam` is `prod_t` (`pam_declared`); `mapbiomas` is `v_n1_municipal.production_t`
     with `variant='obs'` (`obs_area_x_dec_yield`). Other levels are `404 not_in_release`.
   - Residue: `404 not_in_release`. `level=brazil`: `400 bad_param` (no map at that level).
-- `unavailable`: `no_class` when MapBiomas has no class for the crop (every value `null`), `not_in_release` when a
+- `unavailable`: `no_class` when MapBiomas has no class for the crop (every value `null`; also for `source=ratio`),
+  `not_in_release` when a
   crop has no MapBiomas production rows.
 - **Breaks are computed on the server, never the client** (C1, R3):
   - `breaks` holds the 4 inner edges of 5 classes. 0 and `null` are left out and get their own legend swatches.
