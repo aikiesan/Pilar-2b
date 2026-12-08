@@ -48,3 +48,28 @@ describe('serverGetStatus', () => {
     expect(await serverGetStatus('/municipalities/3160603/metrics')).toBeNull()
   })
 })
+
+describe('profileIsMissing', () => {
+  const realFetch = global.fetch
+  afterEach(() => {
+    global.fetch = realFetch
+  })
+  const answer = (status: number) => {
+    global.fetch = jest.fn(async () => ({ status, body: null })) as unknown as typeof fetch
+  }
+
+  it('is true only for a 404', async () => {
+    const { profileIsMissing } = await import('../municipalityProfile')
+    answer(404)
+    expect(await profileIsMissing('9999999')).toBe(true)
+    // An outage must never become a cached 404.
+    for (const status of [200, 500, 502, 503]) {
+      answer(status)
+      expect(await profileIsMissing('3160603')).toBe(false)
+    }
+    global.fetch = jest.fn(async () => {
+      throw new Error('timeout')
+    }) as unknown as typeof fetch
+    expect(await profileIsMissing('3160603')).toBe(false)
+  })
+})
