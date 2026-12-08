@@ -6,6 +6,7 @@
  * map by hover. A side panel on desktop and a sheet under the map on a phone,
  * never a modal over the map.
  */
+import { ChevronsRight } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import type { AreaProps, MapResponse } from '../api/types'
 import { useTimeseries } from '../api/queries'
@@ -29,6 +30,7 @@ export default function SidePanel({
   onHover,
   onSelect,
   onClose,
+  embedded,
 }: {
   release: number
   state: MonitorState
@@ -41,6 +43,12 @@ export default function SidePanel({
   onHover: (code: string | null) => void
   onSelect: (code: string) => void
   onClose: () => void
+  /**
+   * Inside /map's place window: no frame of its own, the heading takes the id
+   * the map focuses after a pick, a minimise button joins Close, and the link
+   * to the plates below the map goes (there are none on /map).
+   */
+  embedded?: { headingId: string; onMinimize: () => void; minimizeLabel: string }
 }) {
   const t = useTranslations('monitor')
   const f = useMonitorFormat()
@@ -61,14 +69,34 @@ export default function SidePanel({
   const max = ranked[0]?.value ?? 0
 
   return (
-    <aside aria-labelledby='monitor-panel-title' className='flex flex-none flex-col gap-3 border border-t-[3px] border-ink bg-paper p-4'>
+    <aside
+      aria-labelledby={embedded?.headingId ?? 'monitor-panel-title'}
+      className={embedded ? 'flex flex-col gap-3 bg-paper p-4' : 'flex flex-none flex-col gap-3 border border-t-[3px] border-ink bg-paper p-4'}
+    >
       <div className='flex items-baseline justify-between gap-2'>
-        <h2 id='monitor-panel-title' className='text-[1.1875rem] font-bold text-ink'>
+        <h2
+          id={embedded?.headingId ?? 'monitor-panel-title'}
+          tabIndex={embedded ? -1 : undefined}
+          className='text-[1.1875rem] font-bold text-ink outline-none'
+        >
           {name}
         </h2>
-        <button type='button' onClick={onClose} className='min-h-6 min-w-6 px-1 text-[0.8125rem] text-terra-600 underline underline-offset-2 focus-ring'>
-          {t('panel.close')}
-        </button>
+        <span className='flex flex-none items-baseline gap-2'>
+          {embedded && (
+            <button
+              type='button'
+              onClick={embedded.onMinimize}
+              aria-label={embedded.minimizeLabel}
+              title={embedded.minimizeLabel}
+              className='flex h-8 w-8 items-center justify-center self-center border border-ink text-ink hover:bg-paper-sunken focus-ring'
+            >
+              <ChevronsRight size={16} strokeWidth={1.5} aria-hidden='true' />
+            </button>
+          )}
+          <button type='button' onClick={onClose} className='min-h-6 min-w-6 px-1 text-[0.8125rem] text-terra-600 underline underline-offset-2 focus-ring'>
+            {t('panel.close')}
+          </button>
+        </span>
       </div>
       <p className='text-[0.8125rem] text-ink-muted'>{place}</p>
 
@@ -139,9 +167,11 @@ export default function SidePanel({
           </ol>
         </>
       )}
-      <a href='#monitor-plates' className='text-sm text-terra-600 underline underline-offset-2 focus-ring'>
-        {t('panel.full_view')}
-      </a>
+      {!embedded && (
+        <a href='#monitor-plates' className='text-sm text-terra-600 underline underline-offset-2 focus-ring'>
+          {t('panel.full_view')}
+        </a>
+      )}
     </aside>
   )
 }
