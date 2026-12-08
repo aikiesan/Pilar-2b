@@ -1399,6 +1399,12 @@
       "signed_out_title": "Entre para usar o Parecidos",
       "signed_out_body": "Parecidos usa dados liberados para contas aprovadas. Entre, ou peça acesso.",
       "sign_in": "Entrar"
+    },
+    "info": {
+      "label": "Informações do lugar",
+      "fold": "Recolher a janela do lugar",
+      "unfold": "Abrir a janela do lugar",
+      "empty_municipality": "Escolha um município no mapa, ou busque pelo nome, para ver o perfil dele aqui."
     }
   },
   "metadata": {

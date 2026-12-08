@@ -42,10 +42,16 @@ export function fitPadding(
 ): { paddingTopLeft: L.PointExpression; paddingBottomRight: L.PointExpression } {
   const { x, y } = map.getSize();
   if (x >= 768) {
-    // Clear of the left window too, when it is open (`--map-left-clear` on the map's container).
+    // Clear of the windows that float over the map (`--map-left-clear`, `--map-right-clear` on its container).
     const container = typeof map.getContainer === 'function' ? map.getContainer() : null;
-    const leftClear = container ? readPx(getComputedStyle(container).getPropertyValue('--map-left-clear')) ?? 0 : 0;
-    return { paddingTopLeft: [Math.round(leftClear) + 48, 120], paddingBottomRight: [400, 48] };
+    const style = container ? getComputedStyle(container) : null;
+    const leftClear = style ? readPx(style.getPropertyValue('--map-left-clear')) ?? 0 : 0;
+    // The information window on the right (`--map-right-clear`); 400 for a 360 px panel when unknown.
+    const rightClear = style ? readPx(style.getPropertyValue('--map-right-clear')) : null;
+    return {
+      paddingTopLeft: [Math.round(leftClear) + 48, 120],
+      paddingBottomRight: [rightClear !== null ? Math.round(rightClear) + 24 : 400, 48],
+    };
   }
   if (x > y) return { paddingTopLeft: [24, 120], paddingBottomRight: [380, 24] };
   return { paddingTopLeft: [24, 170], paddingBottomRight: [24, Math.round(y * PHONE_SHEET_SHARE) + 16] };

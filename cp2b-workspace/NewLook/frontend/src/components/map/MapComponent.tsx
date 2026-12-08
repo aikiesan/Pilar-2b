@@ -82,6 +82,7 @@ import MapMunicipalitySearch from './MapMunicipalitySearch';
 import MapLegend from './MapLegend';
 import MapLoadingSkeleton from './MapLoadingSkeleton';
 import { useMinWidth } from './useMinWidth';
+import MapInfoWindow, { PROFILE_TITLE_ID } from './MapInfoWindow';
 import { isPlantLayer } from '@/lib/plantLayers';
 import { matchesMunicipality, searchMunicipalities } from '@/lib/municipalitySearch';
 import 'leaflet/dist/leaflet.css';
@@ -92,6 +93,9 @@ const MAP_CONTAINER_STYLE = { height: '100%', width: '100%' } as const;
 /** The left window's right edge plus a gap, open (left-3 + 320 px + 12) and folded to its strip (left-3 + 44 + 8). */
 const LEFT_OPEN_CLEAR = 344;
 const LEFT_FOLDED_CLEAR = 64;
+/** The same for the right (place) window: right-3 + 340 px + 12, or its 44 px strip. */
+const RIGHT_OPEN_CLEAR = 364;
+const RIGHT_FOLDED_CLEAR = 64;
 
 // Recenters the Leaflet map when the scope (SP / state / Brazil) changes.
 // MapContainer's `center`/`zoom` props apply only on mount, so scope changes
@@ -133,6 +137,25 @@ function ScopeViewController({ center, zoom, leftClear = 0 }: { center: [number,
     else map.flyTo(goal, target, { duration: 0.6 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [center[0], center[1], zoom]);
+  return null;
+}
+
+/** Calls back on a click on the map itself (a municipality's own click comes first). */
+function BackgroundClick({ onClick }: { onClick: () => void }) {
+  const latest = useRef(onClick);
+  useEffect(() => {
+    latest.current = onClick;
+  });
+  const map = useMap();
+  useEffect(() => {
+    // Lightweight test doubles of the map have no event API.
+    if (typeof map.on !== 'function') return;
+    const handler = () => latest.current();
+    map.on('click', handler);
+    return () => {
+      map.off('click', handler);
+    };
+  }, [map]);
   return null;
 }
 
@@ -620,6 +643,28 @@ export default function MapComponent({
       // A registry link opens Cruzar: its reading, or why there is none, lives there.
       : urlRegistryLink ? 'cross' : null,
   );
+  // ── The place window (md up) ─────────────────────────────────────────────
+  // It exists only while a municipality is picked. Each new pick opens it; a
+  // click on the map outside any municipality minimises it to its strip (the
+  // pick stays, so the strip brings it back). It follows the pick during
+  // render, not in an effect (React's advice for state that follows other
+  // state). Opening a tool clears the pick, so a tool window has the side.
+  const [infoFolded, setInfoFolded] = useState(false);
+  const [infoSawPick, setInfoSawPick] = useState<string | null>(null);
+  const pickedCode = selectedMunicipality?.properties?.ibge_code != null ? String(selectedMunicipality.properties.ibge_code) : null;
+  if (pickedCode !== infoSawPick) {
+    setInfoSawPick(pickedCode);
+    if (pickedCode !== null) setInfoFolded(false);
+  }
+  const foldInfo = setInfoFolded;
+  const rightClear = !desktop || pickedCode === null ? 0 : infoFolded ? RIGHT_FOLDED_CLEAR : RIGHT_OPEN_CLEAR;
+  // A municipality's own click reaches the map's click right after; this tells them apart.
+  const lastUnitClick = useRef(0);
+  // After a pick by the reader (a click, the search, a row of a tool), the
+  // window opens on Município and focus moves to its heading. Never on a load
+  // from a link: the reader has not asked for anything yet.
+  const revealProfile = useRef(false);
+
   // Land around
   const landOn = activeTool === 'land';
   const [landPoint, setLandPoint] = useState<LandAroundPoint | null>(initialTools.land.point);
@@ -899,9 +944,33 @@ export default function MapComponent({
     window.history.replaceState(null, '', `${window.location.pathname}?${params.toString()}`);
   }, []);
 
+  // A pick the reader made: the information window opens on Município and the
+  // profile's heading takes focus once it is drawn (the effect below).
+  const pickByReader = useCallback((feature: MunicipalityFeature, frame = false) => {
+    revealProfile.current = true;
+    foldInfo(false);
+    selectMunicipality(feature, frame);
+  }, [foldInfo, selectMunicipality]);
+  useEffect(() => {
+    if (!revealProfile.current || !selectedMunicipality) return;
+    revealProfile.current = false;
+    if (!desktop) return;
+    // The profile is loaded on demand, so its heading may take a few frames to appear.
+    let tries = 0;
+    let frame = 0;
+    const focusHeading = () => {
+      const heading = document.getElementById(PROFILE_TITLE_ID);
+      if (heading) heading.focus({ preventScroll: true });
+      else if (tries++ < 30) frame = requestAnimationFrame(focusHeading);
+    };
+    frame = requestAnimationFrame(focusHeading);
+    return () => cancelAnimationFrame(frame);
+  }, [selectedMunicipality, desktop]);
+
   // With a tool open, a click on a municipality goes to the tool, never to the
   // profile.
   const handleMunicipalityClick = useCallback((feature: MunicipalityFeature) => {
+    lastUnitClick.current = performance.now();
     switch (activeTool) {
       case 'land':
         // The click places the circle (LandAroundLayer).
@@ -922,13 +991,13 @@ export default function MapComponent({
         if (feature.properties?.ibge_code != null) setCrossPick(String(feature.properties.ibge_code));
         return;
       case null:
-        selectMunicipality(feature);
+        pickByReader(feature);
         return;
       default:
         // A tool on offer that takes municipalities handles them here.
         return;
     }
-  }, [selectMunicipality, activeTool, toolAccess, pickCompare, pickSimilar]);
+  }, [pickByReader, activeTool, toolAccess, pickCompare, pickSimilar]);
 
   // Opening a tool closes the profile; picking the open tool, or none, closes it.
   const selectTool = useCallback((tool: MapToolId | null) => {
@@ -1346,8 +1415,8 @@ export default function MapComponent({
     const feature = featureByCode.get(code);
     if (!feature) return;
     closeTool();
-    selectMunicipality(feature, true);
-  }, [featureByCode, closeTool, selectMunicipality]);
+    pickByReader(feature, true);
+  }, [featureByCode, closeTool, pickByReader]);
 
   // ── Truck reach: where a truck gets from the picked site ──────────────────
   // The sites are public; the routes need an approved sign-in. The choropleth
@@ -1481,7 +1550,11 @@ export default function MapComponent({
           "sign out". */}
       <div
         className="relative isolate flex-1 min-w-0 h-full"
-        style={{ '--map-left-clear': `${leftClear}px` } as React.CSSProperties}
+        style={{
+          '--map-left-clear': `${leftClear}px`,
+          // Only while the place window is there: otherwise everything keeps its own right margin.
+          ...(rightClear > 0 ? { '--map-right-clear': `${rightClear}px` } : {}),
+        } as React.CSSProperties}
       >
         {/* ── The left window (md up): floats over the map, folds to a strip. ── */}
         {isMounted && (
@@ -1514,6 +1587,26 @@ export default function MapComponent({
             activeAnalysis={analysisShown}
             collapsed={leftFolded}
             onCollapsedChange={setLeftFolded}
+          />
+        )}
+
+        {/* ── The place window (md up): the picked municipality's profile. ── */}
+        {isMounted && desktop && selectedMunicipality && (
+          <MapInfoWindow
+            folded={infoFolded}
+            onFoldedChange={foldInfo}
+            municipality={(
+              <MunicipalityProfilePanel
+                embedded
+                onMinimize={() => setInfoFolded(true)}
+                municipality={selectedMunicipality}
+                onClose={() => selectMunicipality(null)}
+                visible
+                metric={displayMetric}
+                scenario={mapScenario}
+                features={data?.features}
+              />
+            )}
           />
         )}
 
@@ -1610,7 +1703,8 @@ export default function MapComponent({
               // Picking a municipality opens its profile, which takes the
               // place of the open tool's window.
               if (activeTool) closeTool();
-              selectMunicipality(feature, true);
+              if (feature) pickByReader(feature, true);
+              else selectMunicipality(null);
             }}
             onClear={() => (crossOn ? setCrossPick(null) : selectMunicipality(null))}
           />
@@ -1716,7 +1810,7 @@ export default function MapComponent({
           role="application"
           aria-label={t('map_aria_label', { state: activeStateName })}
           aria-describedby="map-keyboard-help"
-          className="pilar-primary-map md:[&_.leaflet-bottom.leaflet-left]:ml-[var(--map-left-clear,0px)]"
+          className="pilar-primary-map md:[&_.leaflet-bottom.leaflet-left]:ml-[var(--map-left-clear,0px)] md:[&_.leaflet-bottom.leaflet-right]:mr-[var(--map-right-clear,0px)]"
           style={MAP_CONTAINER_STYLE}
         >
         <MapContainer
@@ -1761,6 +1855,13 @@ export default function MapComponent({
           <ZoomControl position="bottomleft" />
 
           <ScopeViewController center={mapCenter} zoom={mapZoom} leftClear={leftClear} />
+          <BackgroundClick
+            onClick={() => {
+              // Outside any municipality: the place window steps aside. Tools read their own clicks.
+              if (activeTool || performance.now() - lastUnitClick.current < 250) return;
+              if (selectedMunicipality) setInfoFolded(true);
+            }}
+          />
           <MapResizeWatcher />
           <InfraPane />
 
@@ -1955,7 +2056,9 @@ export default function MapComponent({
 
         {/* The windows slide in from their edge and leave the same way
             (MapPresence keeps each one on screen for its exit). */}
-        {isMounted && (
+        {/* Phones: the profile is its own sheet. From md up it is the
+            place window (below). */}
+        {isMounted && !desktop && (
           <MapPresence show={selectedMunicipality !== null}>
             <MunicipalityProfilePanel
               municipality={selectedMunicipality}
@@ -2120,10 +2223,10 @@ export default function MapComponent({
           if (counts.size === 0) return null;
 
           return (
-            <div className="bg-white rounded-lg px-3 py-2 shadow-lg border border-gray-200 text-xs max-w-[15rem]">
+            <div className="bg-white px-3 py-2 shadow-lg border border-ink text-xs max-w-[15rem]">
               <p className="font-semibold text-gray-900 mb-1.5 flex items-center gap-1.5">
                 {t(isTip ? 'colorModes.tipologia' : 'colorModes.regime')}
-                <span className="rounded bg-amber-100 px-1 py-0.5 text-[9px] font-bold uppercase text-amber-800">{tCommon('badge.beta')}</span>
+                <span className="bg-amber-100 px-1 py-0.5 text-[9px] font-bold uppercase text-amber-800">{tCommon('badge.beta')}</span>
               </p>
               {order.filter((label) => counts.has(label)).map((label) => {
                 const on = highlightClass === label;
@@ -2132,11 +2235,11 @@ export default function MapComponent({
                     key={label}
                     type="button"
                     onClick={() => setHighlightClass(on ? null : label)}
-                    className={`flex w-full items-center gap-2 rounded px-1 py-0.5 text-left transition-colors ${
+                    className={`flex w-full items-center gap-2 px-1 py-0.5 text-left transition-colors ${
                       on ? 'bg-gray-100 font-semibold' : 'hover:bg-gray-50'
                     }`}
                   >
-                    <span className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: colors[label] }} />
+                    <span className="w-3 h-3 flex-shrink-0" style={{ backgroundColor: colors[label] }} />
                     <span className="text-gray-800 truncate">{typologyLabel(isTip, label)}</span>
                     <span className="text-gray-500 ml-auto pl-2 tabular-nums">{counts.get(label)}</span>
                   </button>
@@ -2157,11 +2260,11 @@ export default function MapComponent({
 
         {/* C/N Profile legend — shown when cn_profile color mode is active */}
         {colorMode === 'cn_profile' && (
-          <div className="bg-white/95 backdrop-blur-sm rounded-lg px-3 py-2 shadow-lg border border-gray-200 text-xs">
+          <div className="bg-white/95 backdrop-blur-sm px-3 py-2 shadow-lg border border-ink text-xs">
             <p className="font-semibold text-gray-700 mb-1.5">{t('cnLegend.title')}</p>
             {CN_LEGEND_ROWS.map(({ color, labelKey }) => (
               <div key={labelKey} className="flex items-center gap-2 py-0.5">
-                <span className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: color }} />
+                <span className="w-3 h-3 flex-shrink-0" style={{ backgroundColor: color }} />
                 <span className={labelKey === 'optimal' ? 'font-semibold text-gray-900' : 'text-gray-700'}>
                   {t(`cnLegend.${labelKey}`)}
                 </span>
@@ -2182,7 +2285,8 @@ export default function MapComponent({
         <div
           data-testid="map-bottom-right-stack"
           className={`absolute bottom-20 right-2 z-[500] flex flex-col-reverse items-end gap-2 pointer-events-none md:bottom-4 md:right-4 [&>*]:pointer-events-auto transition-[right] duration-200 ${
-            selectedMunicipality ? 'landscape:right-[calc(min(88vw,360px)+1rem)]' : ''
+            // From md up the stack stands left of the information window or its strip.
+            desktop ? 'md:right-[var(--map-right-clear,1rem)]' : selectedMunicipality ? 'landscape:right-[calc(min(88vw,360px)+1rem)]' : ''
           }`}
         >
 

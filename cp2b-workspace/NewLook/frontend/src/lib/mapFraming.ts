@@ -42,13 +42,22 @@ export function toolWindowPadding(
     windowWidth = 340,
     bottomBar = 0,
     leftClear = 0,
+    rightClear = WINDOW_RIGHT,
     landscape = size.x > size.y,
-  }: { topClear?: number; windowWidth?: number; bottomBar?: number; leftClear?: number; landscape?: boolean } = {},
+  }: {
+    topClear?: number;
+    windowWidth?: number;
+    bottomBar?: number;
+    leftClear?: number;
+    /** The tool window's distance from the map's right edge (`--map-right-clear`, 12 px without it). */
+    rightClear?: number;
+    landscape?: boolean;
+  } = {},
 ): FramePadding {
   const top = Math.round(topClear) + EDGE / 2;
   if (landscape) {
     // leftClear: the left window's right edge plus its gap (`--map-left-clear`), 0 where there is none.
-    return { paddingTopLeft: [Math.round(leftClear) + EDGE, top], paddingBottomRight: [windowWidth + WINDOW_RIGHT + EDGE, EDGE] };
+    return { paddingTopLeft: [Math.round(leftClear) + EDGE, top], paddingBottomRight: [windowWidth + Math.round(rightClear) + EDGE, EDGE] };
   }
   return { paddingTopLeft: [EDGE, top], paddingBottomRight: [EDGE, Math.round(size.y * TOOL_SHEET_SHARE + bottomBar) + EDGE / 2] };
 }

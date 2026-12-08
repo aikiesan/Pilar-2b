@@ -1399,6 +1399,12 @@
       "signed_out_title": "Sign in to use Find similar",
       "signed_out_body": "Find similar uses data open to approved accounts. Sign in, or ask for access.",
       "sign_in": "Sign in"
+    },
+    "info": {
+      "label": "Place information",
+      "fold": "Fold the place window",
+      "unfold": "Open the place window",
+      "empty_municipality": "Pick a municipality on the map, or find it by name, to see its profile here."
     }
   },
   "metadata": {

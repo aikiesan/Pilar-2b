@@ -19,6 +19,10 @@ describe('toolWindowPadding', () => {
     expect(toolWindowPadding(phone, { leftClear: 344, landscape: false }).paddingTopLeft[0]).toBe(24)
   })
 
+  it('leaves room for the place window strip when the tool window stands left of it', () => {
+    expect(toolWindowPadding(desktop, { rightClear: 64 }).paddingBottomRight[0]).toBe(340 + 64 + 24)
+  })
+
   it('leaves room for the wider Compare window', () => {
     expect(toolWindowPadding(desktop, { windowWidth: 380 }).paddingBottomRight[0]).toBe(380 + 12 + 24)
   })
