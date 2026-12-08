@@ -1,0 +1,27 @@
+{
+  "release_id": 4,
+  "release_label": "SYNTHETIC B, Brazil (test data, not real)",
+  "crop": "sugarcane",
+  "level": "municipality",
+  "code": "5102504",
+  "metric": "production",
+  "unit": "t",
+  "spatial_unit": "municipality",
+  "series": [
+    {
+      "source": "mapbiomas",
+      "rule": "obs_area_x_dec_yield",
+      "label_key": "obs_area_x_yield",
+      "points": [],
+      "unavailable": "not_in_release"
+    },
+    {
+      "source": "pam",
+      "rule": "pam_declared",
+      "label_key": "declared",
+      "points": []
+    }
+  ],
+  "harvested": null,
+  "ratio": null
+}

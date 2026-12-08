@@ -1,0 +1,168 @@
+{
+  "release_id": 4,
+  "release_label": "SYNTHETIC B, Brazil (test data, not real)",
+  "areas": [
+    {
+      "level": "uf",
+      "code": "AC",
+      "cd_uf": "12",
+      "name": null
+    },
+    {
+      "level": "uf",
+      "code": "AL",
+      "cd_uf": "27",
+      "name": null
+    },
+    {
+      "level": "uf",
+      "code": "AM",
+      "cd_uf": "13",
+      "name": null
+    },
+    {
+      "level": "uf",
+      "code": "AP",
+      "cd_uf": "16",
+      "name": null
+    },
+    {
+      "level": "uf",
+      "code": "BA",
+      "cd_uf": "29",
+      "name": null
+    },
+    {
+      "level": "uf",
+      "code": "CE",
+      "cd_uf": "23",
+      "name": null
+    },
+    {
+      "level": "uf",
+      "code": "DF",
+      "cd_uf": "53",
+      "name": null
+    },
+    {
+      "level": "uf",
+      "code": "ES",
+      "cd_uf": "32",
+      "name": null
+    },
+    {
+      "level": "uf",
+      "code": "GO",
+      "cd_uf": "52",
+      "name": null
+    },
+    {
+      "level": "uf",
+      "code": "MA",
+      "cd_uf": "21",
+      "name": null
+    },
+    {
+      "level": "uf",
+      "code": "MG",
+      "cd_uf": "31",
+      "name": null
+    },
+    {
+      "level": "uf",
+      "code": "MS",
+      "cd_uf": "50",
+      "name": null
+    },
+    {
+      "level": "uf",
+      "code": "MT",
+      "cd_uf": "51",
+      "name": null
+    },
+    {
+      "level": "uf",
+      "code": "PA",
+      "cd_uf": "15",
+      "name": null
+    },
+    {
+      "level": "uf",
+      "code": "PB",
+      "cd_uf": "25",
+      "name": null
+    },
+    {
+      "level": "uf",
+      "code": "PE",
+      "cd_uf": "26",
+      "name": null
+    },
+    {
+      "level": "uf",
+      "code": "PI",
+      "cd_uf": "22",
+      "name": null
+    },
+    {
+      "level": "uf",
+      "code": "PR",
+      "cd_uf": "41",
+      "name": null
+    },
+    {
+      "level": "uf",
+      "code": "RJ",
+      "cd_uf": "33",
+      "name": null
+    },
+    {
+      "level": "uf",
+      "code": "RN",
+      "cd_uf": "24",
+      "name": null
+    },
+    {
+      "level": "uf",
+      "code": "RO",
+      "cd_uf": "11",
+      "name": null
+    },
+    {
+      "level": "uf",
+      "code": "RR",
+      "cd_uf": "14",
+      "name": null
+    },
+    {
+      "level": "uf",
+      "code": "RS",
+      "cd_uf": "43",
+      "name": null
+    },
+    {
+      "level": "uf",
+      "code": "SC",
+      "cd_uf": "42",
+      "name": null
+    },
+    {
+      "level": "uf",
+      "code": "SE",
+      "cd_uf": "28",
+      "name": null
+    },
+    {
+      "level": "uf",
+      "code": "SP",
+      "cd_uf": "35",
+      "name": null
+    },
+    {
+      "level": "uf",
+      "code": "TO",
+      "cd_uf": "17",
+      "name": null
+    }
+  ]
+}

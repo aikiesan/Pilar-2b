@@ -1,0 +1,131 @@
+{
+  "release_id": 4,
+  "release_label": "SYNTHETIC B, Brazil (test data, not real)",
+  "crops": [
+    {
+      "code": "soybean",
+      "has_observed": true,
+      "has_residue": false,
+      "years": {
+        "mapbiomas": [
+          2018,
+          2025
+        ],
+        "pam": [
+          2018,
+          2025
+        ],
+        "residue": null
+      }
+    },
+    {
+      "code": "sugarcane",
+      "has_observed": true,
+      "has_residue": false,
+      "years": {
+        "mapbiomas": [
+          2018,
+          2025
+        ],
+        "pam": [
+          2018,
+          2025
+        ],
+        "residue": null
+      }
+    },
+    {
+      "code": "corn_2nd",
+      "has_observed": true,
+      "has_residue": false,
+      "years": {
+        "mapbiomas": [
+          2018,
+          2025
+        ],
+        "pam": [
+          2018,
+          2025
+        ],
+        "residue": null
+      }
+    },
+    {
+      "code": "corn_1st",
+      "has_observed": false,
+      "has_residue": false,
+      "years": {
+        "mapbiomas": null,
+        "pam": [
+          2018,
+          2025
+        ],
+        "residue": null
+      }
+    },
+    {
+      "code": "cotton",
+      "has_observed": true,
+      "has_residue": false,
+      "years": {
+        "mapbiomas": [
+          2018,
+          2025
+        ],
+        "pam": [
+          2018,
+          2025
+        ],
+        "residue": null
+      }
+    },
+    {
+      "code": "coffee",
+      "has_observed": true,
+      "has_residue": false,
+      "years": {
+        "mapbiomas": [
+          2018,
+          2025
+        ],
+        "pam": [
+          2018,
+          2025
+        ],
+        "residue": null
+      }
+    },
+    {
+      "code": "citrus",
+      "has_observed": true,
+      "has_residue": false,
+      "years": {
+        "mapbiomas": [
+          2018,
+          2025
+        ],
+        "pam": [
+          2018,
+          2025
+        ],
+        "residue": null
+      }
+    },
+    {
+      "code": "rice",
+      "has_observed": true,
+      "has_residue": false,
+      "years": {
+        "mapbiomas": [
+          2018,
+          2025
+        ],
+        "pam": [
+          2018,
+          2025
+        ],
+        "residue": null
+      }
+    }
+  ]
+}

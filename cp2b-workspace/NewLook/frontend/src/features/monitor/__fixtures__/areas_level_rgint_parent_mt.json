@@ -1,0 +1,36 @@
+{
+  "release_id": 4,
+  "release_label": "SYNTHETIC B, Brazil (test data, not real)",
+  "areas": [
+    {
+      "level": "rgint",
+      "code": "5101",
+      "name": "Cuiabá",
+      "uf": "MT"
+    },
+    {
+      "level": "rgint",
+      "code": "5102",
+      "name": "Cáceres",
+      "uf": "MT"
+    },
+    {
+      "level": "rgint",
+      "code": "5103",
+      "name": "Sinop",
+      "uf": "MT"
+    },
+    {
+      "level": "rgint",
+      "code": "5104",
+      "name": "Barra do Garças",
+      "uf": "MT"
+    },
+    {
+      "level": "rgint",
+      "code": "5105",
+      "name": "Rondonópolis",
+      "uf": "MT"
+    }
+  ]
+}

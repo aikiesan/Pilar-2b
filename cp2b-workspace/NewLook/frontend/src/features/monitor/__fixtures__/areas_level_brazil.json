@@ -1,0 +1,11 @@
+{
+  "release_id": 4,
+  "release_label": "SYNTHETIC B, Brazil (test data, not real)",
+  "areas": [
+    {
+      "level": "brazil",
+      "code": "BR",
+      "name": null
+    }
+  ]
+}

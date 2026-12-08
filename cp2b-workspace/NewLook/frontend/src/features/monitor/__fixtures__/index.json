@@ -1,0 +1,142 @@
+{
+  "releases": {
+    "file": "releases.json",
+    "status": 200
+  },
+  "crops": {
+    "file": "crops.json",
+    "status": 200
+  },
+  "areas?level=brazil": {
+    "file": "areas_level_brazil.json",
+    "status": 200
+  },
+  "areas?level=uf": {
+    "file": "areas_level_uf.json",
+    "status": 200
+  },
+  "areas?level=rgint": {
+    "file": "areas_level_rgint.json",
+    "status": 200
+  },
+  "areas?level=rgint&parent=MT": {
+    "file": "areas_level_rgint_parent_mt.json",
+    "status": 200
+  },
+  "areas?level=municipality&parent=5102": {
+    "file": "areas_level_municipality_parent_5102.json",
+    "status": 200
+  },
+  "areas?level=municipality&q=sao": {
+    "file": "areas_level_municipality_q_sao.json",
+    "status": 200
+  },
+  "timeseries?code=5102504&crop=soybean&level=municipality&metric=area": {
+    "file": "timeseries_code_5102504_crop_soybean_level_municipality_metric_area.json",
+    "status": 200
+  },
+  "timeseries?code=5102504&crop=corn_1st&level=municipality&metric=area": {
+    "file": "timeseries_code_5102504_crop_corn_1st_level_municipality_metric_area.json",
+    "status": 200
+  },
+  "timeseries?code=5102504&crop=cotton&level=municipality&metric=area": {
+    "file": "timeseries_code_5102504_crop_cotton_level_municipality_metric_area.json",
+    "status": 200
+  },
+  "timeseries?code=5102504&crop=sugarcane&level=municipality&metric=production": {
+    "file": "timeseries_code_5102504_crop_sugarcane_level_municipality_metric_production.json",
+    "status": 200
+  },
+  "timeseries?code=5102504&crop=cotton&level=municipality&metric=production": {
+    "file": "timeseries_code_5102504_crop_cotton_level_municipality_metric_production.json",
+    "status": 200
+  },
+  "timeseries?code=5102504&crop=soybean&level=municipality&metric=residue": {
+    "file": "timeseries_code_5102504_crop_soybean_level_municipality_metric_residue.json",
+    "status": 404
+  },
+  "timeseries?code=5102&crop=soybean&level=rgint&metric=area": {
+    "file": "timeseries_code_5102_crop_soybean_level_rgint_metric_area.json",
+    "status": 200
+  },
+  "timeseries?code=MT&crop=soybean&level=uf&metric=area": {
+    "file": "timeseries_code_mt_crop_soybean_level_uf_metric_area.json",
+    "status": 200
+  },
+  "timeseries?code=MT&crop=soybean&level=uf&metric=production": {
+    "file": "timeseries_code_mt_crop_soybean_level_uf_metric_production.json",
+    "status": 404
+  },
+  "timeseries?code=BR&crop=soybean&level=brazil&metric=area": {
+    "file": "timeseries_code_br_crop_soybean_level_brazil_metric_area.json",
+    "status": 404
+  },
+  "timeseries?code=9&crop=soybean&level=municipality&metric=area": {
+    "file": "timeseries_code_9_crop_soybean_level_municipality_metric_area.json",
+    "status": 404
+  },
+  "coverage": {
+    "file": "coverage.json",
+    "status": 200
+  },
+  "checks": {
+    "file": "checks.json",
+    "status": 200
+  },
+  "geometry?level=municipality": {
+    "file": "geometry_level_municipality.json",
+    "status": 200
+  },
+  "geometry?level=rgint": {
+    "file": "geometry_level_rgint.json",
+    "status": 200
+  },
+  "geometry?level=uf": {
+    "file": "geometry_level_uf.json",
+    "status": 200
+  },
+  "map?crop=soybean&level=municipality&metric=area&source=mapbiomas&year=2024": {
+    "file": "map_crop_soybean_level_municipality_metric_area_source_mapbiomas_year_2024.json",
+    "status": 200
+  },
+  "map?crop=soybean&level=municipality&metric=area&source=pam&year=2024": {
+    "file": "map_crop_soybean_level_municipality_metric_area_source_pam_year_2024.json",
+    "status": 200
+  },
+  "map?crop=soybean&level=municipality&metric=area&source=ratio&year=2024": {
+    "file": "map_crop_soybean_level_municipality_metric_area_source_ratio_year_2024.json",
+    "status": 200
+  },
+  "map?crop=soybean&level=rgint&metric=area&source=pam&year=2024": {
+    "file": "map_crop_soybean_level_rgint_metric_area_source_pam_year_2024.json",
+    "status": 200
+  },
+  "map?crop=soybean&level=uf&metric=area&source=mapbiomas&year=2024": {
+    "file": "map_crop_soybean_level_uf_metric_area_source_mapbiomas_year_2024.json",
+    "status": 200
+  },
+  "map?crop=soybean&level=municipality&metric=area&source=pam&year=2025": {
+    "file": "map_crop_soybean_level_municipality_metric_area_source_pam_year_2025.json",
+    "status": 200
+  },
+  "map?crop=corn_1st&level=municipality&metric=area&source=mapbiomas&year=2024": {
+    "file": "map_crop_corn_1st_level_municipality_metric_area_source_mapbiomas_year_2024.json",
+    "status": 200
+  },
+  "map?crop=sugarcane&level=municipality&metric=production&source=pam&year=2024": {
+    "file": "map_crop_sugarcane_level_municipality_metric_production_source_pam_year_2024.json",
+    "status": 200
+  },
+  "map?crop=soybean&level=municipality&metric=residue&source=pam&year=2024": {
+    "file": "map_crop_soybean_level_municipality_metric_residue_source_pam_year_2024.json",
+    "status": 404
+  },
+  "crops?release=3": {
+    "file": "crops_release_3.json",
+    "status": 404
+  },
+  "geometry?kind=point&level=municipality": {
+    "file": "geometry_kind_point_level_municipality.json",
+    "status": 200
+  }
+}
