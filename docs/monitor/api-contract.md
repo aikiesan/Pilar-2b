@@ -1,9 +1,13 @@
-# Biomass Monitor API contract (v0.3)
+# Biomass Monitor API contract (v0.4)
 
-Status: **v0.3, 2026-12-07.** Implemented in `backend/app/api/v1/endpoints/monitor.py` and
+Status: **v0.4, 2026-12-07.** Implemented in `backend/app/api/v1/endpoints/monitor.py` and
 `backend/app/services/monitor_service.py`, behind `MONITOR_ENABLED` (every route answers 404 while it is off). The
 frontend builds against this file. A change here means a new version number, regenerated fixtures
 (`backend/scripts/monitor_capture_fixtures.py`) and a note in the frontend PR.
+
+Changes from v0.3: the page is map-first. New routes `/geometry` and `/map`; class breaks come from the server
+(`breaks`, `classing`, `breaks_source`); geometry is EPSG:4674; a municipality with no bbp row is `null`
+("zero or not reported").
 
 Changes from v0.2: `note_key` gains `not_in_release`; CSV is offered on `/timeseries` and `/coverage` only; a
 non-current release answers `not_in_release` until bbp publishes `v_<table>_all` views; `preliminary` marks PAM
@@ -31,7 +35,8 @@ though `bbp.v_n1_municipal` holds them. From that view the Monitor reads only `p
 - **Units as bbp gives them:** `ha`, `t`, `1` (a ratio). No scaling on the server.
 - **Rules** (one code each, never composite): `mapbiomas_zonal_sum`, `pam_declared`, `obs_area_x_dec_yield`,
   `sum_of_amc`, `area_fraction`, `pixel_sum`, `obs_over_dec` (bbp's observed ÷ declared ratio). Session B labels them through i18n `monitor.rules.<rule>` and shows the raw code too.
-- **Missing values:** `null`, never `0`. A zero from the source is `0`. `flag` passes through bbp's flag where it
+- **Missing values:** `null`, never `0`. A zero from the source is `0`. bbp drops rows whose values are all zero
+  or null, so a municipality with no row is `null` and reads as "zero or not reported", never as a made-up 0. `flag` passes through bbp's flag where it
   exists.
 - **`format=csv`** on `/timeseries` and `/coverage` returns the same rows flattened, one row per value, with the header in the
   field order given below. File name: `monitor_<route>_r<release_id>.csv`. Encoding UTF-8, separator `,`, decimal
@@ -155,27 +160,87 @@ preliminary, flag`. Harvested rows carry `metric=area_harvested`; ratio rows car
 - `group` equals `stage` until bbp loads its `checks` table with groups (§4.7).
 - `findings` lists the failed and warning checks by name. `detail` arrives with the checks table.
 
+### `GET /geometry?level=&release=`
+`level = municipality | rgint | uf`. A GeoJSON FeatureCollection, fetched once per release and cached.
+```json
+{"release_id": 4, "release_label": "…", "level": "municipality", "crs": "EPSG:4674", "type": "FeatureCollection",
+ "features": [{"type": "Feature", "id": "5102504",
+   "properties": {"level": "municipality", "code": "5102504", "name": "…", "uf": "MT", "rgint": "5102"},
+   "geometry": {"type": "MultiPolygon", "coordinates": []}}]}
+```
+- **CRS: EPSG:4674 (SIRGAS 2000) lon/lat**, 3 decimals (about 110 m). Leaflet draws it as is: the offset from WGS84
+  is under 1 m. This replaces EPSG:4326 from C11.
+- Source: `bbp.municipality_geom` (IBGE codes), joined to the release's municipality attributes. Municipalities are
+  simplified again to 0.008° for the national view. rgint (properties `code, name, uf`) and uf (`code, cd_uf`) are
+  dissolved from the municipalities and simplified to 0.01°. Simplification is per feature, so hairline gaps can
+  show between neighbours at street zoom.
+- `id` equals `properties.code`, and every `/map` key has exactly one feature.
+- Served sizes on the synthetic release: municipality 4.7 MB raw / 1.0 MB gzip; rgint 0.70 / 0.17 MB; uf 0.32 /
+  0.09 MB.
+
+### `GET /map?crop=&metric=&source=&year=&level=&release=`
+`metric = area | production | residue`; `source = mapbiomas | pam | ratio`; `level = municipality | rgint | uf`.
+```json
+{"release_id": 4, "release_label": "…", "crop": "soybean", "metric": "area", "source": "pam", "year": 2024,
+ "level": "municipality", "unit": "ha", "rule": "pam_declared", "spatial_unit": "municipality",
+ "preliminary": false, "values": {"1100015": 812.4, "1100023": null},
+ "counts": {"with_value": 1672, "total": 5571},
+ "breaks": [120.5, 480.2, 1210.0, 3302.7], "classing": "quantile", "breaks_source": "api_interim"}
+```
+- `values` has one key for every unit of the level (5,571 municipalities, 133 rgint, 27 uf), `null` where there is
+  no value. The client joins on `/geometry` ids.
+- `year` defaults to the last non-preliminary year of the crop. `preliminary` is true only for `pam` and `ratio` in
+  a preliminary year.
+- Sources and rules:
+  - Area, municipality: `v_crop_area` (`a_obs_ha` with `mapbiomas_zonal_sum`, `a_dec_ha` with `pam_declared`).
+  - Area, rgint/uf: `v_unit_ratios` (`sum_of_amc`).
+  - `source=ratio`: `v_unit_ratios.ratio` (`obs_over_dec`, unit `1`) at any level, for `metric=area` only
+    (`400 bad_param` otherwise).
+  - Production, municipality only: `pam` is `prod_t` (`pam_declared`); `mapbiomas` is `v_n1_municipal.production_t`
+    with `variant='obs'` (`obs_area_x_dec_yield`). Other levels are `404 not_in_release`.
+  - Residue: `404 not_in_release`. `level=brazil`: `400 bad_param` (no map at that level).
+- `unavailable`: `no_class` when MapBiomas has no class for the crop (every value `null`), `not_in_release` when a
+  crop has no MapBiomas production rows.
+- **Breaks are computed on the server, never the client** (C1, R3):
+  - `breaks` holds the 4 inner edges of 5 classes. 0 and `null` are left out and get their own legend swatches.
+  - `classing` is `quantile`, or `fixed` for the ratio (`[0.5, 0.8, 1.25, 2]`, symmetric on a log scale).
+  - `breaks_source` is `api_interim` while the API computes the quantiles (until bbp publishes breaks; then
+    `bbp`), and `fixed` for the ratio.
+  - `breaks` is `null` when fewer than 5 positive values exist.
+- About 105 KB raw / 37 KB gzip at municipality level.
+
 ### Decided for M4
-- `/map` takes a `year` param, defaulting to the last non-preliminary year.
-- `/map?indicator=residue` is **PAM-based residue at municipality level**. A MapBiomas-based residue would be
-  observed area × declared yield × residue ratio, a modelled value, and is left out of the map.
+- `/map?metric=residue`, once bbp publishes residue, is **PAM-based residue at municipality level**. A
+  MapBiomas-based residue would be observed area × declared yield × residue ratio, a modelled value, and is left
+  out of the map.
 - Plant shapes: square = sugarcane mill, triangle = maize ethanol, circle = biodiesel, **pentagon = biogas**
   (not a hexagon, which would clash with the H3 grid), diamond = biomethane. Status: filled = operating, hollow
   with a 2 px outline = not operating.
-- H3 at M4: one request (res 4, Brazil) is served both as polygons (`/hexgrid?format=geojson`) and as ids
-  (`/hexgrid`). Session B measures payload, parse and render for each before deciding.
+- H3: an alternative MapBiomas-only view, later. One request (res 4, Brazil) will be served both as polygons
+  (`/hexgrid?format=geojson`) and as ids (`/hexgrid`).
 
-### Later milestones (shapes fixed at M4)
-`/map`, `/geometry`, `/hexgrid`, `/reach`, `/facilities`. `/facilities` is a whitelist: `plant_id, name, lon,
-lat, family, subtype, status, operating`. Nothing financial, and nothing from Data_Biogas beyond name and
-coordinates.
+### Later milestones
+`/hexgrid`, `/reach`, `/facilities`. `/facilities` is a whitelist: `plant_id, name, lon, lat, family, subtype,
+status, operating`. Nothing financial, and nothing from Data_Biogas beyond name and coordinates.
 
 ## Fixtures
 
-`frontend/src/features/monitor/__fixtures__/` holds JSON **captured from this API running on the synthetic
-releases** (bbp `SYNTHETIC A/B`, made-up municipalities, random values) by
-`backend/scripts/monitor_capture_fixtures.py`. `index.json` maps `route?sorted-query` (URL-encoded) to
-`{file, status}`; error responses are stored as their `{code, message}` body. Covered states: current release and
-`release=1` (`not_in_release`); every area level, search and parent filter; cotton (no residue); corn_1st (no
-observed area); a preliminary year (2025); municipality, rgint and uf levels; `not_in_release` (Brazil, residue,
-uf production); `unknown_area`; `/coverage` and `/checks`.
+`frontend/src/features/monitor/__fixtures__/` holds JSON **captured from this API running on the synthetic national
+releases** by `backend/scripts/monitor_capture_fixtures.py`. Since v0.4 they use real IBGE 2025 municipality codes,
+names and outlines (from `brasil_0_004.gpkg`) with **random values** around made-up hotspots. The releases are
+labelled `SYNTHETIC A/B, Brazil (test data, not real)`.
+- `index.json` maps `route?sorted-query` (URL-encoded) to `{file, status}`. Error responses are stored as their
+  `{code, message}` body.
+- `sizes.json` gives each response's served bytes: raw, and gzip at level 9 as the API's cache sends it.
+- Covered:
+  - the current release, plus an older release (`not_in_release`);
+  - every area level, search and parent filter;
+  - a municipality (the largest soybean value in the 2024 PAM map) with its rgint and uf;
+  - corn_1st (no class), cotton (no residue), a preliminary year (2025);
+  - `not_in_release` (Brazil, residue, uf production) and `unknown_area`;
+  - `/coverage` and `/checks`;
+  - `/geometry` at all three levels;
+  - `/map` for soybean 2024: mapbiomas, pam and ratio at municipality level, pam at rgint, mapbiomas at uf, the
+    2025 preliminary pam map, corn_1st (`no_class`), sugarcane production, and residue (404).
+- `geometry_level_municipality.json` is 4.7 MB. Keep it out of git, or regenerate it, rather than committing it
+  to the frontend.
