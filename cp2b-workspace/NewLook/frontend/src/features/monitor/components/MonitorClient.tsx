@@ -14,7 +14,6 @@ import dynamic from 'next/dynamic'
 import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import type { AreaProps } from '../api/types'
-import type { ClassKey } from '../lib/classes'
 import { useAreas, useCrops, useGeometry, useMapValues, useReleases } from '../api/queries'
 import { parseState, resolveState, serializeState, yearsFor, type MonitorState } from '../lib/state'
 import ControlCard from './ControlCard'
@@ -24,6 +23,7 @@ import StateNote from './StateNote'
 import SyntheticBanner from './SyntheticBanner'
 import { useMonitorFormat } from './useMonitorFormat'
 import { useWide } from './useWide'
+import { useHiddenClasses } from './useHiddenClasses'
 import ChecksColophon from './plates/ChecksColophon'
 import OverTimePlate from './plates/OverTimePlate'
 import ReachPlate from './plates/ReachPlate'
@@ -44,16 +44,7 @@ export default function MonitorClient() {
   const search = useSearchParams()
   const wide = useWide()
   const [hovered, setHovered] = useState<string | null>(null)
-  const [hidden, setHidden] = useState<ReadonlySet<ClassKey>>(new Set())
   const [legendFolded, setLegendFolded] = useState(false)
-  const toggleClass = useCallback((key: ClassKey) => {
-    setHidden(prev => {
-      const next = new Set(prev)
-      if (next.has(key)) next.delete(key)
-      else next.add(key)
-      return next
-    })
-  }, [])
 
   const releases = useReleases()
   const current = releases.data?.releases.find(r => r.is_current)
@@ -66,6 +57,7 @@ export default function MonitorClient() {
     () => (crops.data ? resolveState(fromUrl, crops.data.crops, preliminaryYears) : fromUrl),
     [fromUrl, crops.data, preliminaryYears]
   )
+  const { hidden, toggle: toggleClass, showAll: showAllClasses } = useHiddenClasses(state.source === 'ratio' ? 'ratio' : 'magnitude')
 
   // Write the view into the current query, keeping parameters that belong to the page around the Monitor.
   const write = useCallback((next: MonitorState) => {
@@ -224,7 +216,7 @@ export default function MonitorClient() {
             error={values.error}
             hidden={hidden}
             onToggleClass={toggleClass}
-            onShowAll={() => setHidden(new Set())}
+            onShowAll={showAllClasses}
             collapsed={legendFolded}
             onCollapsedChange={foldLegend}
           />
