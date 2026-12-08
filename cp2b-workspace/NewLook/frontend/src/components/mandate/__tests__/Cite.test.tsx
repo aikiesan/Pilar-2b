@@ -33,9 +33,10 @@ const assumption: Reference = {
 const describeSource = (s: Reference) => `Fonte (${s.kind}): ${s.title} — ${s.publisher}`
 
 describe('Cite', () => {
-  it('opens a linked source directly, in a new tab, named by its full citation', () => {
+  it('opens a linked source directly, in a new tab, named by its visible text and then its full citation', () => {
     render(<Cite sources={[ccee]} describe={describeSource} />)
-    const link = screen.getByRole('link', { name: 'Fonte (dados): InfoPLD diário de 30/07/2026 — CCEE' })
+    // The name starts with what is on screen (WCAG 2.5.3, label in name).
+    const link = screen.getByRole('link', { name: 'CCEE, InfoPLD jul/2026 (Fonte (dados): InfoPLD diário de 30/07/2026 — CCEE)' })
     expect(link).toHaveAttribute('href', ccee.url as string)
     expect(link).toHaveAttribute('target', '_blank')
     expect(link).toHaveAttribute('rel', 'noopener noreferrer')

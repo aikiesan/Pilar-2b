@@ -6,8 +6,9 @@ import {
   SlidersHorizontal,
   Layers,
   Database,
-  ChevronLeft,
   ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
   BarChart3,
   Check,
   Download,
@@ -89,6 +90,9 @@ interface DesktopLeftPanelProps {
   onAnalysisChange?: (ref: MapAnalysisRef | null) => void;
   /** Registry analyses this account may see (GET /analyses), after the four. */
   registryAnalyses?: readonly AnalysisView[];
+  /** Folded to its edge strip. Controlled by the map, which keeps its controls clear of the window. */
+  collapsed?: boolean;
+  onCollapsedChange?: (collapsed: boolean) => void;
 }
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -149,8 +153,8 @@ function AnalysesSection({
         aria-pressed={active}
         onClick={() => onAnalysisChange(active ? null : view.ref)}
         title={view.question}
-        className={`flex flex-col gap-1.5 rounded-lg border p-2 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-terra-600 ${
-          active ? 'border-terra-600 bg-terra-50 ring-1 ring-terra-600' : 'border-line bg-paper-raised hover:border-line-strong hover:bg-paper-sunken'
+        className={`flex flex-col gap-1.5 border p-2 text-left transition-colors duration-100 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-terra-600 ${
+          active ? 'border-ink bg-paper-sunken shadow-[inset_0_-3px_0_rgb(var(--terra))]' : 'border-line bg-paper hover:border-ink hover:bg-paper-sunken'
         }`}
       >
         <MiniMatrix answerCell={view.answerCell} />
@@ -162,7 +166,7 @@ function AnalysesSection({
   return (
     <section id="map-panel-analyses" aria-labelledby="map-panel-analyses-h" data-tour="map-tabs">
       <div className="mb-1.5 flex items-baseline justify-between gap-2">
-        <h2 id="map-panel-analyses-h" className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">{t('heading')}</h2>
+        <h2 id="map-panel-analyses-h" className="text-[0.8125rem] font-bold text-ink">{t('heading')}</h2>
         <span className="text-[10px] text-ink-muted">{t('heading_note')}</span>
       </div>
       <div className="grid grid-cols-2 gap-1.5">
@@ -170,7 +174,7 @@ function AnalysesSection({
       </div>
       {registry.length > 0 && (
         <>
-          <h3 className="mb-1.5 mt-3 text-[11px] font-semibold uppercase tracking-wide text-ink-muted">{t('registry_section')}</h3>
+          <h3 className="mb-1.5 mt-3 text-[0.8125rem] font-bold text-ink">{t('registry_section')}</h3>
           <div className="grid grid-cols-2 gap-1.5">
             {registry.map((view) => card(view, `${view.xLabel} × ${view.yLabel}`))}
           </div>
@@ -211,16 +215,17 @@ function MapShowsSection({
     { value: 'dots', label: t('vizModes.dots') },
     { value: 'symbols', label: t('vizModes.symbols') },
   ];
+  // The Monitor's segmented control: ink frame, a sunken step and a terra rule under the one that is on.
   const segment = (on: boolean) =>
-    `min-h-[30px] px-1 text-[11px] font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-terra-600 ${
-      on ? 'bg-ink text-paper' : 'text-ink-muted hover:bg-paper-sunken hover:text-ink'
+    `min-h-[32px] border-r border-ink px-1 text-[11px] transition-colors duration-100 last:border-r-0 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-terra-600 ${
+      on ? 'bg-paper-sunken font-bold text-ink shadow-[inset_0_-3px_0_rgb(var(--terra))]' : 'bg-paper text-ink hover:bg-paper-sunken'
     }`;
 
   return (
     <section id="map-panel-shows" aria-labelledby="map-panel-shows-h" className="space-y-1.5">
-      <h2 id="map-panel-shows-h" className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">{t('panel.shows')}</h2>
+      <h2 id="map-panel-shows-h" className="text-[0.8125rem] font-bold text-ink">{t('panel.shows')}</h2>
       {onDisplayMetricChange && (
-        <div data-tour="map-metric" role="group" aria-label={t('panel.metric_aria')} className="grid grid-cols-4 overflow-hidden rounded-lg border border-line">
+        <div data-tour="map-metric" role="group" aria-label={t('panel.metric_aria')} className="grid grid-cols-4 border border-ink">
           {DISPLAY_METRICS.map((m) => {
             const spec = METRIC_SPECS[m];
             // While an analysis paints the map, no metric is "on".
@@ -242,7 +247,7 @@ function MapShowsSection({
           })}
         </div>
       )}
-      <div data-tour="map-viz" role="group" aria-label={t('vizModes.label')} className="grid grid-cols-3 overflow-hidden rounded-lg border border-line">
+      <div data-tour="map-viz" role="group" aria-label={t('vizModes.label')} className="grid grid-cols-3 border border-ink">
         {vizModes.map((opt) => {
           const active = visualizationMode === opt.value;
           return (
@@ -275,7 +280,7 @@ function MapShowsSection({
           type="button"
           onClick={() => setResiduesOpen((v) => !v)}
           aria-expanded={residuesOpen}
-          className="flex min-h-[30px] w-full items-center justify-between text-[10px] font-semibold uppercase tracking-wide text-ink-muted hover:text-ink"
+          className="flex min-h-[32px] w-full items-center justify-between text-[0.8125rem] font-bold text-ink hover:text-terra-700"
         >
           <span>
             {t('residueFilter.label')}
@@ -303,7 +308,7 @@ function MapShowsSection({
                           disabled={!available}
                           aria-pressed={on}
                           onClick={() => toggleResidue(r.value)}
-                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-terra-600 disabled:cursor-not-allowed ${
+                          className={`inline-flex items-center gap-1 border px-2 py-0.5 text-[11px] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-terra-600 disabled:cursor-not-allowed ${
                             on ? 'border-ink bg-paper-sunken font-semibold text-ink' : 'border-line text-ink-muted hover:bg-paper-sunken hover:text-ink'
                           }`}
                         >
@@ -370,7 +375,7 @@ function LayersSection({
   return (
     <section id="map-panel-layers" aria-labelledby="map-panel-layers-h">
       <div className="mb-1 flex items-baseline justify-between gap-2">
-        <h2 id="map-panel-layers-h" className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">{t('panels.layers')}</h2>
+        <h2 id="map-panel-layers-h" className="text-[0.8125rem] font-bold text-ink">{t('panels.layers')}</h2>
         <span className="text-[10px] text-ink-muted">{t('panel.layers_on', { count: onCount })}</span>
       </div>
       <div className="divide-y divide-line">
@@ -389,7 +394,7 @@ function LayersSection({
               >
                 <ChevronRight className={`h-3.5 w-3.5 shrink-0 text-ink-muted transition-transform ${open ? 'rotate-90' : ''}`} aria-hidden="true" />
                 <span className="flex-1 truncate">{t(group.labelKey)}</span>
-                <span className={`min-w-[1.25rem] rounded-full px-1.5 text-center text-[10px] tabular-nums ${on > 0 ? 'bg-terra-100 font-semibold text-terra-800' : 'bg-paper-sunken text-ink-muted'}`}>
+                <span className={`min-w-[1.25rem] px-1.5 text-center text-[10px] tabular-nums ${on > 0 ? 'bg-ink font-semibold text-paper' : 'bg-paper-sunken text-ink-muted'}`}>
                   {on}/{group.items.length}
                 </span>
               </button>
@@ -408,11 +413,11 @@ function LayersSection({
                             aria-checked={layer.visible}
                             aria-label={layer.name}
                             onClick={() => onLayerToggle(layer.id, !layer.visible)}
-                            className={`relative h-[18px] w-8 shrink-0 rounded-full transition-colors ${
-                              layer.visible ? (isBeta ? 'bg-amber-500' : 'bg-terra-800') : 'bg-line'
+                            className={`relative h-[18px] w-8 shrink-0 border border-ink transition-colors ${
+                              layer.visible ? (isBeta ? 'bg-amber-500' : 'bg-terra-800') : 'bg-paper'
                             }`}
                           >
-                            <span className={`absolute left-[2px] top-[2px] h-[14px] w-[14px] rounded-full bg-white shadow transition-transform ${layer.visible ? 'translate-x-[14px]' : ''}`} />
+                            <span className={`absolute left-[1px] top-[1px] h-[14px] w-[14px] border border-ink bg-paper transition-transform ${layer.visible ? 'translate-x-[14px]' : ''}`} />
                           </button>
                         </div>
                         {/* The caveat sits with the switch, not in a tooltip: this is
@@ -436,14 +441,14 @@ function LayersSection({
       </div>
 
       <div className="mt-2">
-        <label htmlFor={opacityId} className="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-ink-muted">
+        <label htmlFor={opacityId} className="mb-1 block text-[0.8125rem] font-bold text-ink">
           {t('opacity.label')}: {Math.round(opacity * 100)}%
         </label>
         <input
           id={opacityId} type="range" min="0.3" max="1" step="0.05" value={opacity}
           aria-valuetext={`${Math.round(opacity * 100)}%`}
           onChange={e => onOpacityChange(parseFloat(e.target.value))}
-          className="h-1.5 w-full cursor-pointer appearance-none rounded-lg bg-line accent-terra-600"
+          className="h-1.5 w-full cursor-pointer accent-terra-600"
         />
       </div>
     </section>
@@ -470,9 +475,9 @@ function PanelFooter({ onOpenExport, t }: {
       /* clipboard blocked: nothing to undo */
     }
   };
-  const item = 'flex min-h-[36px] flex-auto items-center justify-center gap-1 whitespace-nowrap rounded-lg px-1 text-[11px] font-medium text-ink-muted transition-colors hover:bg-paper-sunken hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-terra-600';
+  const item = 'flex min-h-[36px] flex-auto items-center justify-center gap-1 whitespace-nowrap px-1 text-[11px] text-ink transition-colors duration-100 hover:bg-paper-sunken focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-terra-600';
   return (
-    <footer className="flex shrink-0 gap-1 border-t border-line px-2 py-1.5">
+    <footer className="flex shrink-0 gap-1 border-t border-ink px-2 py-1.5">
       <Link href="/compare" className={item}>
         <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />{t('tools.compare')}
       </Link>
@@ -519,12 +524,12 @@ function StatStrip({ municipalityCount, totalMunicipalities, filterCount, betaMu
     tier ? tMap(`scenario_${scenario}`) : tMap('stat_strip.theoretical')
   }`;
   return (
-    <div className="px-3 py-2 border-b border-line bg-gradient-to-r from-terra-50 to-paper-raised flex-shrink-0">
+    <div className="px-3 py-2 border-b border-ink bg-paper-sunken flex-shrink-0">
       {/* Wraps instead of truncating: in the narrower sidebar the count and the
           headline don't fit on one line, and truncating cut the count to
           "645/645 munici…". The headline drops to its own line when needed. */}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-        <div className="w-2 h-2 bg-terra-500 rounded-full animate-pulse flex-shrink-0" />
+        <div aria-hidden="true" className="w-2 h-2 bg-terra-600 flex-shrink-0" />
         <span className="text-xs text-ink-muted whitespace-nowrap">
           <span className="font-bold text-terra-700">{municipalityCount}</span>
           <span className="text-ink-muted">/{totalMunicipalities}</span>
@@ -540,7 +545,7 @@ function StatStrip({ municipalityCount, totalMunicipalities, filterCount, betaMu
           </span>
         )}
         {filterCount > 0 && !data && (
-          <span className="ml-auto text-[10px] bg-terra-100 text-terra-700 font-semibold px-1.5 py-0.5 rounded-full shrink-0">
+          <span className="ml-auto text-[10px] bg-paper text-ink font-semibold px-1.5 py-0.5 border border-ink shrink-0">
             {tMap('stat_strip.filters', { count: filterCount })}
           </span>
         )}
@@ -559,7 +564,10 @@ function StatStrip({ municipalityCount, totalMunicipalities, filterCount, betaMu
 type SectionId = 'map-panel-analyses' | 'map-panel-shows' | 'map-panel-layers';
 
 /**
- * The map's left sidebar, one column with no tabs (desktop):
+ * The map's left window (desktop): a 320 px card floating over the map, with
+ * square corners, an ink frame and a 3 px head rule (the Monitor's style).
+ * Folded, it becomes a 44 px strip at the same edge with one button per
+ * section. One column, no tabs:
  *   analyses   four ready questions, each a 3×3 bivariate map;
  *   the map    which metric the choropleth paints, and how;
  *   layers     every overlay, grouped, with its source when on;
@@ -579,9 +587,16 @@ export default function DesktopLeftPanel({
   scopeUf = 'SP',
   scenario = DEFAULT_MAP_SCENARIO,
   activeAnalysis = null, onAnalysisChange, registryAnalyses = [],
+  collapsed: collapsedProp, onCollapsedChange,
 }: DesktopLeftPanelProps) {
   const t = useTranslations('Map');
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsedOwn, setCollapsedOwn] = useState(false);
+  const collapsed = collapsedProp ?? collapsedOwn;
+  const setCollapsed = (next: boolean | ((c: boolean) => boolean)) => {
+    const value = typeof next === 'function' ? next(collapsed) : next;
+    setCollapsedOwn(value);
+    onCollapsedChange?.(value);
+  };
 
   const filterCount = selectedResidues.length;
   const activeLayerCount = layers.filter(l => l.visible).length;
@@ -600,11 +615,15 @@ export default function DesktopLeftPanel({
   ];
 
   return (
-    <aside className={`surface-light hidden md:flex flex-col flex-shrink-0 h-full bg-paper-raised border-r border-line shadow-sm overflow-hidden ${collapsed ? 'w-14' : 'w-72'}`}>
+    <aside
+      className={`surface-light absolute left-3 top-3 z-[1000] hidden md:flex flex-col bg-paper border border-t-[3px] border-ink overflow-hidden ${
+        collapsed ? 'w-11' : 'bottom-3 w-[320px]'
+      }`}
+    >
       {/* Top bar */}
-      <div className="flex items-center border-b border-line flex-shrink-0 h-12 px-2">
+      <div className={`flex items-center border-b border-ink flex-shrink-0 h-12 ${collapsed ? 'justify-center' : 'px-2'}`}>
         {!collapsed && (
-          <span className="text-sm font-semibold text-ink truncate flex-1 px-1">
+          <span className="text-sm font-bold text-ink truncate flex-1 px-1">
             {/* The platform's scope is São Paulo + the Minas Gerais pilot, not
                 the country — the title said "Brasil" while the map showed one
                 state, which read as a loading failure. */}
@@ -615,29 +634,29 @@ export default function DesktopLeftPanel({
         )}
         <button
           onClick={() => setCollapsed(c => !c)}
-          className={`p-1.5 rounded-lg hover:bg-paper-sunken text-ink-muted transition-colors flex-shrink-0 ${collapsed ? 'mx-auto' : 'ml-auto'}`}
+          className={`flex h-8 w-8 items-center justify-center text-ink transition-colors duration-100 hover:bg-paper-sunken flex-shrink-0 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-terra-600 ${collapsed ? '' : 'ml-auto'}`}
           title={collapsed ? t('panel.expand') : t('panel.collapse')}
           aria-label={collapsed ? t('panel.expand') : t('panel.collapse')}
         >
-          {collapsed ? <ChevronRight className="w-4 h-4" aria-hidden="true" /> : <ChevronLeft className="w-4 h-4" aria-hidden="true" />}
+          {collapsed ? <ChevronsRight className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" /> : <ChevronsLeft className="w-4 h-4" strokeWidth={1.5} aria-hidden="true" />}
         </button>
       </div>
 
       {/* Collapsed: one icon per section */}
       {collapsed && (
-        <nav aria-label={t('panel.sections_aria')} className="flex flex-col flex-1 py-1">
+        <nav aria-label={t('panel.sections_aria')} className="flex flex-col py-1">
           {rail.map(item => (
             <button
               key={item.id}
               type="button"
               onClick={() => openAt(item.id)}
-              className="relative flex h-11 w-14 items-center justify-center text-ink-muted transition-colors hover:bg-paper-sunken hover:text-ink"
+              className="relative flex h-11 w-full items-center justify-center text-ink transition-colors duration-100 hover:bg-paper-sunken focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-terra-600"
               title={item.label}
               aria-label={item.label}
             >
               {item.icon}
               {item.badge && (
-                <span className="absolute right-1.5 top-1.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-terra-600 text-[7px] font-bold text-white">
+                <span className="absolute right-1 top-1.5 flex h-3.5 min-w-3.5 items-center justify-center bg-ink px-0.5 text-[9px] font-bold text-paper">
                   {item.badge}
                 </span>
               )}

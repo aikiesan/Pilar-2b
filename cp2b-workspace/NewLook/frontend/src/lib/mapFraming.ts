@@ -6,8 +6,8 @@
  * - After a click, the view stays, unless the pick itself lies outside the
  *   map's clear area (a search pick off screen, or one under the window).
  *
- * The clear area is the map less the control row over it, and less the tool
- * window: a 340 or 380 px card on the right in landscape, a sheet over the
+ * The clear area is the map less the control row over it, less the left
+ * window on desktops (`--map-left-clear`), and less the tool window: a 340 or 380 px card on the right in landscape, a sheet over the
  * lower 55% (standing on the phones' bottom bar) in portrait. The row's bottom
  * edge and the bar's height are the CSS variables the window shell keeps
  * (components/map/mapWindowShell.ts).
@@ -41,12 +41,23 @@ export function toolWindowPadding(
     topClear = DEFAULT_TOP_CLEAR,
     windowWidth = 340,
     bottomBar = 0,
+    leftClear = 0,
+    rightClear = WINDOW_RIGHT,
     landscape = size.x > size.y,
-  }: { topClear?: number; windowWidth?: number; bottomBar?: number; landscape?: boolean } = {},
+  }: {
+    topClear?: number;
+    windowWidth?: number;
+    bottomBar?: number;
+    leftClear?: number;
+    /** The tool window's distance from the map's right edge (`--map-right-clear`, 12 px without it). */
+    rightClear?: number;
+    landscape?: boolean;
+  } = {},
 ): FramePadding {
   const top = Math.round(topClear) + EDGE / 2;
   if (landscape) {
-    return { paddingTopLeft: [EDGE, top], paddingBottomRight: [windowWidth + WINDOW_RIGHT + EDGE, EDGE] };
+    // leftClear: the left window's right edge plus its gap (`--map-left-clear`), 0 where there is none.
+    return { paddingTopLeft: [Math.round(leftClear) + EDGE, top], paddingBottomRight: [windowWidth + Math.round(rightClear) + EDGE, EDGE] };
   }
   return { paddingTopLeft: [EDGE, top], paddingBottomRight: [EDGE, Math.round(size.y * TOOL_SHEET_SHARE + bottomBar) + EDGE / 2] };
 }

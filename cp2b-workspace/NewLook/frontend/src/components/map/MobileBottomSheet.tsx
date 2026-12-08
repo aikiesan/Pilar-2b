@@ -102,8 +102,8 @@ export default function MobileBottomSheet({
     <div className="surface-light fixed bottom-0 left-0 right-0 z-[1200] flex flex-col md:hidden">
       {/* Content sheet — slides up when a tab is active */}
       <div
-        className={`bg-paper-raised border-t border-line shadow-2xl overflow-y-auto ${
-          activeSheet ? 'h-[min(60vh,32rem)] rounded-t-2xl' : 'h-0 overflow-hidden'
+        className={`surface-light bg-paper overflow-y-auto ${
+          activeSheet ? 'h-[min(60vh,32rem)] border-t-[3px] border-ink' : 'h-0 overflow-hidden'
         }`}
       >
         {activeSheet && (
@@ -117,7 +117,7 @@ export default function MobileBottomSheet({
                 type="button"
                 onClick={() => setActiveSheet(null)}
                 aria-label={activeSheet === 'filters' ? t('mobile.close_filters') : t('mobile.close_layers')}
-                className="flex h-11 w-11 items-center justify-center rounded-lg text-ink-muted hover:bg-paper-sunken"
+                className="flex h-11 w-11 items-center justify-center text-ink-muted hover:bg-paper-sunken"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
               </button>
@@ -215,7 +215,7 @@ export default function MobileBottomSheet({
                           key={opt.value}
                           disabled={!enabled}
                           onClick={() => onBiomassTypeChange(opt.value)}
-                          className={`flex min-h-11 items-center gap-2 rounded-xl border px-3 py-2.5 text-xs font-medium transition-colors ${
+                          className={`flex min-h-11 items-center gap-2 border px-3 py-2.5 text-xs font-medium transition-colors ${
                             !enabled
                               ? 'cursor-not-allowed border-line bg-paper-sunken text-line-strong'
                               : biomassType === opt.value
@@ -246,14 +246,14 @@ export default function MobileBottomSheet({
                   {showResidues && (
                     <div className="space-y-3">
                       {enabledCategories.length < 3 && (
-                        <p className="rounded-md bg-amber-50 px-3 py-2 text-[11px] leading-snug text-amber-800 ring-1 ring-amber-200">
+                        <p className="bg-amber-50 px-3 py-2 text-[11px] leading-snug text-amber-800 ring-1 ring-amber-200">
                           ⓘ {t('mobile.mg_filters_note')}
                         </p>
                       )}
                       {filterCount > 0 && (
                         <button
                           onClick={() => onResiduesChange([])}
-                          className="min-h-11 w-full rounded-lg bg-red-50 px-3 py-2 text-left text-xs font-medium text-red-600 transition-colors hover:bg-red-100"
+                          className="min-h-11 w-full bg-red-50 px-3 py-2 text-left text-xs font-medium text-red-600 transition-colors hover:bg-red-100"
                         >
                           {t('residueFilter.clearFilters')} ({filterCount})
                         </button>
@@ -279,7 +279,7 @@ export default function MobileBottomSheet({
                                     key={residue.value}
                                     disabled={!categoryAvailable}
                                     onClick={() => handleResidueToggle(residue.value)}
-                                    className={`flex min-h-11 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                                    className={`flex min-h-11 items-center gap-1.5 border px-3 py-1.5 text-xs font-medium transition-colors ${
                                       isSelected ? activeColor : 'bg-paper-raised border-line text-ink-muted hover:bg-paper-sunken'
                                     }`}
                                   >
@@ -327,7 +327,7 @@ export default function MobileBottomSheet({
                   <button
                     onClick={onToggleDaltonic}
                     aria-pressed={daltonic}
-                    className={`min-h-11 w-full py-2.5 rounded-xl text-xs font-medium border transition-colors ${
+                    className={`min-h-11 w-full py-2.5 text-xs font-medium border transition-colors ${
                       daltonic ? 'bg-ink text-white border-transparent' : 'bg-paper-raised text-ink-muted border-line hover:bg-paper-sunken'
                     }`}
                   >
@@ -341,7 +341,7 @@ export default function MobileBottomSheet({
             {activeSheet === 'layers' && (
               <>
                 {/* Municipality count bar */}
-                <div className="bg-gradient-to-r from-terra-50 to-terra-50 border border-terra-200 rounded-xl p-3">
+                <div className="bg-gradient-to-r from-terra-50 to-terra-50 border border-terra-200 p-3">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-xs text-ink-muted font-medium">{t('municipalities.visible')}</span>
                     <div className="flex items-baseline gap-1">
@@ -349,9 +349,9 @@ export default function MobileBottomSheet({
                       <span className="text-xs text-ink-muted">/ {totalMunicipalities}</span>
                     </div>
                   </div>
-                  <div className="w-full bg-line rounded-full h-2">
+                  <div className="w-full bg-line h-2">
                     <div
-                      className="h-2 w-full origin-left rounded-full bg-terra-600 transition-transform duration-300 motion-reduce:transition-none"
+                      className="h-2 w-full origin-left bg-terra-600 transition-transform duration-300 motion-reduce:transition-none"
                       style={{ transform: `scaleX(${totalMunicipalities > 0 ? municipalityCount / totalMunicipalities : 0})` }}
                     />
                   </div>
@@ -367,7 +367,7 @@ export default function MobileBottomSheet({
                     <input
                       type="range" min="0.3" max="1" step="0.05" value={opacity}
                       onChange={e => onOpacityChange(parseFloat(e.target.value))}
-                      className="flex-1 h-2 bg-line rounded-lg appearance-none cursor-pointer accent-terra-600"
+                      className="flex-1 h-2 bg-line appearance-none cursor-pointer accent-terra-600"
                     />
                     <span className="text-xs text-ink-muted">100%</span>
                   </div>
@@ -382,14 +382,14 @@ export default function MobileBottomSheet({
                     {layers.map(layer => (
                       <label
                         key={layer.id}
-                        className={`flex items-center gap-3 px-3 py-2.5 rounded-xl cursor-pointer transition-colors border ${
+                        className={`flex items-center gap-3 px-3 py-2.5 cursor-pointer transition-colors border ${
                           layer.visible ? 'bg-dusk-50 border-dusk-200' : 'bg-paper-raised border-line hover:bg-paper-sunken'
                         }`}
                       >
                         <input
                           type="checkbox" checked={layer.visible}
                           onChange={e => onLayerToggle(layer.id, e.target.checked)}
-                          className="w-4 h-4 text-terra-600 rounded"
+                          className="w-4 h-4 text-terra-600"
                         />
                         <span className="text-sm text-ink font-medium leading-tight">
                           {layer.icon} {getLayerName(layer)}
@@ -405,7 +405,7 @@ export default function MobileBottomSheet({
       </div>
 
       {/* Persistent tab bar — always visible */}
-      <div ref={tabBarRef} data-tour="map-mobile-tabs" className="min-h-14 flex flex-shrink-0 items-stretch border-t border-line bg-paper-raised pb-[env(safe-area-inset-bottom)] shadow-lg">
+      <div ref={tabBarRef} data-tour="map-mobile-tabs" className="surface-light min-h-14 flex flex-shrink-0 items-stretch border-t border-ink bg-paper pb-[env(safe-area-inset-bottom)]">
         {/* Filtros */}
         <button
           onClick={() => toggleSheet('filters')}

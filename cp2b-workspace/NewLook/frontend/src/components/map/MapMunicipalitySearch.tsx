@@ -96,7 +96,7 @@ export default function MapMunicipalitySearch({
       <label htmlFor={inputId} className="sr-only">
         {t('label')}
       </label>
-      <div className="surface-light flex items-center border border-line bg-paper-raised/95 shadow-md backdrop-blur focus-within:border-terra-600 focus-within:ring-1 focus-within:ring-terra-600">
+      <div className="surface-light flex items-center border border-ink bg-paper focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-terra-600">
         <Search className="ml-3 h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
         <input
           id={inputId}
@@ -143,7 +143,7 @@ export default function MapMunicipalitySearch({
         role="listbox"
         aria-label={t('label')}
         hidden={!expanded}
-        className="surface-light absolute left-0 right-0 z-30 mt-1 max-h-80 overflow-y-auto border border-line bg-paper-raised py-1 shadow-xl"
+        className="surface-light absolute left-0 right-0 z-30 mt-1 max-h-80 overflow-y-auto border border-ink bg-paper py-1"
       >
         {results.map((feature, index) => {
           const code = feature.properties?.ibge_code ?? '';
@@ -173,7 +173,7 @@ export default function MapMunicipalitySearch({
       <p
         id={statusId}
         role="status"
-        className="surface-light mt-1 border border-line bg-paper-raised/95 px-3 py-2 text-xs text-ink-muted shadow-md empty:hidden"
+        className="surface-light mt-1 border border-ink bg-paper px-3 py-2 text-xs text-ink-muted empty:hidden"
       >
         {noMatch ? t('no_match') : ''}
       </p>

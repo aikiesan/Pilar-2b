@@ -64,6 +64,8 @@ export function useToolFraming({ resultKey, openedFromLink, pick, extent, window
       if (!bounds || size.x === 0 || size.y === 0) return;
       const padding = toolWindowPadding(size, {
         topClear: readPx(getComputedStyle(map.getContainer()).getPropertyValue('--map-top-clear')) ?? undefined,
+        leftClear: readPx(getComputedStyle(map.getContainer()).getPropertyValue('--map-left-clear')) ?? 0,
+        rightClear: readPx(getComputedStyle(map.getContainer()).getPropertyValue('--map-right-clear')) ?? undefined,
         bottomBar: readPx(getComputedStyle(document.documentElement).getPropertyValue('--map-bottom-bar')) ?? 0,
         windowWidth: width,
         // The window's own landscape: classes follow the viewport, not the map.

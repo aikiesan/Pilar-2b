@@ -47,7 +47,7 @@ export default function MapBiomasLegend({ visible = true }: MapBiomasLegendProps
   if (!visible) return null;
 
   return (
-    <div className="bg-white dark:bg-slate-800 rounded-lg shadow-lg overflow-hidden max-w-[240px]">
+    <div className="bg-white dark:bg-slate-800 border border-ink shadow-lg overflow-hidden max-w-[240px]">
       {/* Header */}
       <button
         onClick={() => setIsExpanded(!isExpanded)}
@@ -76,7 +76,7 @@ export default function MapBiomasLegend({ visible = true }: MapBiomasLegendProps
               return (
               <div key={cls.id} className="flex items-center gap-2">
                 <span
-                  className="w-4 h-4 rounded-sm border border-gray-300 dark:border-gray-600 flex-shrink-0"
+                  className="w-4 h-4 border border-gray-300 dark:border-gray-600 flex-shrink-0"
                   style={{ backgroundColor: cls.color }}
                   aria-hidden="true"
                 />
