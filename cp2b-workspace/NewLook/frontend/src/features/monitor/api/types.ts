@@ -26,6 +26,8 @@ export type NoteKey =
   | 'not_in_release'
   | 'modelled_obs_area_x_yield'
   | 'ends_2024_second_crop_raster'
+/** SIDRA's flag on a timeseries point, as the API passes it on; `null` when SIDRA sent none. */
+export type SidraFlag = 'ok' | 'zero' | 'not_available' | 'not_applicable' | 'suppressed'
 export type SourceKey = 'mapbiomas_area' | 'pam_planted' | 'pam_harvested' | 'pam_production' | 'residue'
 export type Severity = 'error' | 'warn'
 export type ErrorCode = 'bad_param' | 'unknown_area' | 'unknown_crop' | 'unknown_release' | 'not_in_release'
@@ -69,7 +71,7 @@ export interface Point {
   min: number | null
   max: number | null
   preliminary: boolean
-  flag: string | null
+  flag: SidraFlag | null
 }
 export interface Series {
   source: Source
