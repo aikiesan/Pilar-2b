@@ -14,6 +14,7 @@ import type {
   MapResponse,
   MapSource,
   Metric,
+  PointGeometryResponse,
   ReleasesResponse,
   TimeseriesResponse,
 } from './types'
@@ -60,6 +61,25 @@ export function useGeometry(release: number | null, level: MapLevel) {
     queryFn: ({ signal }) =>
       fetchMonitor<GeometryResponse>('geometry', { level, release: release ?? undefined }, { signal, currentReleaseId: release ?? undefined }),
     enabled: release !== null,
+    ...stable,
+    gcTime: Infinity,
+  })
+}
+
+/**
+ * One point inside each municipality, for the Dots display. Fetched only when it is needed
+ * (Dots at municipality level), then kept for the session like the outlines.
+ */
+export function useMunicipalityPoints(release: number | null, enabled: boolean) {
+  return useQuery({
+    queryKey: monitorKeys.route('geometry', release, { level: 'municipality', kind: 'point' }),
+    queryFn: ({ signal }) =>
+      fetchMonitor<PointGeometryResponse>(
+        'geometry',
+        { level: 'municipality', kind: 'point', release: release ?? undefined },
+        { signal, currentReleaseId: release ?? undefined }
+      ),
+    enabled: enabled && release !== null,
     ...stable,
     gcTime: Infinity,
   })

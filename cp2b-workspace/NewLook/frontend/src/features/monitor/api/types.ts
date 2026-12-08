@@ -135,9 +135,24 @@ export interface GeometryFeature {
 }
 export interface GeometryResponse extends Envelope {
   level: MapLevel
+  kind: 'outline'
   crs: 'EPSG:4674'
   type: 'FeatureCollection'
   features: GeometryFeature[]
+}
+/** `/geometry?level=municipality&kind=point`: ST_PointOnSurface of each outline, so it always falls inside. */
+export interface PointFeature {
+  type: 'Feature'
+  id: string
+  properties: AreaProps
+  geometry: { type: 'Point'; coordinates: [number, number] }
+}
+export interface PointGeometryResponse extends Envelope {
+  level: 'municipality'
+  kind: 'point'
+  crs: 'EPSG:4674'
+  type: 'FeatureCollection'
+  features: PointFeature[]
 }
 
 export interface MapResponse extends Envelope {

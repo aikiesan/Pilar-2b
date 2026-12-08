@@ -84,16 +84,16 @@
     "gzip_bytes": 366
   },
   "geometry?level=municipality": {
-    "raw_bytes": 4713679,
-    "gzip_bytes": 1036898
+    "raw_bytes": 4401702,
+    "gzip_bytes": 1029256
   },
   "geometry?level=rgint": {
-    "raw_bytes": 701761,
-    "gzip_bytes": 171846
+    "raw_bytes": 694313,
+    "gzip_bytes": 171680
   },
   "geometry?level=uf": {
-    "raw_bytes": 317405,
-    "gzip_bytes": 85308
+    "raw_bytes": 315910,
+    "gzip_bytes": 85260
   },
   "map?crop=soybean&level=municipality&metric=area&source=mapbiomas&year=2024": {
     "raw_bytes": 106808,
@@ -134,5 +134,9 @@
   "crops?release=3": {
     "raw_bytes": 77,
     "gzip_bytes": 88
+  },
+  "geometry?kind=point&level=municipality": {
+    "raw_bytes": 1100969,
+    "gzip_bytes": 133710
   }
 }

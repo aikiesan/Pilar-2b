@@ -61,6 +61,24 @@ describe('dev fixtures', () => {
     expect(index).toHaveProperty(fixtureKey('releases', {}))
     expect(index).toHaveProperty(fixtureKey('map', { crop: 'soybean', level: 'municipality', metric: 'area', source: 'ratio', year: 2024 }))
     expect(index).toHaveProperty(fixtureKey('timeseries', { code: '5102504', crop: 'soybean', level: 'municipality', metric: 'area' }))
+    expect(index).toHaveProperty(fixtureKey('geometry', { level: 'municipality', kind: 'point', release: 4 }, 4))
+  })
+
+  it('serves one point per municipality, inside Brazil, with the outline ids', async () => {
+    const points = await fromFixture<{ kind: string; features: { id: string; geometry: { type: string; coordinates: number[] } }[] }>(
+      'geometry',
+      { level: 'municipality', kind: 'point' }
+    )
+    expect(points.kind).toBe('point')
+    expect(points.features).toHaveLength(5571)
+    for (const f of points.features) {
+      expect(f.geometry.type).toBe('Point')
+      const [lon, lat] = f.geometry.coordinates
+      expect(lon).toBeGreaterThan(-74.1)
+      expect(lon).toBeLessThan(-28.8)
+      expect(lat).toBeGreaterThan(-33.8)
+      expect(lat).toBeLessThan(5.3)
+    }
   })
 
   it('answers a captured error with its status and code', async () => {

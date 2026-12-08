@@ -134,5 +134,9 @@
   "crops?release=3": {
     "file": "crops_release_3.json",
     "status": 404
+  },
+  "geometry?kind=point&level=municipality": {
+    "file": "geometry_kind_point_level_municipality.json",
+    "status": 200
   }
 }

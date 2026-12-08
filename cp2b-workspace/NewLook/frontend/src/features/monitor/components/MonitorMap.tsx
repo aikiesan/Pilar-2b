@@ -22,6 +22,7 @@ import type { ClassKey } from '../lib/classes'
 import { INK } from '../lib/classes'
 import { GRID, dotStyle, polygonStyle, type Display } from '../lib/mapStyle'
 import { useRendererCleanup } from '@/components/map/useRendererCleanup'
+import { useMunicipalityPoints } from '../api/queries'
 
 const BRAZIL: L.LatLngBoundsExpression = [
   [-33.8, -74],
@@ -77,6 +78,18 @@ function Layers(props: MonitorMapProps) {
   const centers = useRef(new Map<string, L.LatLng>())
   const dots = useRef<L.LayerGroup | null>(null)
   const thin = props.geometry?.level === 'municipality' ? 0.3 : 0.8
+
+  // Dots at municipality level sit on the API's point-on-surface (always inside the outline). Other
+  // levels, or a failed request, fall back to Leaflet's polygon centre, which can fall outside a
+  // concave unit. Nothing is computed here beyond reading the coordinates.
+  const wantPoints = props.display === 'dots' && props.geometry?.level === 'municipality'
+  const points = useMunicipalityPoints(props.geometry?.release_id ?? null, wantPoints)
+  const anchors = useMemo(() => {
+    const byCode = new Map<string, L.LatLng>()
+    points.data?.features.forEach(f => byCode.set(f.properties.code, L.latLng(f.geometry.coordinates[1], f.geometry.coordinates[0])))
+    return byCode
+  }, [points.data])
+  const pointsPending = wantPoints && !points.data && !points.error
 
   // Zoom buttons at the top left, beside the control card (the site's own floating widgets sit at the bottom corners).
   useEffect(() => {
@@ -168,12 +181,13 @@ function Layers(props: MonitorMapProps) {
     )
     dots.current?.remove()
     dots.current = null
-    if (props.display !== 'dots' || !props.values) return
+    // While the points load, draw no dots rather than dots that jump when they arrive.
+    if (props.display !== 'dots' || !props.values || pointsPending) return
     const group = L.layerGroup()
     centers.current.forEach((center, code) => {
       const style = dotStyle(props.values, code, props.hidden)
       if (!style) return
-      const dot = L.circleMarker(center, { ...style, renderer })
+      const dot = L.circleMarker(anchors.get(code) ?? center, { ...style, renderer })
       dot.on('click', () => latest.current.onSelect(code))
       dot.on('mouseover', () => latest.current.onHover(code))
       dot.on('mouseout', () => latest.current.onHover(null))
@@ -182,7 +196,7 @@ function Layers(props: MonitorMapProps) {
     })
     group.addTo(map)
     dots.current = group
-  }, [map, renderer, props.values, props.display, props.hidden, thin])
+  }, [map, renderer, props.values, props.display, props.hidden, thin, anchors, pointsPending])
 
   // State lines on top, for orientation (ink hairline).
   useEffect(() => {
