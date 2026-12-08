@@ -4068,7 +4068,7 @@
           "error": "Erro em {stage}: {name}"
         },
         "no_findings": "Nenhum aviso ou erro nesta versão.",
-        "cite": "Como citar: PILAR-2b, Monitor de Biomassa, https://cp2b.unicamp.br/pilar2b/en/monitor, versão {release}."
+        "cite": "Como citar: PILAR-2b, Monitor de Biomassa, https://cp2b.unicamp.br/pilar2b/pt-BR/monitor, versão {release}."
       },
       "label": "Prancha"
     },

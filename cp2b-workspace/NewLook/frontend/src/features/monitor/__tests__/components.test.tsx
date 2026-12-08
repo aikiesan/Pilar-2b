@@ -152,6 +152,12 @@ describe('LegendCard', () => {
     expect(screen.getByText('Não está nesta versão')).toBeInTheDocument()
   })
 
+  it('titles the classes it shows, not the view still loading', () => {
+    // keepPreviousData: while sugarcane production loads, the card still holds soybean area.
+    render(<LegendCard state={{ ...STATE, crop: 'sugarcane', qty: 'production', year: 2023 }} map={PAM} loading error={null} {...legendProps} />)
+    expect(screen.getByRole('heading', { name: 'Soja, área, 2024' })).toBeInTheDocument()
+  })
+
   it('opens the method in place', () => {
     render(<LegendCard state={STATE} map={PAM} loading={false} error={null} {...legendProps} />)
     fireEvent.click(screen.getByRole('button', { name: 'Sobre este mapa' }))
@@ -184,6 +190,12 @@ describe('SidePanel', () => {
     expect(screen.getByRole('img', { name: /Área por ano/ })).toBeInTheDocument()
     expect(screen.getByText(/^Posição 1 de \d+ municípios com valor$/)).toBeInTheDocument()
     expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('names the crop and quantity of the figure it shows', () => {
+    // keepPreviousData: the view moved to sugarcane production, the figure is still soybean area.
+    wrap(<SidePanel {...base} state={{ ...base.state, crop: 'sugarcane', qty: 'production' }} map={PAM} />)
+    expect(screen.getByText('Soja, área, 2024')).toBeInTheDocument()
   })
 
   it('links the ranked list to the map and selects from it', () => {

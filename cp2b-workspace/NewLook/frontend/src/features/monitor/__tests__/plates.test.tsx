@@ -42,6 +42,14 @@ describe('SourcesPlate', () => {
     expect(screen.getByText('ainda não publicados')).toBeInTheDocument()
     expect(await axe(container)).toHaveNoViolations()
   })
+
+  it('keeps the note on a source that is available, beside its years', () => {
+    render(<SourcesPlate release={4} crops={CROPS} current={CURRENT} />)
+    const second = screen.getByRole('row', { name: /Milho, segunda safra/ })
+    const mapbiomas = within(second).getAllByRole('cell')[0]
+    expect(mapbiomas).toHaveTextContent('2018–2025')
+    expect(mapbiomas).toHaveTextContent('mapas de segunda safra terminam em 2024')
+  })
 })
 
 describe('OverTimePlate', () => {

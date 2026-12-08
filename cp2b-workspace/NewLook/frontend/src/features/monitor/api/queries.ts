@@ -41,12 +41,23 @@ export function useReleases() {
   })
 }
 
+/**
+ * The current release id from /releases (shared, cached), for the dev fixtures: their samples were
+ * captured without `release` for the current release only. Not the requested release, which may be
+ * an older one. Requests wait for /releases, which the page reads first anyway.
+ */
+function useCurrentReleaseId(): { id: number | undefined; ready: boolean } {
+  const releases = useReleases()
+  return { id: releases.data?.releases.find(r => r.is_current)?.release_id, ready: releases.data !== undefined }
+}
+
 function useReleaseQuery<T>(route: Route, release: number | null, params: Params, enabled = true) {
+  const current = useCurrentReleaseId()
   return useQuery({
     queryKey: monitorKeys.route(route, release, params),
     queryFn: ({ signal }) =>
-      fetchMonitor<T>(route, { ...params, release: release ?? undefined }, { signal, currentReleaseId: release ?? undefined }),
-    enabled: enabled && release !== null,
+      fetchMonitor<T>(route, { ...params, release: release ?? undefined }, { signal, currentReleaseId: current.id }),
+    enabled: enabled && release !== null && current.ready,
     ...stable,
   })
 }
@@ -56,11 +67,12 @@ export const useCoverage = (release: number | null) => useReleaseQuery<CoverageR
 export const useChecks = (release: number | null) => useReleaseQuery<ChecksResponse>('checks', release, {})
 
 export function useGeometry(release: number | null, level: MapLevel) {
+  const current = useCurrentReleaseId()
   return useQuery({
     queryKey: monitorKeys.route('geometry', release, { level }),
     queryFn: ({ signal }) =>
-      fetchMonitor<GeometryResponse>('geometry', { level, release: release ?? undefined }, { signal, currentReleaseId: release ?? undefined }),
-    enabled: release !== null,
+      fetchMonitor<GeometryResponse>('geometry', { level, release: release ?? undefined }, { signal, currentReleaseId: current.id }),
+    enabled: release !== null && current.ready,
     ...stable,
     gcTime: Infinity,
   })
@@ -71,15 +83,16 @@ export function useGeometry(release: number | null, level: MapLevel) {
  * (Dots at municipality level), then kept for the session like the outlines.
  */
 export function useMunicipalityPoints(release: number | null, enabled: boolean) {
+  const current = useCurrentReleaseId()
   return useQuery({
     queryKey: monitorKeys.route('geometry', release, { level: 'municipality', kind: 'point' }),
     queryFn: ({ signal }) =>
       fetchMonitor<PointGeometryResponse>(
         'geometry',
         { level: 'municipality', kind: 'point', release: release ?? undefined },
-        { signal, currentReleaseId: release ?? undefined }
+        { signal, currentReleaseId: current.id }
       ),
-    enabled: enabled && release !== null,
+    enabled: enabled && release !== null && current.ready,
     ...stable,
     gcTime: Infinity,
   })
@@ -94,11 +107,12 @@ export interface MapRequest {
 }
 
 export function useMapValues(release: number | null, request: MapRequest | null) {
+  const current = useCurrentReleaseId()
   return useQuery({
     queryKey: monitorKeys.route('map', release, { ...(request ?? {}) }),
     queryFn: ({ signal }) =>
-      fetchMonitor<MapResponse>('map', { ...request, release: release ?? undefined }, { signal, currentReleaseId: release ?? undefined }),
-    enabled: release !== null && request !== null,
+      fetchMonitor<MapResponse>('map', { ...request, release: release ?? undefined }, { signal, currentReleaseId: current.id }),
+    enabled: release !== null && request !== null && current.ready,
     placeholderData: keepPreviousData,
     ...stable,
   })

@@ -106,6 +106,14 @@ describe('view state in the URL', () => {
     expect(yearsFor(soybean, { ...DEFAULT_STATE, prelim: true }, [2025]).at(-1)).toBe(2025)
   })
 
+  it('offers ratio years only where both MapBiomas and PAM have data', () => {
+    const second: Crop = { code: 'corn_2nd', has_observed: true, has_residue: false, years: { mapbiomas: [2010, 2024], pam: [2008, 2025], residue: null } }
+    const ratio = yearsFor(second, { ...DEFAULT_STATE, source: 'ratio', prelim: true }, [2025])
+    expect([ratio[0], ratio.at(-1)]).toEqual([2010, 2024])
+    // No MapBiomas class: PAM's years, so the API can answer why there is no ratio.
+    expect(yearsFor({ ...second, years: { ...second.years, mapbiomas: null } }, { ...DEFAULT_STATE, source: 'ratio' }, []).at(-1)).toBe(2025)
+  })
+
   it('fits the view to what the release offers', () => {
     const resolved = resolveState({ ...DEFAULT_STATE, qty: 'residue', source: 'ratio' }, [soybean], [2025])
     expect(resolved).toMatchObject({ qty: 'area', source: 'ratio', year: 2024 })

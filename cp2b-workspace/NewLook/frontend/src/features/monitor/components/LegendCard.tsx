@@ -44,6 +44,22 @@ function LineKey({ kind, label }: { kind: 'selected' | 'state' | 'grid'; label: 
   )
 }
 
+type Translate = ReturnType<typeof useTranslations<'monitor'>>
+
+/**
+ * "Soybean area, 2024" for a view. Pass the /map response being shown, not the requested state:
+ * with keepPreviousData the two differ while the next view loads.
+ */
+export function viewTitle(
+  t: Translate,
+  view: Pick<MapResponse, 'crop' | 'metric' | 'source'> & { year: number | null }
+): string {
+  const crop = t.has(`crops.${cropKey(view.crop)}`) ? t(`crops.${cropKey(view.crop)}`) : view.crop
+  return view.source === 'ratio'
+    ? t('legend.title_ratio', { crop, year: view.year ?? '' })
+    : t('legend.title', { crop, metric: t(`metrics.${view.metric}`).toLowerCase(), year: view.year ?? '' })
+}
+
 export default function LegendCard({
   state,
   map,
@@ -68,11 +84,9 @@ export default function LegendCard({
   const t = useTranslations('monitor')
   const f = useMonitorFormat()
   const [about, setAbout] = useState(false)
-  const crop = t.has(`crops.${cropKey(state.crop)}`) ? t(`crops.${cropKey(state.crop)}`) : state.crop
-  const title =
-    state.source === 'ratio'
-      ? t('legend.title_ratio', { crop, year: state.year ?? '' })
-      : t('legend.title', { crop, metric: t(`metrics.${state.qty}`).toLowerCase(), year: state.year ?? '' })
+  // The heading names what the classes below show: the response on screen (kept while the next
+  // view loads), or the requested view until one arrives.
+  const title = viewTitle(t, map ?? { crop: state.crop, metric: state.qty, source: state.source, year: state.year })
 
   if (collapsed) {
     return (
