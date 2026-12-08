@@ -102,7 +102,7 @@ describe('DesktopLeftPanel', () => {
       { id: 'biogas_plant', name: 'Usinas de biogás', visible: false, icon: '⚡' },
     ];
     const { container } = render(<DesktopLeftPanel {...baseProps} layers={layers} />);
-    const link = screen.getByRole('link', { name: /^Fonte \(Oficial\): IBGE, Malha Municipal 2025 — IBGE, 2025\./ });
+    const link = screen.getByRole('link', { name: /\(Fonte \(Oficial\): IBGE, Malha Municipal 2025 — IBGE, 2025\./ });
     expect(link).toHaveAttribute('href', expect.stringContaining('15774-malhas'));
     expect(link).toHaveTextContent('IBGE, malha 2025');
     // The platform's own estimate has no link, and says it is an estimate.

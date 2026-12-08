@@ -55,18 +55,18 @@ export default function ScopeSwitcher({ scope, onScopeChange, count, className =
         aria-haspopup="listbox"
         aria-expanded={open}
         title={t('toggle_title')}
-        className="flex min-h-[44px] items-center gap-1.5 px-3 py-2.5 border border-line bg-paper-raised/95 text-sm font-semibold text-ink shadow-md backdrop-blur transition-colors hover:bg-paper-raised"
+        className="flex min-h-[44px] items-center gap-1.5 px-3 py-2.5 border border-ink bg-paper text-sm font-semibold text-ink transition-colors duration-100 hover:bg-paper-sunken"
       >
         <MapPin className="h-4 w-4 text-terra-800" />
         <span className="max-w-[9rem] truncate">{state?.nome ?? 'São Paulo' /* i18n-exempt: proper noun */}</span>
-        <span className="rounded bg-terra-800/10 px-1.5 py-0.5 text-[10px] font-bold text-terra-800">
+        <span className="bg-terra-800/10 px-1.5 py-0.5 text-[10px] font-bold text-terra-800">
           {state?.sigla ?? 'SP'}{scope === '31' ? ' · BETA' : ''}
         </span>
         <ChevronDown className={`h-4 w-4 text-ink-muted transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {open && (
-        <div role="listbox" className="map-pop absolute left-0 top-full z-[1200] mt-2 w-64 rounded-xl bg-paper-raised p-1.5 shadow-2xl ring-1 ring-black/10">
+        <div role="listbox" className="map-pop absolute left-0 top-full z-[1200] mt-1 w-64 border border-ink bg-paper p-1">
           {PUBLIC_SCOPES.map((code) => {
             const active = scope === code;
             return (
@@ -75,7 +75,7 @@ export default function ScopeSwitcher({ scope, onScopeChange, count, className =
                 role="option"
                 aria-selected={active}
                 onClick={() => pick(code)}
-                className={`flex min-h-11 w-full items-center justify-between rounded-lg px-3 py-2 text-sm transition-colors ${
+                className={`flex min-h-11 w-full items-center justify-between px-3 py-2 text-sm transition-colors duration-100 ${
                   active
                     ? 'bg-terra-800 text-white'
                     : 'text-ink hover:bg-paper-sunken'

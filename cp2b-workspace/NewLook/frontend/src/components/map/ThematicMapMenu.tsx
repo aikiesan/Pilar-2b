@@ -94,8 +94,8 @@ export default function ThematicMapMenu({
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="dialog"
-        className={`flex min-h-11 max-w-[16rem] items-center gap-2 border px-3 text-sm font-semibold shadow-md backdrop-blur transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-terra-600 ${
-          open ? 'border-line-strong bg-paper-raised text-ink' : 'border-line bg-paper-raised/95 text-ink hover:bg-paper-raised'
+        className={`flex min-h-11 max-w-[16rem] items-center gap-2 border border-ink px-3 text-sm font-semibold transition-colors duration-100 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-terra-600 ${
+          open ? 'bg-paper-sunken text-ink' : 'bg-paper text-ink hover:bg-paper-sunken'
         }`}
       >
         <MapIcon className="h-4 w-4 shrink-0 text-terra-800" aria-hidden="true" />
@@ -118,7 +118,7 @@ export default function ThematicMapMenu({
           ref={panelRef}
           role="dialog"
           aria-label={t('title')}
-          className="map-pop absolute left-0 top-full z-20 mt-1 max-h-[70vh] w-80 overflow-y-auto border border-line bg-paper-raised py-1 shadow-xl"
+          className="map-pop absolute left-0 top-full z-20 mt-1 max-h-[70vh] w-80 overflow-y-auto border border-ink bg-paper py-1"
         >
           {PRESET_GROUP_META.map(({ group }) => {
             const items = THEMATIC_PRESETS.filter((p) => p.group === group);

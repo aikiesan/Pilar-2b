@@ -91,10 +91,10 @@ export default function MapToolsMenu({ tools, active, onSelect }: MapToolsMenuPr
         aria-expanded={open}
         aria-haspopup="true"
         aria-label={active ? `${t('menu')}: ${name(active)}` : t('menu')}
-        className={`flex min-h-11 min-w-11 max-w-[16rem] items-center justify-center gap-1.5 border px-3 text-sm font-semibold shadow-md transition-colors ${focusRing} ${
+        className={`flex min-h-11 min-w-11 max-w-[16rem] items-center justify-center gap-1.5 border px-3 text-sm font-semibold transition-colors duration-100 ${focusRing} ${
           pressed
             ? 'border-ink bg-ink hover:bg-ink/90 active:bg-ink/80'
-            : 'border-line bg-paper-raised hover:bg-paper-sunken active:bg-line/60'
+            : 'border-ink bg-paper hover:bg-paper-sunken active:bg-line/60'
         }`}
       >
         <ActiveIcon className={`h-4 w-4 shrink-0 ${pressed ? 'text-paper' : 'text-terra-800'}`} aria-hidden />
@@ -114,7 +114,7 @@ export default function MapToolsMenu({ tools, active, onSelect }: MapToolsMenuPr
           ref={listRef}
           role="group"
           aria-label={t('menu_aria')}
-          className="map-pop absolute left-0 top-full z-20 mt-1 w-72 max-w-[calc(100vw-1.5rem)] border border-line bg-paper-raised py-1 shadow-md"
+          className="map-pop absolute left-0 top-full z-20 mt-1 w-72 max-w-[calc(100vw-1.5rem)] border border-ink bg-paper py-1"
         >
           {tools.map((id) => {
             const isActive = active === id;

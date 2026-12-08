@@ -140,8 +140,12 @@ function ScopeViewController({ center, zoom, leftClear = 0 }: { center: [number,
   return null;
 }
 
-/** Calls back on a click on the map itself (a municipality's own click comes first). */
-function BackgroundClick({ onClick }: { onClick: () => void }) {
+/**
+ * Calls back on every click the map itself receives, with its DOM event. A
+ * click on a municipality reaches the map too, after the shape's own handler,
+ * with the same DOM event; the caller compares the two.
+ */
+function BackgroundClick({ onClick }: { onClick: (domEvent: Event | undefined) => void }) {
   const latest = useRef(onClick);
   useEffect(() => {
     latest.current = onClick;
@@ -150,7 +154,7 @@ function BackgroundClick({ onClick }: { onClick: () => void }) {
   useEffect(() => {
     // Lightweight test doubles of the map have no event API.
     if (typeof map.on !== 'function') return;
-    const handler = () => latest.current();
+    const handler = (event: { originalEvent?: Event }) => latest.current(event.originalEvent);
     map.on('click', handler);
     return () => {
       map.off('click', handler);
@@ -658,8 +662,8 @@ export default function MapComponent({
   }
   const foldInfo = setInfoFolded;
   const rightClear = !desktop || pickedCode === null ? 0 : infoFolded ? RIGHT_FOLDED_CLEAR : RIGHT_OPEN_CLEAR;
-  // A municipality's own click reaches the map's click right after; this tells them apart.
-  const lastUnitClick = useRef(0);
+  // The DOM event of the last municipality click: the map's own click on the same event is not "outside".
+  const lastUnitEvent = useRef<Event | null>(null);
   // After a pick by the reader (a click, the search, a row of a tool), the
   // window opens on Município and focus moves to its heading. Never on a load
   // from a link: the reader has not asked for anything yet.
@@ -954,7 +958,6 @@ export default function MapComponent({
   useEffect(() => {
     if (!revealProfile.current || !selectedMunicipality) return;
     revealProfile.current = false;
-    if (!desktop) return;
     // The profile is loaded on demand, so its heading may take a few frames to appear.
     let tries = 0;
     let frame = 0;
@@ -965,12 +968,13 @@ export default function MapComponent({
     };
     frame = requestAnimationFrame(focusHeading);
     return () => cancelAnimationFrame(frame);
-  }, [selectedMunicipality, desktop]);
+  }, [selectedMunicipality]);
 
   // With a tool open, a click on a municipality goes to the tool, never to the
   // profile.
-  const handleMunicipalityClick = useCallback((feature: MunicipalityFeature) => {
-    lastUnitClick.current = performance.now();
+  const handleMunicipalityClick = useCallback((feature: MunicipalityFeature, domEvent?: Event) => {
+    // The map gets the same DOM event next (BackgroundClick); this marks it as a shape click.
+    lastUnitEvent.current = domEvent ?? null;
     switch (activeTool) {
       case 'land':
         // The click places the circle (LandAroundLayer).
@@ -1736,7 +1740,7 @@ export default function MapComponent({
         <div className="ml-auto flex shrink-0 items-start gap-2">
           {/* Each button is the full 44 px of the bar (the click target); the
               coloured pill inside it is only the look. */}
-          <div data-tour="map-scenario" className="surface-light hidden h-11 md:flex items-stretch px-1 border border-line bg-paper-raised/95 shadow-md backdrop-blur">
+          <div data-tour="map-scenario" className="surface-light hidden h-11 md:flex items-stretch px-1 border border-ink bg-paper">
             <span className="hidden items-center px-2 text-[11px] font-semibold text-gray-500 2xl:flex">{t('scenario_label')}</span>
             {MAP_SCENARIOS.map(({ key, color }) => (
               <button
@@ -1752,7 +1756,7 @@ export default function MapComponent({
                 className="group flex items-center px-0.5 focus:outline-none"
               >
                 <span
-                  className={`rounded-full px-3 py-1 text-[11px] font-medium transition-colors group-focus-visible:ring-2 group-focus-visible:ring-terra-600 ${
+                  className={`px-3 py-1 text-[11px] font-medium transition-colors group-focus-visible:ring-2 group-focus-visible:ring-terra-600 ${
                     mapScenario === key ? 'text-white shadow-sm' : 'text-gray-600 group-hover:bg-gray-100'
                   }`}
                   style={mapScenario === key ? { backgroundColor: color } : undefined}
@@ -1772,7 +1776,7 @@ export default function MapComponent({
               className="group flex items-center px-0.5 focus:outline-none"
             >
               <span
-                className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors group-focus-visible:ring-2 group-focus-visible:ring-terra-600 ${
+                className={`px-2.5 py-1 text-[11px] font-medium transition-colors group-focus-visible:ring-2 group-focus-visible:ring-terra-600 ${
                   daltonic ? 'bg-slate-700 text-white shadow-sm' : 'text-gray-600 group-hover:bg-gray-100'
                 }`}
               >
@@ -1856,9 +1860,9 @@ export default function MapComponent({
 
           <ScopeViewController center={mapCenter} zoom={mapZoom} leftClear={leftClear} />
           <BackgroundClick
-            onClick={() => {
+            onClick={(domEvent) => {
               // Outside any municipality: the place window steps aside. Tools read their own clicks.
-              if (activeTool || performance.now() - lastUnitClick.current < 250) return;
+              if (activeTool || (domEvent && domEvent === lastUnitEvent.current)) return;
               if (selectedMunicipality) setInfoFolded(true);
             }}
           />
@@ -2325,7 +2329,7 @@ export default function MapComponent({
                         type="button"
                         onClick={() => setLegendOpenMobile(false)}
                         aria-label={t('legend.collapse')}
-                        className="absolute -top-2 -right-2 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-white shadow ring-1 ring-black/10"
+                        className="absolute -top-2 -right-2 z-10 flex h-11 w-11 items-center justify-center border border-ink bg-paper"
                       >
                         <span className="block text-base leading-none text-gray-500">×</span>
                       </button>
@@ -2335,9 +2339,9 @@ export default function MapComponent({
                     <button
                       type="button"
                       onClick={() => setLegendOpenMobile(true)}
-                      className="surface-light flex min-h-11 items-center gap-1.5 px-3.5 py-2.5 border border-line bg-paper-raised/95 text-xs font-semibold text-gray-700 shadow-md backdrop-blur"
+                      className="surface-light flex min-h-11 items-center gap-1.5 px-3.5 py-2.5 border border-ink bg-paper text-xs font-semibold text-ink"
                     >
-                      <span className="h-2.5 w-8 rounded-full bg-gradient-to-r from-[#eff3ff] via-[#6baed6] to-[#08519c]" aria-hidden="true" />
+                      <span className="h-2.5 w-8 bg-gradient-to-r from-[#eff3ff] via-[#6baed6] to-[#08519c]" aria-hidden="true" />
                       {t('legend.title')}
                     </button>
                   )}

@@ -68,7 +68,8 @@ interface MunicipalityLayerProps {
    * keep the beta context style.
    */
   fillOverride?: ((code: string) => string | null | undefined) | null;
-  onMunicipalityClick?: (feature: MunicipalityFeature) => void;
+  /** The click's DOM event comes second, so the map can tell a shape click from an empty-map one. */
+  onMunicipalityClick?: (feature: MunicipalityFeature, domEvent?: Event) => void;
   onMunicipalityHover?: (feature: MunicipalityFeature | null, e?: MouseEvent) => void;
 }
 
@@ -371,10 +372,11 @@ export default function MunicipalityLayer({
             hoverRef.current(null);
           }
         },
-        click: () => {
+        click: (event?: L.LeafletMouseEvent) => {
           // Desktop: open profile panel instead of popup
           if (clickRef.current) {
-            clickRef.current(feature as MunicipalityFeature);
+            if (event) clickRef.current(feature as MunicipalityFeature, event.originalEvent);
+            else clickRef.current(feature as MunicipalityFeature);
           }
         },
       });

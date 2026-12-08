@@ -30,12 +30,13 @@ export default function BasemapControl({ value, onChange }: BasemapControlProps)
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        aria-label={t('switch')}
         title={t('heading')}
-        className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 px-3 py-1.5 border border-line bg-paper-raised/95 text-xs font-semibold text-ink shadow-md backdrop-blur transition-colors hover:bg-paper-raised"
+        className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 px-3 py-1.5 border border-ink bg-paper text-xs font-semibold text-ink transition-colors duration-100 hover:bg-paper-sunken"
       >
         <span aria-hidden="true">{active.icon}</span>
-        <span className="hidden sm:inline">{t(active.id)}</span>
+        {/* The accessible name starts with the visible word (WCAG 2.5.3), then says what the button does. */}
+        <span className="sr-only sm:not-sr-only">{t(active.id)}</span>
+        <span className="sr-only">({t('switch')})</span>
         <span aria-hidden="true" className={`text-[9px] text-ink-muted transition-transform ${open ? 'rotate-180' : ''}`}>
           ▾
         </span>
@@ -45,7 +46,7 @@ export default function BasemapControl({ value, onChange }: BasemapControlProps)
         <div
           role="radiogroup"
           aria-label={t('heading')}
-          className="map-pop flex flex-col gap-0.5 rounded-xl bg-paper-raised/95 p-1.5 shadow-xl ring-1 ring-black/5 backdrop-blur"
+          className="map-pop flex flex-col border border-ink bg-paper p-1"
         >
           {BASEMAP_ORDER.map((id) => {
             const b = BASEMAPS[id];
@@ -60,9 +61,9 @@ export default function BasemapControl({ value, onChange }: BasemapControlProps)
                   onChange(id);
                   setOpen(false);
                 }}
-                className={`flex min-h-11 items-center gap-2 rounded-lg px-3 py-1.5 text-left text-xs font-medium transition-colors md:min-h-0 ${
+                className={`flex min-h-11 items-center gap-2 px-3 py-1.5 text-left text-xs transition-colors duration-100 md:min-h-0 ${
                   isActive
-                    ? 'bg-terra-700 text-white shadow-sm'
+                    ? 'bg-paper-sunken font-bold text-ink shadow-[inset_3px_0_0_rgb(var(--terra))]'
                     : 'text-ink hover:bg-paper-sunken'
                 }`}
               >
