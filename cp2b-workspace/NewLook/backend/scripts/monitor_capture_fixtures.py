@@ -51,6 +51,7 @@ def requests(muni: str, rgint: str, uf: str, older: int | None) -> list[str]:
         "coverage",
         "checks",
         "geometry?level=municipality",
+        "geometry?kind=point&level=municipality",
         "geometry?level=rgint",
         "geometry?level=uf",
     ]

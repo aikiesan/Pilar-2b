@@ -54,3 +54,14 @@ def test_geometry_level_must_be_mappable(monkeypatch):
     with pytest.raises(MonitorError) as e:
         svc.get_geometry(None, None, "brazil")
     assert e.value.code == "bad_param"
+
+
+@pytest.mark.parametrize(
+    "level,kind",
+    [("rgint", "point"), ("uf", "point"), ("municipality", "centroid")],
+)
+def test_geometry_point_kind_is_municipality_only(monkeypatch, level, kind):
+    monkeypatch.setattr(svc, "resolve_release", lambda cur, r: REL)
+    with pytest.raises(MonitorError) as e:
+        svc.get_geometry(None, None, level, kind)
+    assert e.value.code == "bad_param"

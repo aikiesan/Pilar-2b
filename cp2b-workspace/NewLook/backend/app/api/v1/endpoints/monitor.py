@@ -153,13 +153,18 @@ def checks(request: Request, release: Optional[str] = None):
 
 
 @router.get("/geometry")
-def geometry(request: Request, release: Optional[str] = None, level: Optional[str] = None):
+def geometry(
+    request: Request,
+    release: Optional[str] = None,
+    level: Optional[str] = None,
+    kind: Optional[str] = None,
+):
     return _serve(
         request,
         "geometry",
         release,
-        {"level": level},
-        lambda cur: svc.get_geometry(cur, release, level),
+        {"level": level, "kind": kind or "outline"},
+        lambda cur: svc.get_geometry(cur, release, level, kind),
     )
 
 

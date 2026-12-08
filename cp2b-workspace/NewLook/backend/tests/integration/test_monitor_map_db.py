@@ -79,3 +79,18 @@ def test_geometry_matches_map_keys(cur, level):
     keys = set(_map(cur, level=level)["values"])
     assert geo["crs"] == "EPSG:4674"
     assert {f["id"] for f in geo["features"]} == keys
+
+
+def test_geometry_points_match_municipality_keys(cur):
+    geo = svc.get_geometry(cur, None, "municipality", "point")
+    keys = set(_map(cur, level="municipality")["values"])
+    assert geo["kind"] == "point"
+    assert {f["id"] for f in geo["features"]} == keys
+    assert {f["geometry"]["type"] for f in geo["features"]} == {"Point"}
+
+
+@pytest.mark.parametrize("level", ["municipality", "rgint", "uf"])
+def test_geometries_carry_no_crs_member(cur, level):
+    # The collection states EPSG:4674 once; a crs per geometry only adds bytes.
+    geo = svc.get_geometry(cur, None, level)
+    assert all("crs" not in f["geometry"] for f in geo["features"])

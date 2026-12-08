@@ -175,8 +175,17 @@ preliminary, flag`. Harvested rows carry `metric=area_harvested`; ratio rows car
   dissolved from the municipalities and simplified to 0.01°. Simplification is per feature, so hairline gaps can
   show between neighbours at street zoom.
 - `id` equals `properties.code`, and every `/map` key has exactly one feature.
-- Served sizes on the synthetic release: municipality 4.7 MB raw / 1.0 MB gzip; rgint 0.70 / 0.17 MB; uf 0.32 /
+- Geometries carry no `crs` member of their own: the collection's `crs` covers them.
+- Served sizes on the synthetic release: municipality 4.4 MB raw / 1.0 MB gzip; rgint 0.69 / 0.17 MB; uf 0.32 /
   0.09 MB.
+
+### `GET /geometry?level=municipality&kind=point&release=`
+`kind = outline` (default) `| point`. With `kind=point` the collection holds one `Point` per municipality (with
+the same `id` and properties as the outlines): `ST_PointOnSurface` of the unsimplified outline, so the point
+always falls inside the municipality, which a centroid does not promise. It has 4 decimals (about 11 m) and
+CRS EPSG:4674, and the response carries `"kind": "point"`. It is municipality only: `kind=point` with `rgint`
+or `uf`, or any other `kind`, is 400 `bad_param`. Synthetic size: 1.1 MB raw / 0.13 MB gzip. It is used to
+place the Dots view.
 
 ### `GET /map?crop=&metric=&source=&year=&level=&release=`
 `metric = area | production | residue`; `source = mapbiomas | pam | ratio`; `level = municipality | rgint | uf`.

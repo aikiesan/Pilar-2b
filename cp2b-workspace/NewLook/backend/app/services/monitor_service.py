@@ -671,6 +671,9 @@ RATIO_BREAKS = [0.5, 0.8, 1.25, 2.0]
 # gaps can show between neighbours at street zoom; TopoJSON is the follow-up
 # if that matters. rgint and uf are dissolved first, then simplified.
 MUNICIPALITY_SIMPLIFY = 0.008
+GEOMETRY_KINDS = ("outline", "point")
+# Points are one coordinate per unit, so they keep 4 decimals (~11 m).
+POINT_DECIMALS = 4
 DISSOLVE_SIMPLIFY = 0.01
 GEOJSON_DECIMALS = 3
 
@@ -681,20 +684,36 @@ def _validate_map_level(level: str | None) -> str:
     return level
 
 
-def get_geometry(cur, release: str | None, level: str | None) -> dict:
+def get_geometry(cur, release: str | None, level: str | None, kind: str | None = None) -> dict:
     """Simplified outlines, EPSG:4674 lon/lat rounded to GEOJSON_DECIMALS.
 
     Read from bbp.municipality_geom (IBGE codes) joined to the release's
     municipality attributes; rgint and uf are dissolved from it.
+    kind=point (municipality only) gives one point per municipality,
+    ST_PointOnSurface of the unsimplified outline, so it always falls
+    inside the unit (a centroid can fall outside a concave one).
     """
+    kind = kind or "outline"
+    if kind not in GEOMETRY_KINDS:
+        raise MonitorError(400, "bad_param", f"kind must be one of {', '.join(GEOMETRY_KINDS)}")
     rel = resolve_release(cur, release)
     level = _validate_map_level(level)
+    if kind == "point" and level != "municipality":
+        raise MonitorError(400, "bad_param", "kind=point is only offered at municipality level")
     frm, params = _from(cur, rel, "municipality_attributes")
     join = f"FROM bbp.municipality_geom g JOIN (SELECT * {frm}) a USING (geocode)"
-    if level == "municipality":
+    if kind == "point":
         sql = (
             "SELECT a.geocode::text AS code, a.name, a.uf, a.cd_rgint::text AS rgint, "
-            "ST_AsGeoJSON(ST_SimplifyPreserveTopology(g.geom, %s), %s)::json "
+            "ST_AsGeoJSON(ST_PointOnSurface(g.geom), %s, 0)::json "
+            f"AS geometry {join} ORDER BY a.geocode"
+        )
+        props = ("code", "name", "uf", "rgint")
+        params = [POINT_DECIMALS] + params
+    elif level == "municipality":
+        sql = (
+            "SELECT a.geocode::text AS code, a.name, a.uf, a.cd_rgint::text AS rgint, "
+            "ST_AsGeoJSON(ST_SimplifyPreserveTopology(g.geom, %s), %s, 0)::json "
             f"AS geometry {join} ORDER BY a.geocode"
         )
         props = ("code", "name", "uf", "rgint")
@@ -702,7 +721,7 @@ def get_geometry(cur, release: str | None, level: str | None) -> dict:
     elif level == "rgint":
         sql = (
             "SELECT a.cd_rgint::text AS code, MIN(a.nm_rgint) AS name, MIN(a.uf) AS uf, "
-            "ST_AsGeoJSON(ST_SimplifyPreserveTopology(ST_Union(g.geom), %s), %s)::json "
+            "ST_AsGeoJSON(ST_SimplifyPreserveTopology(ST_Union(g.geom), %s), %s, 0)::json "
             f"AS geometry {join} GROUP BY a.cd_rgint ORDER BY a.cd_rgint"
         )
         props = ("code", "name", "uf")
@@ -710,7 +729,7 @@ def get_geometry(cur, release: str | None, level: str | None) -> dict:
     else:
         sql = (
             "SELECT a.uf AS code, MIN(a.cd_uf)::text AS cd_uf, "
-            "ST_AsGeoJSON(ST_SimplifyPreserveTopology(ST_Union(g.geom), %s), %s)::json "
+            "ST_AsGeoJSON(ST_SimplifyPreserveTopology(ST_Union(g.geom), %s), %s, 0)::json "
             f"AS geometry {join} GROUP BY a.uf ORDER BY a.uf"
         )
         props = ("code", "cd_uf")
@@ -728,6 +747,7 @@ def get_geometry(cur, release: str | None, level: str | None) -> dict:
     return {
         **envelope(rel),
         "level": level,
+        "kind": kind,
         "crs": "EPSG:4674",
         "type": "FeatureCollection",
         "features": features,
