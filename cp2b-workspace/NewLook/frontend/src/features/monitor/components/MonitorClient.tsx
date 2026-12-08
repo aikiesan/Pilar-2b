@@ -128,6 +128,29 @@ export default function MonitorClient() {
     [t]
   )
 
+  // On wide screens the legend and the side panel share the right column. When a unit is picked,
+  // fold the legend to its edge tab so the panel gets the height; unfold it again on close, unless
+  // the reader folded or opened it themselves in between.
+  const selectedCode = state.area && unitsByCode.has(state.area) ? state.area : null
+  // Adjusted while rendering (not in an effect), as React advises for state that follows a prop.
+  const hasSelection = selectedCode !== null
+  const [hadSelection, setHadSelection] = useState(false)
+  const [autoFolded, setAutoFolded] = useState(false)
+  if (hasSelection !== hadSelection) {
+    setHadSelection(hasSelection)
+    if (wide && hasSelection && !legendFolded) {
+      setAutoFolded(true)
+      setLegendFolded(true)
+    } else if (!hasSelection && autoFolded) {
+      setAutoFolded(false)
+      setLegendFolded(false)
+    }
+  }
+  const foldLegend = useCallback((folded: boolean) => {
+    setAutoFolded(false)
+    setLegendFolded(folded)
+  }, [])
+
   if (releases.error) {
     return (
       <div className='mx-auto max-w-xl p-8'>
@@ -138,7 +161,7 @@ export default function MonitorClient() {
 
   const crop = crops.data?.crops.find(c => c.code === state.crop)
   const years = yearsFor(crop, state, preliminaryYears)
-  const selected = state.area && unitsByCode.has(state.area) ? state.area : null
+  const selected = selectedCode
   const label = current?.label
 
   return (
@@ -188,9 +211,10 @@ export default function MonitorClient() {
               <StateNote error={crops.error} loading={!crops.error} onRetry={() => crops.refetch()} />
             </div>
           )}
+          <SyntheticBanner label={label} className='mt-3 max-lg:hidden' />
         </div>
 
-        <div className='pointer-events-none absolute bottom-4 right-4 top-4 z-[1000] flex w-[344px] flex-col gap-3 max-lg:pointer-events-auto max-lg:static max-lg:order-3 max-lg:m-3 max-lg:w-auto [&>*]:pointer-events-auto'>
+        <div className='pointer-events-none absolute bottom-4 right-4 top-4 z-[1000] flex w-[344px] flex-col gap-3 overflow-y-auto overscroll-contain max-lg:pointer-events-auto max-lg:overflow-visible max-lg:static max-lg:order-3 max-lg:m-3 max-lg:w-auto [&>*]:pointer-events-auto'>
           <LegendCard
             state={state}
             map={values.data}
@@ -200,7 +224,7 @@ export default function MonitorClient() {
             onToggleClass={toggleClass}
             onShowAll={() => setHidden(new Set())}
             collapsed={legendFolded}
-            onCollapsedChange={setLegendFolded}
+            onCollapsedChange={foldLegend}
           />
           {selected && release !== null && (
             <SidePanel
@@ -219,10 +243,7 @@ export default function MonitorClient() {
           )}
         </div>
 
-        <SyntheticBanner
-          label={label}
-          className='absolute bottom-4 left-4 z-[1000] max-w-[520px] max-lg:static max-lg:order-0 max-lg:mx-3 max-lg:mt-2'
-        />
+        <SyntheticBanner label={label} className='order-0 mx-3 mt-2 lg:hidden' />
       </section>
       {release !== null && current && (
         <>

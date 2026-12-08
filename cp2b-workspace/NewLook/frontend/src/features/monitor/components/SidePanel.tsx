@@ -60,7 +60,7 @@ export default function SidePanel({
   const max = ranked[0]?.value ?? 0
 
   return (
-    <aside aria-labelledby='monitor-panel-title' className='flex min-h-0 flex-col gap-3 overflow-auto border border-t-[3px] border-ink bg-paper p-4'>
+    <aside aria-labelledby='monitor-panel-title' className='flex flex-none flex-col gap-3 border border-t-[3px] border-ink bg-paper p-4'>
       <div className='flex items-baseline justify-between gap-2'>
         <h2 id='monitor-panel-title' className='text-[1.1875rem] font-bold text-ink'>
           {name}

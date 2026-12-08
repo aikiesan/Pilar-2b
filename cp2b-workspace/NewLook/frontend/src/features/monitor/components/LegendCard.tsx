@@ -190,7 +190,7 @@ export default function LegendCard({
     <section
       id='monitor-legend'
       aria-labelledby='monitor-legend-title'
-      className='flex max-h-full flex-col gap-3 overflow-auto border border-t-[3px] border-ink bg-paper p-4'
+      className='flex flex-none flex-col gap-3 border border-t-[3px] border-ink bg-paper p-4'
     >
       <div className='flex items-start justify-between gap-2'>
         <PlateNumber n={1} label={t('legend.plate_label')} />
