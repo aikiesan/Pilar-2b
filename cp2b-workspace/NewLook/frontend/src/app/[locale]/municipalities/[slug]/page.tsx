@@ -53,6 +53,7 @@ import { municipalityIndex } from '@/lib/municipalityIndex'
 import { profileNetworkLinks } from '@/lib/regionIndex'
 import {
   loadMunicipalityProfile,
+  profileIsMissing,
   PROFILE_SECTORS,
   type MunicipalityProfile,
   type ProfileSector,
@@ -158,11 +159,19 @@ function metaDescription(p: MunicipalityProfile, t: ProfileT, format: Formatter,
   return parts.filter(Boolean).join(' ')
 }
 
+/**
+ * A missing profile is a 404 only when the API says so; a timeout or an outage
+ * throws, so ISR keeps the last good page instead of caching a 404.
+ */
+async function noProfile(ibge: string): Promise<never> {
+  if (await profileIsMissing(ibge)) notFound()
+  throw new Error(`municipality ${ibge} unavailable`)
+}
+
 async function load(slug: string): Promise<MunicipalityProfile> {
   const { ibge, name } = await resolve(slug)
   const profile = await loadMunicipalityProfile(ibge, name)
-  if (!profile) throw new Error(`municipality ${ibge} unavailable`)
-  return profile
+  return profile ?? noProfile(ibge)
 }
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
@@ -229,7 +238,7 @@ export default async function MunicipalityProfilePage({ params }: Params) {
     loadProfileData(ibge),
     municipalityIndex().catch(() => null),
   ])
-  if (!profile) throw new Error(`municipality ${ibge} unavailable`)
+  if (!profile) return noProfile(ibge)
   // Without /profile the hero still says where the place is, as the page did before.
   const seat = data ? null : await loadRegionSeat(profile)
   const t = await getTranslations({ locale, namespace: 'municipality_profile' })

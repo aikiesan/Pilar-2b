@@ -18,7 +18,7 @@ import { shareImageCacheControl, shareImageMark } from '@/lib/shareImage'
 import { shareMapShapes } from '@/lib/shareImageMap'
 import { isPublicMapMunicipality } from '@/lib/mapScope'
 import { findMunicipality } from '@/lib/municipalityDirectory'
-import { loadMunicipalityProfile } from '@/lib/municipalityProfile'
+import { loadMunicipalityProfile, profileIsMissing } from '@/lib/municipalityProfile'
 import { isIbgeCode } from '@/lib/municipalitySlug'
 
 // Dynamic: the response depends on ?v= (its cache header), and a static route
@@ -51,7 +51,11 @@ export async function GET(request: Request, { params }: { params: Promise<{ loca
     // The map is a bonus: a failure here leaves the text-only image.
     loadProfileData(ibge).catch(() => null),
   ])
-  if (!profile) throw new Error(`municipality ${ibge} unavailable`)
+  if (!profile) {
+    // A 404 only when the API says so; an outage stays an error, never cached.
+    if (await profileIsMissing(ibge)) notFound()
+    throw new Error(`municipality ${ibge} unavailable`)
+  }
   const map = shareMapShapes(data?.place.map)
 
   const t = await getTranslations({ locale, namespace: 'municipality_profile.og' })

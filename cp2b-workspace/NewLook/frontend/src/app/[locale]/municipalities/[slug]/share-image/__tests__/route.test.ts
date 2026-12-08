@@ -7,7 +7,8 @@
 import * as route from '../route'
 import { ImageResponse } from 'next/og'
 import { findMunicipality } from '@/lib/municipalityDirectory'
-import { loadMunicipalityProfile } from '@/lib/municipalityProfile'
+import { loadMunicipalityProfile, profileIsMissing } from '@/lib/municipalityProfile'
+import { notFound } from 'next/navigation'
 import { loadProfileData } from '@/lib/profileData'
 import { shareImageMark } from '@/lib/shareImage'
 import { profileDataFrom } from '@/lib/profileData'
@@ -19,7 +20,12 @@ jest.mock('next-intl/server', () => ({
   getFormatter: async () => ({ number: (v: number) => String(v) }),
 }))
 jest.mock('@/lib/municipalityDirectory', () => ({ findMunicipality: jest.fn() }))
-jest.mock('@/lib/municipalityProfile', () => ({ loadMunicipalityProfile: jest.fn() }))
+jest.mock('@/lib/municipalityProfile', () => ({ loadMunicipalityProfile: jest.fn(), profileIsMissing: jest.fn() }))
+jest.mock('next/navigation', () => ({
+  notFound: jest.fn(() => {
+    throw new Error('NEXT_NOT_FOUND')
+  }),
+}))
 jest.mock('@/lib/profileData', () => ({ ...jest.requireActual('@/lib/profileData'), loadProfileData: jest.fn() }))
 
 const image = ImageResponse as unknown as jest.Mock
@@ -100,4 +106,22 @@ it('still draws the image when /profile fails', async () => {
   ;(loadProfileData as jest.Mock).mockRejectedValue(new Error('down'))
   await call('')
   expect(image).toHaveBeenCalledTimes(1)
+})
+
+describe('without a profile', () => {
+  beforeEach(() => {
+    ;(loadMunicipalityProfile as jest.Mock).mockResolvedValue(null)
+    ;(notFound as unknown as jest.Mock).mockClear()
+  })
+
+  it('answers 404 when the API has no such municipality', async () => {
+    ;(profileIsMissing as jest.Mock).mockResolvedValue(true)
+    await expect(call('')).rejects.toThrow('NEXT_NOT_FOUND')
+  })
+
+  it('stays an error, never a 404, when the API is down', async () => {
+    ;(profileIsMissing as jest.Mock).mockResolvedValue(false)
+    await expect(call('')).rejects.toThrow('municipality 3521705 unavailable')
+    expect(notFound).not.toHaveBeenCalled()
+  })
 })

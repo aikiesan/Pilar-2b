@@ -43,3 +43,26 @@ export async function serverGetJson<T>(
 export function countFrom(value: unknown): number | null {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null
 }
+
+/**
+ * The HTTP status of a GET, or null when the API did not answer (timeout,
+ * network). Lets a caller tell "this does not exist" (404) from "the API is
+ * down", which serverGetJson folds into the same null. It runs only after a
+ * failed read, so its timeout is short: a stalled API costs 1.5 s more, not 3.
+ */
+export async function serverGetStatus(
+  path: string,
+  { revalidate = 60, timeoutMs = 1500 }: { revalidate?: number; timeoutMs?: number } = {},
+): Promise<number | null> {
+  try {
+    const response = await fetch(`${serverApiBase()}/api/v1${path}`, {
+      next: { revalidate },
+      signal: AbortSignal.timeout(timeoutMs),
+    })
+    // Only the status is wanted: release the body, or its socket waits for GC.
+    await response.body?.cancel().catch(() => undefined)
+    return response.status
+  } catch {
+    return null
+  }
+}

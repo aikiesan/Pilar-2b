@@ -11,7 +11,7 @@
  * Absent is not zero: a figure the API did not serve is `null`, and the page
  * says "sem dado CP2b"; a served 0 is a modelled result and stays 0.
  */
-import { serverGetJson } from '@/lib/serverApi'
+import { serverGetJson, serverGetStatus } from '@/lib/serverApi'
 import { SERVED_SCENARIO_FIELD, SERVED_SCENARIO_RESIDUE_FIELD } from '@/data/scenarioFactors'
 
 export const PROFILE_SECTORS = ['agricultural', 'livestock', 'urban'] as const
@@ -174,4 +174,13 @@ export async function loadMunicipalityProfile(ibge: string, fallbackName?: strin
     serverGetJson<Body>(`/cp2b/municipalities/${ibge}`),
   ])
   return profileFrom(ibge, metrics, context, cp2b, fallbackName)
+}
+
+/**
+ * True only when the API answers 404 for this municipality's metrics: the
+ * place has no profile, and the page is a real 404. A timeout or a 5xx is
+ * false, so the caller throws and ISR keeps the last good page.
+ */
+export async function profileIsMissing(ibge: string): Promise<boolean> {
+  return (await serverGetStatus(`/municipalities/${ibge}/metrics`)) === 404
 }
