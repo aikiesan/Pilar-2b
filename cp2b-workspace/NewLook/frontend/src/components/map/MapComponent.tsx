@@ -14,6 +14,7 @@ import { useIsClient } from '@/hooks/useIsClient';
 import { useLocale, useTranslations } from 'next-intl';
 import MapTour, { MapTourButton } from './MapTour';
 import { MapContainer, TileLayer, ScaleControl, ZoomControl, useMap } from 'react-leaflet';
+import type { LatLngExpression } from 'leaflet';
 import dynamic from 'next/dynamic';
 import { CircleAlert, Loader2 } from 'lucide-react';
 import type { LandAroundPoint, LandAroundRadius } from '@/lib/landAround';
@@ -80,6 +81,7 @@ import { useTopRowClearance } from './mapWindowShell';
 import MapMunicipalitySearch from './MapMunicipalitySearch';
 import MapLegend from './MapLegend';
 import MapLoadingSkeleton from './MapLoadingSkeleton';
+import { useMinWidth } from './useMinWidth';
 import { isPlantLayer } from '@/lib/plantLayers';
 import { matchesMunicipality, searchMunicipalities } from '@/lib/municipalitySearch';
 import 'leaflet/dist/leaflet.css';
@@ -87,11 +89,20 @@ import '@/lib/leafletConfig';
 
 const MAP_CONTAINER_STYLE = { height: '100%', width: '100%' } as const;
 
+/** The left window's right edge plus a gap, open (left-3 + 320 px + 12) and folded to its strip (left-3 + 44 + 8). */
+const LEFT_OPEN_CLEAR = 344;
+const LEFT_FOLDED_CLEAR = 64;
+
 // Recenters the Leaflet map when the scope (SP / state / Brazil) changes.
 // MapContainer's `center`/`zoom` props apply only on mount, so scope changes
 // need an imperative flyTo via the map instance.
-function ScopeViewController({ center, zoom }: { center: [number, number]; zoom: number }) {
+function ScopeViewController({ center, zoom, leftClear = 0 }: { center: [number, number]; zoom: number; leftClear?: number }) {
   const map = useMap();
+  // Read when the scope changes, not followed: folding the left window must not move the map.
+  const clear = useRef(leftClear);
+  useEffect(() => {
+    clear.current = leftClear;
+  });
   useEffect(() => {
     // Phone screens need more geographic context than the desktop canvas.
     // Start one level wider so the first gesture can be a pan, not an escape.
@@ -113,8 +124,13 @@ function ScopeViewController({ center, zoom }: { center: [number, number]; zoom:
     if (size && (size.x === 0 || size.y === 0)) return;
 
     const target = isMobile ? Math.max(zoom - 1, 3) : zoom;
-    if (prefersReducedMotion()) map.setView(center, target, { animate: false });
-    else map.flyTo(center, target, { duration: 0.6 });
+    // Centre the state in the part of the map the left window leaves clear.
+    let goal: LatLngExpression = center;
+    if (clear.current > 0 && typeof map.project === 'function' && typeof map.unproject === 'function') {
+      goal = map.unproject(map.project(center, target).subtract([clear.current / 2, 0]), target);
+    }
+    if (prefersReducedMotion()) map.setView(goal, target, { animate: false });
+    else map.flyTo(goal, target, { duration: 0.6 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [center[0], center[1], zoom]);
   return null;
@@ -475,6 +491,11 @@ export default function MapComponent({
   // The on-map thematic ribbon starts visible (that's the point — it invites
   // exploration); users can collapse it to reclaim the strip.
   const [thematicBarCollapsed, setThematicBarCollapsed] = useState(false);
+  // The left window (md up): open, or folded to its strip. The map's own controls, legends and
+  // framing keep clear of it through `--map-left-clear` on the map area.
+  const [leftFolded, setLeftFolded] = useState(false);
+  const desktop = useMinWidth(768);
+  const leftClear = desktop ? (leftFolded ? LEFT_FOLDED_CLEAR : LEFT_OPEN_CLEAR) : 0;
   // The bivariate analysis painting the map, if any (?a=<id>). Any other map
   // choice (metric, mode, theme, filter) ends it: the two never mix.
   const [activeAnalysis, setActiveAnalysis] = useState<MapAnalysisRef | null>(urlAnalysisRef);
@@ -1451,46 +1472,51 @@ export default function MapComponent({
 
   return (
     <div className="flex w-full h-full">
-      {/* ── Desktop Persistent Sidebar ── */}
-      {isMounted && (
-        <DesktopLeftPanel
-          selectedResidues={selectedResidues}
-          onResiduesChange={handleResiduesChange}
-          biomassType={biomassType}
-          onBiomassTypeChange={handleBiomassTypeChange}
-          visualizationMode={visualizationMode}
-          onVisualizationModeChange={handleVisualizationModeChange}
-          opacity={opacity}
-          onOpacityChange={handleOpacityChange}
-          layers={namedLayers}
-          onLayerToggle={handleLayerToggle}
-          municipalityCount={activeScopeCount}
-          totalMunicipalities={activeScopeTotal}
-          betaMunicipalityCount={!isMgScope && showNationalBeta ? betaCount : 0}
-          onOpenExport={() => setShowExport(true)}
-          displayMetric={displayMetric}
-          onDisplayMetricChange={handleDisplayMetricChange}
-          cnMatrix={cnMatrix}
-          colorMode={colorMode}
-          onColorModeChange={setColorMode}
-          residueBreakdownAvailable={residueBreakdownAvailable}
-          availableResidueCategories={availableResidueCategories}
-          scopeUf={isMgScope ? 'MG' : 'SP'}
-          scenario={mapScenario}
-          onApplyPreset={handleApplyPreset}
-          activePresetId={activePresetId}
-          activeAnalysis={analysisShown}
-        />
-      )}
-
-      {/* ── Map area (flex-1 fills remaining width) ── */}
+      {/* ── Map area: the whole width; the windows float over it ── */}
       {/* `isolate` keeps Leaflet's internal panes (z-index 400–700) inside their
           own stacking context. Without it they escape into the page's root
           context — no ancestor here creates one — and outrank the sticky header
           at z-50: the header's account dropdown rendered correctly but was
           painted over by the map, leaving a few visible pixels and no reachable
           "sign out". */}
-      <div className="relative isolate flex-1 min-w-0 h-full">
+      <div
+        className="relative isolate flex-1 min-w-0 h-full"
+        style={{ '--map-left-clear': `${leftClear}px` } as React.CSSProperties}
+      >
+        {/* ── The left window (md up): floats over the map, folds to a strip. ── */}
+        {isMounted && (
+          <DesktopLeftPanel
+            selectedResidues={selectedResidues}
+            onResiduesChange={handleResiduesChange}
+            biomassType={biomassType}
+            onBiomassTypeChange={handleBiomassTypeChange}
+            visualizationMode={visualizationMode}
+            onVisualizationModeChange={handleVisualizationModeChange}
+            opacity={opacity}
+            onOpacityChange={handleOpacityChange}
+            layers={namedLayers}
+            onLayerToggle={handleLayerToggle}
+            municipalityCount={activeScopeCount}
+            totalMunicipalities={activeScopeTotal}
+            betaMunicipalityCount={!isMgScope && showNationalBeta ? betaCount : 0}
+            onOpenExport={() => setShowExport(true)}
+            displayMetric={displayMetric}
+            onDisplayMetricChange={handleDisplayMetricChange}
+            cnMatrix={cnMatrix}
+            colorMode={colorMode}
+            onColorModeChange={setColorMode}
+            residueBreakdownAvailable={residueBreakdownAvailable}
+            availableResidueCategories={availableResidueCategories}
+            scopeUf={isMgScope ? 'MG' : 'SP'}
+            scenario={mapScenario}
+            onApplyPreset={handleApplyPreset}
+            activePresetId={activePresetId}
+            activeAnalysis={analysisShown}
+            collapsed={leftFolded}
+            onCollapsedChange={setLeftFolded}
+          />
+        )}
+
 
         {/* Data-issue banner: floats over the (always-rendered) base map.
             Keeps the raw error message + reload affordance the old
@@ -1547,7 +1573,7 @@ export default function MapComponent({
             and the basemap keeps its corner; on a desktop too narrow for both
             groups the right one wraps under, aligned right, instead of
             overlapping the left. The compass is gone: this map never rotates. */}
-        <div ref={topRowRef} className="pointer-events-none absolute top-14 left-2 right-2 z-[1000] flex flex-nowrap items-start justify-between gap-2 md:top-3 md:left-3 md:right-3 md:flex-wrap [&>*]:pointer-events-auto">
+        <div ref={topRowRef} className="pointer-events-none absolute top-14 left-2 right-2 z-[1000] flex flex-nowrap items-start justify-between gap-2 md:top-3 md:left-[var(--map-left-clear,0.75rem)] md:right-3 md:flex-wrap [&>*]:pointer-events-auto">
         <div className="flex min-w-0 flex-1 flex-wrap items-start gap-2 md:flex-none">
           <MapMunicipalitySearch
             features={searchFeatures}
@@ -1690,7 +1716,7 @@ export default function MapComponent({
           role="application"
           aria-label={t('map_aria_label', { state: activeStateName })}
           aria-describedby="map-keyboard-help"
-          className="pilar-primary-map"
+          className="pilar-primary-map md:[&_.leaflet-bottom.leaflet-left]:ml-[var(--map-left-clear,0px)]"
           style={MAP_CONTAINER_STYLE}
         >
         <MapContainer
@@ -1734,7 +1760,7 @@ export default function MapComponent({
           <ScaleControl position="bottomleft" imperial={false} metric={true} />
           <ZoomControl position="bottomleft" />
 
-          <ScopeViewController center={mapCenter} zoom={mapZoom} />
+          <ScopeViewController center={mapCenter} zoom={mapZoom} leftClear={leftClear} />
           <MapResizeWatcher />
           <InfraPane />
 
@@ -2065,7 +2091,7 @@ export default function MapComponent({
             combination is visible (previously each overlay hardcoded its own
             bottom-offset and collided). pointer-events pass through the empty
             container; children remain interactive. */}
-        <div className="absolute bottom-40 left-4 z-[500] flex flex-col-reverse items-start gap-2 pointer-events-none md:bottom-4 [&>*]:pointer-events-auto">
+        <div className="absolute bottom-40 left-4 z-[500] flex flex-col-reverse items-start gap-2 pointer-events-none md:bottom-4 md:left-[var(--map-left-clear,1rem)] [&>*]:pointer-events-auto">
 
         {/* Typology / regime legend — BETA. Counts come from the rows actually
             painted, not from a hardcoded list and not from the whole table: the

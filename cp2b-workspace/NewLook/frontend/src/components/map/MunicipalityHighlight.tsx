@@ -15,6 +15,7 @@ import { useEffect, useMemo } from 'react';
 import { GeoJSON, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { prefersReducedMotion, replayPaneFade } from '@/lib/mapMotion';
+import { readPx } from '@/lib/mapFraming';
 import type { MunicipalityFeature } from '@/types/geospatial';
 
 export const HIGHLIGHT_PANE = 'municipality-highlight';
@@ -36,9 +37,16 @@ export const PHONE_SHEET_SHARE = 0.55;
  * the map: on a desktop the top row, ~110 px when it wraps to two lines (md to
  * xl); on a 375 px phone the thematic ribbon plus the search/state row, ~160 px.
  */
-export function fitPadding(map: Pick<L.Map, 'getSize'>): { paddingTopLeft: L.PointExpression; paddingBottomRight: L.PointExpression } {
+export function fitPadding(
+  map: Pick<L.Map, 'getSize'> & Partial<Pick<L.Map, 'getContainer'>>,
+): { paddingTopLeft: L.PointExpression; paddingBottomRight: L.PointExpression } {
   const { x, y } = map.getSize();
-  if (x >= 768) return { paddingTopLeft: [48, 120], paddingBottomRight: [400, 48] };
+  if (x >= 768) {
+    // Clear of the left window too, when it is open (`--map-left-clear` on the map's container).
+    const container = typeof map.getContainer === 'function' ? map.getContainer() : null;
+    const leftClear = container ? readPx(getComputedStyle(container).getPropertyValue('--map-left-clear')) ?? 0 : 0;
+    return { paddingTopLeft: [Math.round(leftClear) + 48, 120], paddingBottomRight: [400, 48] };
+  }
   if (x > y) return { paddingTopLeft: [24, 120], paddingBottomRight: [380, 24] };
   return { paddingTopLeft: [24, 170], paddingBottomRight: [24, Math.round(y * PHONE_SHEET_SHARE) + 16] };
 }

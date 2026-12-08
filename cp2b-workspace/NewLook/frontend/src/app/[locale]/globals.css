@@ -437,6 +437,12 @@ input[type="range"]::-moz-range-thumb {
   border-radius: 0.75rem;
 }
 
+/* The /map page is full-bleed: its windows float over the map, so the map
+   itself has square edges like them. */
+.pilar-primary-map .leaflet-container {
+  border-radius: 0;
+}
+
 /* Phone zoom controls balance a compact visual footprint with a generous
    touch target. Desktop retains Leaflet's standard control dimensions. */
 @media (max-width: 767px) {

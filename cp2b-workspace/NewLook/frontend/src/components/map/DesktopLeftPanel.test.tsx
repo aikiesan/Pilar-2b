@@ -52,6 +52,20 @@ describe('DesktopLeftPanel', () => {
     expect(onAnalysisChange).toHaveBeenLastCalledWith(null);
   });
 
+  it('folds to its edge strip under the map’s control, keeping one button per section', () => {
+    const onCollapsedChange = jest.fn();
+    const { rerender } = render(<DesktopLeftPanel {...baseProps} collapsed={false} onCollapsedChange={onCollapsedChange} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Recolher painel' }));
+    expect(onCollapsedChange).toHaveBeenLastCalledWith(true);
+
+    rerender(<DesktopLeftPanel {...baseProps} collapsed onCollapsedChange={onCollapsedChange} />);
+    expect(screen.queryByRole('link', { name: 'Fontes' })).not.toBeInTheDocument();
+    const sections = screen.getByRole('navigation', { name: 'Seções do painel' });
+    expect(sections.querySelectorAll('button')).toHaveLength(3);
+    fireEvent.click(screen.getByRole('button', { name: 'Expandir painel' }));
+    expect(onCollapsedChange).toHaveBeenLastCalledWith(false);
+  });
+
   it('keeps sources and tools out of the panel body, in its footer', () => {
     render(<DesktopLeftPanel {...baseProps} />);
     expect(screen.queryByRole('button', { name: 'Ferramentas' })).not.toBeInTheDocument();
