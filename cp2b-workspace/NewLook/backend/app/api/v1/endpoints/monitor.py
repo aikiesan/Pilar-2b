@@ -150,3 +150,33 @@ def coverage(request: Request, release: Optional[str] = None):
 @router.get("/checks")
 def checks(request: Request, release: Optional[str] = None):
     return _serve(request, "checks", release, {}, lambda cur: svc.get_checks(cur, release))
+
+
+@router.get("/geometry")
+def geometry(request: Request, release: Optional[str] = None, level: Optional[str] = None):
+    return _serve(
+        request,
+        "geometry",
+        release,
+        {"level": level},
+        lambda cur: svc.get_geometry(cur, release, level),
+    )
+
+
+@router.get("/map")
+def map_values(
+    request: Request,
+    crop: Optional[str] = None,
+    metric: Optional[str] = None,
+    source: Optional[str] = None,
+    year: Optional[str] = None,
+    level: Optional[str] = None,
+    release: Optional[str] = None,
+):
+    return _serve(
+        request,
+        "map",
+        release,
+        {"crop": crop, "metric": metric, "source": source, "year": year, "level": level},
+        lambda cur: svc.get_map(cur, release, crop, metric, source, year, level),
+    )

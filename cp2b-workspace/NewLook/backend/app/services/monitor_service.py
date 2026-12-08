@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import csv
 import io
+import statistics
 import unicodedata
 from typing import Any, Iterable
 
@@ -654,3 +655,216 @@ def get_checks(cur, release: str | None) -> dict:
         "stages": stages,
         "findings": findings,
     }
+
+
+# ---------------------------------------------------------------------------
+# Map: geometry once per release, values per request
+# ---------------------------------------------------------------------------
+
+MAP_LEVELS = ("municipality", "rgint", "uf")
+MAP_SOURCES = ("mapbiomas", "pam", "ratio")
+# Fixed classes for observed / declared, symmetric on a log scale around 1.
+RATIO_BREAKS = [0.5, 0.8, 1.25, 2.0]
+# The national view does not need bbp's 0.004 deg outlines: simplified again
+# to 0.008 deg (~900 m) with 3 decimals (~110 m), the municipality layer drops
+# from 3.5 MB to about 1 MB gzipped. Simplification is per feature, so hairline
+# gaps can show between neighbours at street zoom; TopoJSON is the follow-up
+# if that matters. rgint and uf are dissolved first, then simplified.
+MUNICIPALITY_SIMPLIFY = 0.008
+DISSOLVE_SIMPLIFY = 0.01
+GEOJSON_DECIMALS = 3
+
+
+def _validate_map_level(level: str | None) -> str:
+    if level not in MAP_LEVELS:
+        raise MonitorError(400, "bad_param", f"level must be one of {', '.join(MAP_LEVELS)}")
+    return level
+
+
+def get_geometry(cur, release: str | None, level: str | None) -> dict:
+    """Simplified outlines, EPSG:4674 lon/lat rounded to GEOJSON_DECIMALS.
+
+    Read from bbp.municipality_geom (IBGE codes) joined to the release's
+    municipality attributes; rgint and uf are dissolved from it.
+    """
+    rel = resolve_release(cur, release)
+    level = _validate_map_level(level)
+    frm, params = _from(cur, rel, "municipality_attributes")
+    join = f"FROM bbp.municipality_geom g JOIN (SELECT * {frm}) a USING (geocode)"
+    if level == "municipality":
+        sql = (
+            "SELECT a.geocode::text AS code, a.name, a.uf, a.cd_rgint::text AS rgint, "
+            "ST_AsGeoJSON(ST_SimplifyPreserveTopology(g.geom, %s), %s)::json "
+            f"AS geometry {join} ORDER BY a.geocode"
+        )
+        props = ("code", "name", "uf", "rgint")
+        params = [MUNICIPALITY_SIMPLIFY, GEOJSON_DECIMALS] + params
+    elif level == "rgint":
+        sql = (
+            "SELECT a.cd_rgint::text AS code, MIN(a.nm_rgint) AS name, MIN(a.uf) AS uf, "
+            "ST_AsGeoJSON(ST_SimplifyPreserveTopology(ST_Union(g.geom), %s), %s)::json "
+            f"AS geometry {join} GROUP BY a.cd_rgint ORDER BY a.cd_rgint"
+        )
+        props = ("code", "name", "uf")
+        params = [DISSOLVE_SIMPLIFY, GEOJSON_DECIMALS] + params
+    else:
+        sql = (
+            "SELECT a.uf AS code, MIN(a.cd_uf)::text AS cd_uf, "
+            "ST_AsGeoJSON(ST_SimplifyPreserveTopology(ST_Union(g.geom), %s), %s)::json "
+            f"AS geometry {join} GROUP BY a.uf ORDER BY a.uf"
+        )
+        props = ("code", "cd_uf")
+        params = [DISSOLVE_SIMPLIFY, GEOJSON_DECIMALS] + params
+    cur.execute(sql, params)
+    features = [
+        {
+            "type": "Feature",
+            "id": r["code"],
+            "properties": {"level": level, **{k: r[k] for k in props}},
+            "geometry": r["geometry"],
+        }
+        for r in cur.fetchall()
+    ]
+    return {
+        **envelope(rel),
+        "level": level,
+        "crs": "EPSG:4674",
+        "type": "FeatureCollection",
+        "features": features,
+    }
+
+
+def _quantile_breaks(values: list) -> list[float] | None:
+    """Four inner edges of five quantile classes over the positive values.
+
+    Interim: bbp will publish breaks; until then the API computes them and
+    says so (`breaks_source: "api_interim"`). Zeros and nulls get their own
+    legend swatches and are left out.
+    """
+    pos = sorted(v for v in values if v is not None and v > 0)
+    if len(pos) < 5:
+        return None
+    return statistics.quantiles(pos, n=5, method="inclusive")
+
+
+def _map_codes(cur, rel: dict, level: str) -> list[str]:
+    rows = _attributes(cur, rel)
+    if level == "municipality":
+        return [str(r["geocode"]) for r in rows]
+    if level == "rgint":
+        return sorted({str(r["cd_rgint"]) for r in rows})
+    return sorted({r["uf"] for r in rows})
+
+
+def _map_rows(cur, rel, crop, metric, source, level, y) -> tuple[str, list[dict]]:
+    """(rule, rows of {code, value}) for one map request."""
+    frm, params = _from(cur, rel, "crop_area")
+    if metric == "area" and level == "municipality" and source != "ratio":
+        col = "a_obs_ha" if source == "mapbiomas" else "a_dec_ha"
+        cur.execute(
+            f"SELECT geocode::text AS code, {col} AS value {frm} AND crop = %s AND year = %s",
+            params + [crop, y],
+        )
+        return ("mapbiomas_zonal_sum" if source == "mapbiomas" else "pam_declared"), cur.fetchall()
+    if metric == "area":
+        col = {"mapbiomas": "a_obs_ha", "pam": "a_dec_ha", "ratio": "ratio"}[source]
+        ufrm, uparams = _from(cur, rel, "unit_ratios")
+        cur.execute(
+            f"SELECT unit AS code, {col} AS value {ufrm} AND scale = %s AND crop = %s "
+            "AND year = %s",
+            uparams + [level, crop, y],
+        )
+        return ("obs_over_dec" if source == "ratio" else "sum_of_amc"), cur.fetchall()
+    if source == "pam":  # production, municipality
+        cur.execute(
+            f"SELECT geocode::text AS code, prod_t AS value {frm} AND crop = %s AND year = %s",
+            params + [crop, y],
+        )
+        return "pam_declared", cur.fetchall()
+    nfrm, nparams = _from(cur, rel, "n1_municipal")  # production, mapbiomas, municipality
+    cur.execute(
+        f"SELECT DISTINCT ON (geocode) geocode::text AS code, production_t AS value {nfrm} "
+        "AND crop = %s AND year = %s AND variant = 'obs' ORDER BY geocode, feedstock",
+        nparams + [crop, y],
+    )
+    return "obs_area_x_dec_yield", cur.fetchall()
+
+
+def get_map(
+    cur,
+    release: str | None,
+    crop: str | None,
+    metric: str | None,
+    source: str | None,
+    year: str | None,
+    level: str | None,
+) -> dict:
+    rel = resolve_release(cur, release)
+    if not crop:
+        raise MonitorError(400, "bad_param", "crop is required")
+    if crop not in CROPS:
+        raise MonitorError(404, "unknown_crop", f"no crop {crop}")
+    if metric not in METRICS:
+        raise MonitorError(400, "bad_param", f"metric must be one of {', '.join(METRICS)}")
+    if source not in MAP_SOURCES:
+        raise MonitorError(400, "bad_param", f"source must be one of {', '.join(MAP_SOURCES)}")
+    level = _validate_map_level(level)
+    y = _year(year, "year")
+    if source == "ratio" and metric != "area":
+        raise MonitorError(400, "bad_param", "source=ratio is defined for metric=area only")
+    if metric == "residue":
+        raise _not_in_release("residue")
+    if metric == "production" and level != "municipality":
+        raise _not_in_release(f"production at {level} level")
+
+    prelim = set(_preliminary_years(cur, rel))
+    frm, params = _from(cur, rel, "crop_area")
+    if y is None:
+        cur.execute(
+            f"SELECT DISTINCT year::int AS year {frm} AND crop = %s ORDER BY 1", params + [crop]
+        )
+        years = [r["year"] for r in cur.fetchall() if r["year"] not in prelim]
+        if not years:
+            raise _not_in_release(f"{crop} years")
+        y = years[-1]
+    cur.execute(f"SELECT 1 {frm} AND crop = %s AND a_obs_ha IS NOT NULL LIMIT 1", params + [crop])
+    has_observed = cur.fetchone() is not None
+
+    unavailable = None
+    if source == "mapbiomas" and not has_observed:
+        rule, rows = ("mapbiomas_zonal_sum" if level == "municipality" else "sum_of_amc"), []
+        unavailable = "no_class"
+    else:
+        rule, rows = _map_rows(cur, rel, crop, metric, source, level, y)
+        if not rows and metric == "production" and source == "mapbiomas":
+            unavailable = "not_in_release"
+
+    # bbp drops rows whose values are all zero or null, so a municipality with
+    # no row is null here ("zero or not reported"), never a made-up 0.
+    found = {r["code"]: r["value"] for r in rows}
+    values = {code: found.get(code) for code in _map_codes(cur, rel, level)}
+    vals = list(values.values())
+    if source == "ratio":
+        breaks, classing, breaks_source = list(RATIO_BREAKS), "fixed", "fixed"
+    else:
+        breaks, classing, breaks_source = _quantile_breaks(vals), "quantile", "api_interim"
+    out = {
+        **envelope(rel),
+        "crop": crop,
+        "metric": metric,
+        "source": source,
+        "year": y,
+        "level": level,
+        "unit": "1" if source == "ratio" else {"area": "ha", "production": "t"}[metric],
+        "rule": rule,
+        "spatial_unit": level,
+        "preliminary": source != "mapbiomas" and y in prelim,
+        "values": values,
+        "counts": {"with_value": sum(v is not None for v in vals), "total": len(vals)},
+        "breaks": breaks,
+        "classing": classing,
+        "breaks_source": breaks_source,
+    }
+    if unavailable:
+        out["unavailable"] = unavailable
+    return out
