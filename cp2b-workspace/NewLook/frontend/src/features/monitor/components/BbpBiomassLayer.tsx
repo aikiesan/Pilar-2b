@@ -83,7 +83,6 @@ export default function BbpBiomassLayer(props: BbpBiomassLayerProps) {
   })
   const units = useRef<L.GeoJSON | null>(null)
   const centers = useRef(new Map<string, L.LatLng>())
-  const dots = useRef<L.LayerGroup | null>(null)
   const thin = props.geometry?.level === 'municipality' ? 0.3 : 0.8
   const frame = props.frame !== false
 
@@ -182,7 +181,10 @@ export default function BbpBiomassLayer(props: BbpBiomassLayerProps) {
     }
   }, [map, renderer, props.geometry, thin])
 
-  // Restyle on every new /map answer, display mode or hidden classes; redraw the dots.
+  // Restyle on every new /map answer, display mode, hidden classes or level; redraw the dots.
+  // The dots come off in the cleanup, so neither an unmount (the layer may sit in /map's shared
+  // MapContainer) nor a new level leaves the old dots on the host map. The geometry is a
+  // dependency because the units effect above rebuilds `units` and `centers` when it changes.
   useEffect(() => {
     const layer = units.current
     if (!layer) return
@@ -190,8 +192,6 @@ export default function BbpBiomassLayer(props: BbpBiomassLayerProps) {
     layer.setStyle(feature =>
       polygonStyle(props.values, (feature as unknown as GeometryFeature).properties.code, { thin, display: props.display, hidden: props.hidden })
     )
-    dots.current?.remove()
-    dots.current = null
     // While the points load, draw no dots rather than dots that jump when they arrive.
     if (props.display !== 'dots' || !props.values || pointsPending) return
     const group = L.layerGroup()
@@ -206,8 +206,10 @@ export default function BbpBiomassLayer(props: BbpBiomassLayerProps) {
       dot.addTo(group)
     })
     group.addTo(map)
-    dots.current = group
-  }, [map, renderer, props.values, props.display, props.hidden, thin, anchors, pointsPending])
+    return () => {
+      group.remove()
+    }
+  }, [map, renderer, props.geometry, props.values, props.display, props.hidden, thin, anchors, pointsPending])
 
   // State lines on top, for orientation (ink hairline).
   useEffect(() => {
