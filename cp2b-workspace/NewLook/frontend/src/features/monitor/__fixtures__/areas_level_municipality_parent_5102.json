@@ -1,0 +1,153 @@
+{
+  "release_id": 4,
+  "release_label": "SYNTHETIC B, Brazil (test data, not real)",
+  "areas": [
+    {
+      "level": "municipality",
+      "code": "5101258",
+      "name": "Araputanga",
+      "uf": "MT",
+      "rgint": "5102"
+    },
+    {
+      "level": "municipality",
+      "code": "5102504",
+      "name": "Cáceres",
+      "uf": "MT",
+      "rgint": "5102"
+    },
+    {
+      "level": "municipality",
+      "code": "5102686",
+      "name": "Campos de Júlio",
+      "uf": "MT",
+      "rgint": "5102"
+    },
+    {
+      "level": "municipality",
+      "code": "5103304",
+      "name": "Comodoro",
+      "uf": "MT",
+      "rgint": "5102"
+    },
+    {
+      "level": "municipality",
+      "code": "5103361",
+      "name": "Conquista D'Oeste",
+      "uf": "MT",
+      "rgint": "5102"
+    },
+    {
+      "level": "municipality",
+      "code": "5103437",
+      "name": "Curvelândia",
+      "uf": "MT",
+      "rgint": "5102"
+    },
+    {
+      "level": "municipality",
+      "code": "5103809",
+      "name": "Figueirópolis D'Oeste",
+      "uf": "MT",
+      "rgint": "5102"
+    },
+    {
+      "level": "municipality",
+      "code": "5103957",
+      "name": "Glória D'Oeste",
+      "uf": "MT",
+      "rgint": "5102"
+    },
+    {
+      "level": "municipality",
+      "code": "5104500",
+      "name": "Indiavaí",
+      "uf": "MT",
+      "rgint": "5102"
+    },
+    {
+      "level": "municipality",
+      "code": "5105002",
+      "name": "Jauru",
+      "uf": "MT",
+      "rgint": "5102"
+    },
+    {
+      "level": "municipality",
+      "code": "5105234",
+      "name": "Lambari D'Oeste",
+      "uf": "MT",
+      "rgint": "5102"
+    },
+    {
+      "level": "municipality",
+      "code": "5105507",
+      "name": "Vila Bela da Santíssima Trindade",
+      "uf": "MT",
+      "rgint": "5102"
+    },
+    {
+      "level": "municipality",
+      "code": "5105622",
+      "name": "Mirassol d'Oeste",
+      "uf": "MT",
+      "rgint": "5102"
+    },
+    {
+      "level": "municipality",
+      "code": "5106182",
+      "name": "Nova Lacerda",
+      "uf": "MT",
+      "rgint": "5102"
+    },
+    {
+      "level": "municipality",
+      "code": "5106752",
+      "name": "Pontes e Lacerda",
+      "uf": "MT",
+      "rgint": "5102"
+    },
+    {
+      "level": "municipality",
+      "code": "5106828",
+      "name": "Porto Esperidião",
+      "uf": "MT",
+      "rgint": "5102"
+    },
+    {
+      "level": "municipality",
+      "code": "5107107",
+      "name": "São José dos Quatro Marcos",
+      "uf": "MT",
+      "rgint": "5102"
+    },
+    {
+      "level": "municipality",
+      "code": "5107156",
+      "name": "Reserva do Cabaçal",
+      "uf": "MT",
+      "rgint": "5102"
+    },
+    {
+      "level": "municipality",
+      "code": "5107206",
+      "name": "Rio Branco",
+      "uf": "MT",
+      "rgint": "5102"
+    },
+    {
+      "level": "municipality",
+      "code": "5107750",
+      "name": "Salto do Céu",
+      "uf": "MT",
+      "rgint": "5102"
+    },
+    {
+      "level": "municipality",
+      "code": "5108352",
+      "name": "Vale de São Domingos",
+      "uf": "MT",
+      "rgint": "5102"
+    }
+  ]
+}

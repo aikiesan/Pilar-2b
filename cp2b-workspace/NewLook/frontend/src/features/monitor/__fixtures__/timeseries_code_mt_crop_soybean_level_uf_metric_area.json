@@ -1,0 +1,201 @@
+{
+  "release_id": 4,
+  "release_label": "SYNTHETIC B, Brazil (test data, not real)",
+  "crop": "soybean",
+  "level": "uf",
+  "code": "MT",
+  "metric": "area",
+  "unit": "ha",
+  "spatial_unit": "uf",
+  "series": [
+    {
+      "source": "mapbiomas",
+      "rule": "sum_of_amc",
+      "label_key": "observed",
+      "points": [
+        {
+          "year": 2018,
+          "value": 7482207.813440349,
+          "min": null,
+          "max": null,
+          "preliminary": false,
+          "flag": null
+        },
+        {
+          "year": 2019,
+          "value": 7152178.6746159885,
+          "min": null,
+          "max": null,
+          "preliminary": false,
+          "flag": null
+        },
+        {
+          "year": 2020,
+          "value": 7449776.223936449,
+          "min": null,
+          "max": null,
+          "preliminary": false,
+          "flag": null
+        },
+        {
+          "year": 2021,
+          "value": 6970746.220659095,
+          "min": null,
+          "max": null,
+          "preliminary": false,
+          "flag": null
+        },
+        {
+          "year": 2022,
+          "value": 8045992.1193903955,
+          "min": null,
+          "max": null,
+          "preliminary": false,
+          "flag": null
+        },
+        {
+          "year": 2023,
+          "value": 7391270.931422628,
+          "min": null,
+          "max": null,
+          "preliminary": false,
+          "flag": null
+        },
+        {
+          "year": 2024,
+          "value": 6794429.856688777,
+          "min": null,
+          "max": null,
+          "preliminary": false,
+          "flag": null
+        },
+        {
+          "year": 2025,
+          "value": 6991840.996154575,
+          "min": null,
+          "max": null,
+          "preliminary": false,
+          "flag": null
+        }
+      ]
+    },
+    {
+      "source": "pam",
+      "rule": "sum_of_amc",
+      "label_key": "declared",
+      "points": [
+        {
+          "year": 2018,
+          "value": 7010118.221571164,
+          "min": null,
+          "max": null,
+          "preliminary": false,
+          "flag": null
+        },
+        {
+          "year": 2019,
+          "value": 7103110.247204773,
+          "min": null,
+          "max": null,
+          "preliminary": false,
+          "flag": null
+        },
+        {
+          "year": 2020,
+          "value": 6749618.60785488,
+          "min": null,
+          "max": null,
+          "preliminary": false,
+          "flag": null
+        },
+        {
+          "year": 2021,
+          "value": 6908108.978104841,
+          "min": null,
+          "max": null,
+          "preliminary": false,
+          "flag": null
+        },
+        {
+          "year": 2022,
+          "value": 7497978.220922892,
+          "min": null,
+          "max": null,
+          "preliminary": false,
+          "flag": null
+        },
+        {
+          "year": 2023,
+          "value": 7415157.909400092,
+          "min": null,
+          "max": null,
+          "preliminary": false,
+          "flag": null
+        },
+        {
+          "year": 2024,
+          "value": 7062496.138374385,
+          "min": null,
+          "max": null,
+          "preliminary": false,
+          "flag": null
+        },
+        {
+          "year": 2025,
+          "value": 6813899.070944068,
+          "min": null,
+          "max": null,
+          "preliminary": true,
+          "flag": null
+        }
+      ]
+    }
+  ],
+  "harvested": null,
+  "ratio": {
+    "unit": "1",
+    "rule": "obs_over_dec",
+    "points": [
+      {
+        "year": 2018,
+        "value": 1.0673440271544203,
+        "preliminary": false
+      },
+      {
+        "year": 2019,
+        "value": 1.0069080199663978,
+        "preliminary": false
+      },
+      {
+        "year": 2020,
+        "value": 1.1037329154075104,
+        "preliminary": false
+      },
+      {
+        "year": 2021,
+        "value": 1.0090672053311234,
+        "preliminary": false
+      },
+      {
+        "year": 2022,
+        "value": 1.0730882222274647,
+        "preliminary": false
+      },
+      {
+        "year": 2023,
+        "value": 0.9967786285512298,
+        "preliminary": false
+      },
+      {
+        "year": 2024,
+        "value": 0.9620436915739948,
+        "preliminary": false
+      },
+      {
+        "year": 2025,
+        "value": 1.026114552528271,
+        "preliminary": true
+      }
+    ]
+  }
+}

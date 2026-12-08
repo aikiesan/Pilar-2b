@@ -1,0 +1,419 @@
+{
+  "release_id": 4,
+  "release_label": "SYNTHETIC B, Brazil (test data, not real)",
+  "cells": [
+    {
+      "crop": "soybean",
+      "source_key": "mapbiomas_area",
+      "available": true,
+      "years": [
+        2018,
+        2025
+      ],
+      "modelled": false,
+      "note_key": null
+    },
+    {
+      "crop": "soybean",
+      "source_key": "pam_planted",
+      "available": true,
+      "years": [
+        2018,
+        2025
+      ],
+      "modelled": false,
+      "note_key": null
+    },
+    {
+      "crop": "soybean",
+      "source_key": "pam_harvested",
+      "available": true,
+      "years": [
+        2018,
+        2025
+      ],
+      "modelled": false,
+      "note_key": null
+    },
+    {
+      "crop": "soybean",
+      "source_key": "pam_production",
+      "available": true,
+      "years": [
+        2018,
+        2025
+      ],
+      "modelled": false,
+      "note_key": null
+    },
+    {
+      "crop": "soybean",
+      "source_key": "residue",
+      "available": false,
+      "years": null,
+      "modelled": false,
+      "note_key": "not_in_release"
+    },
+    {
+      "crop": "sugarcane",
+      "source_key": "mapbiomas_area",
+      "available": true,
+      "years": [
+        2018,
+        2025
+      ],
+      "modelled": false,
+      "note_key": null
+    },
+    {
+      "crop": "sugarcane",
+      "source_key": "pam_planted",
+      "available": true,
+      "years": [
+        2018,
+        2025
+      ],
+      "modelled": false,
+      "note_key": null
+    },
+    {
+      "crop": "sugarcane",
+      "source_key": "pam_harvested",
+      "available": true,
+      "years": [
+        2018,
+        2025
+      ],
+      "modelled": false,
+      "note_key": null
+    },
+    {
+      "crop": "sugarcane",
+      "source_key": "pam_production",
+      "available": true,
+      "years": [
+        2018,
+        2025
+      ],
+      "modelled": false,
+      "note_key": null
+    },
+    {
+      "crop": "sugarcane",
+      "source_key": "residue",
+      "available": false,
+      "years": null,
+      "modelled": false,
+      "note_key": "not_in_release"
+    },
+    {
+      "crop": "corn_2nd",
+      "source_key": "mapbiomas_area",
+      "available": true,
+      "years": [
+        2018,
+        2025
+      ],
+      "modelled": false,
+      "note_key": "ends_2024_second_crop_raster"
+    },
+    {
+      "crop": "corn_2nd",
+      "source_key": "pam_planted",
+      "available": true,
+      "years": [
+        2018,
+        2025
+      ],
+      "modelled": false,
+      "note_key": null
+    },
+    {
+      "crop": "corn_2nd",
+      "source_key": "pam_harvested",
+      "available": true,
+      "years": [
+        2018,
+        2025
+      ],
+      "modelled": false,
+      "note_key": null
+    },
+    {
+      "crop": "corn_2nd",
+      "source_key": "pam_production",
+      "available": true,
+      "years": [
+        2018,
+        2025
+      ],
+      "modelled": false,
+      "note_key": null
+    },
+    {
+      "crop": "corn_2nd",
+      "source_key": "residue",
+      "available": false,
+      "years": null,
+      "modelled": false,
+      "note_key": "not_in_release"
+    },
+    {
+      "crop": "corn_1st",
+      "source_key": "mapbiomas_area",
+      "available": false,
+      "years": null,
+      "modelled": false,
+      "note_key": "no_class"
+    },
+    {
+      "crop": "corn_1st",
+      "source_key": "pam_planted",
+      "available": true,
+      "years": [
+        2018,
+        2025
+      ],
+      "modelled": false,
+      "note_key": null
+    },
+    {
+      "crop": "corn_1st",
+      "source_key": "pam_harvested",
+      "available": true,
+      "years": [
+        2018,
+        2025
+      ],
+      "modelled": false,
+      "note_key": null
+    },
+    {
+      "crop": "corn_1st",
+      "source_key": "pam_production",
+      "available": true,
+      "years": [
+        2018,
+        2025
+      ],
+      "modelled": false,
+      "note_key": null
+    },
+    {
+      "crop": "corn_1st",
+      "source_key": "residue",
+      "available": false,
+      "years": null,
+      "modelled": false,
+      "note_key": "not_in_release"
+    },
+    {
+      "crop": "cotton",
+      "source_key": "mapbiomas_area",
+      "available": true,
+      "years": [
+        2018,
+        2025
+      ],
+      "modelled": false,
+      "note_key": null
+    },
+    {
+      "crop": "cotton",
+      "source_key": "pam_planted",
+      "available": true,
+      "years": [
+        2018,
+        2025
+      ],
+      "modelled": false,
+      "note_key": null
+    },
+    {
+      "crop": "cotton",
+      "source_key": "pam_harvested",
+      "available": true,
+      "years": [
+        2018,
+        2025
+      ],
+      "modelled": false,
+      "note_key": null
+    },
+    {
+      "crop": "cotton",
+      "source_key": "pam_production",
+      "available": true,
+      "years": [
+        2018,
+        2025
+      ],
+      "modelled": false,
+      "note_key": null
+    },
+    {
+      "crop": "cotton",
+      "source_key": "residue",
+      "available": false,
+      "years": null,
+      "modelled": false,
+      "note_key": "no_residue_ratio"
+    },
+    {
+      "crop": "coffee",
+      "source_key": "mapbiomas_area",
+      "available": true,
+      "years": [
+        2018,
+        2025
+      ],
+      "modelled": false,
+      "note_key": null
+    },
+    {
+      "crop": "coffee",
+      "source_key": "pam_planted",
+      "available": true,
+      "years": [
+        2018,
+        2025
+      ],
+      "modelled": false,
+      "note_key": null
+    },
+    {
+      "crop": "coffee",
+      "source_key": "pam_harvested",
+      "available": true,
+      "years": [
+        2018,
+        2025
+      ],
+      "modelled": false,
+      "note_key": null
+    },
+    {
+      "crop": "coffee",
+      "source_key": "pam_production",
+      "available": true,
+      "years": [
+        2018,
+        2025
+      ],
+      "modelled": false,
+      "note_key": null
+    },
+    {
+      "crop": "coffee",
+      "source_key": "residue",
+      "available": false,
+      "years": null,
+      "modelled": false,
+      "note_key": "not_in_release"
+    },
+    {
+      "crop": "citrus",
+      "source_key": "mapbiomas_area",
+      "available": true,
+      "years": [
+        2018,
+        2025
+      ],
+      "modelled": false,
+      "note_key": null
+    },
+    {
+      "crop": "citrus",
+      "source_key": "pam_planted",
+      "available": true,
+      "years": [
+        2018,
+        2025
+      ],
+      "modelled": false,
+      "note_key": null
+    },
+    {
+      "crop": "citrus",
+      "source_key": "pam_harvested",
+      "available": true,
+      "years": [
+        2018,
+        2025
+      ],
+      "modelled": false,
+      "note_key": null
+    },
+    {
+      "crop": "citrus",
+      "source_key": "pam_production",
+      "available": true,
+      "years": [
+        2018,
+        2025
+      ],
+      "modelled": false,
+      "note_key": null
+    },
+    {
+      "crop": "citrus",
+      "source_key": "residue",
+      "available": false,
+      "years": null,
+      "modelled": false,
+      "note_key": "not_in_release"
+    },
+    {
+      "crop": "rice",
+      "source_key": "mapbiomas_area",
+      "available": true,
+      "years": [
+        2018,
+        2025
+      ],
+      "modelled": false,
+      "note_key": null
+    },
+    {
+      "crop": "rice",
+      "source_key": "pam_planted",
+      "available": true,
+      "years": [
+        2018,
+        2025
+      ],
+      "modelled": false,
+      "note_key": null
+    },
+    {
+      "crop": "rice",
+      "source_key": "pam_harvested",
+      "available": true,
+      "years": [
+        2018,
+        2025
+      ],
+      "modelled": false,
+      "note_key": null
+    },
+    {
+      "crop": "rice",
+      "source_key": "pam_production",
+      "available": true,
+      "years": [
+        2018,
+        2025
+      ],
+      "modelled": false,
+      "note_key": null
+    },
+    {
+      "crop": "rice",
+      "source_key": "residue",
+      "available": false,
+      "years": null,
+      "modelled": false,
+      "note_key": "no_residue_ratio"
+    }
+  ]
+}

@@ -1,0 +1,804 @@
+{
+  "release_id": 4,
+  "release_label": "SYNTHETIC B, Brazil (test data, not real)",
+  "areas": [
+    {
+      "level": "rgint",
+      "code": "1101",
+      "name": "Porto Velho",
+      "uf": "RO"
+    },
+    {
+      "level": "rgint",
+      "code": "1102",
+      "name": "Ji-Paraná",
+      "uf": "RO"
+    },
+    {
+      "level": "rgint",
+      "code": "1201",
+      "name": "Rio Branco",
+      "uf": "AC"
+    },
+    {
+      "level": "rgint",
+      "code": "1202",
+      "name": "Cruzeiro do Sul",
+      "uf": "AC"
+    },
+    {
+      "level": "rgint",
+      "code": "1301",
+      "name": "Manaus",
+      "uf": "AM"
+    },
+    {
+      "level": "rgint",
+      "code": "1302",
+      "name": "Tefé",
+      "uf": "AM"
+    },
+    {
+      "level": "rgint",
+      "code": "1303",
+      "name": "Lábrea",
+      "uf": "AM"
+    },
+    {
+      "level": "rgint",
+      "code": "1304",
+      "name": "Parintins",
+      "uf": "AM"
+    },
+    {
+      "level": "rgint",
+      "code": "1401",
+      "name": "Boa Vista",
+      "uf": "RR"
+    },
+    {
+      "level": "rgint",
+      "code": "1402",
+      "name": "Rorainópolis - Caracaraí",
+      "uf": "RR"
+    },
+    {
+      "level": "rgint",
+      "code": "1501",
+      "name": "Belém",
+      "uf": "PA"
+    },
+    {
+      "level": "rgint",
+      "code": "1502",
+      "name": "Castanhal",
+      "uf": "PA"
+    },
+    {
+      "level": "rgint",
+      "code": "1503",
+      "name": "Marabá",
+      "uf": "PA"
+    },
+    {
+      "level": "rgint",
+      "code": "1504",
+      "name": "Redenção",
+      "uf": "PA"
+    },
+    {
+      "level": "rgint",
+      "code": "1505",
+      "name": "Santarém",
+      "uf": "PA"
+    },
+    {
+      "level": "rgint",
+      "code": "1506",
+      "name": "Altamira",
+      "uf": "PA"
+    },
+    {
+      "level": "rgint",
+      "code": "1507",
+      "name": "Breves",
+      "uf": "PA"
+    },
+    {
+      "level": "rgint",
+      "code": "1601",
+      "name": "Macapá",
+      "uf": "AP"
+    },
+    {
+      "level": "rgint",
+      "code": "1602",
+      "name": "Oiapoque - Porto Grande",
+      "uf": "AP"
+    },
+    {
+      "level": "rgint",
+      "code": "1701",
+      "name": "Palmas",
+      "uf": "TO"
+    },
+    {
+      "level": "rgint",
+      "code": "1702",
+      "name": "Araguaína",
+      "uf": "TO"
+    },
+    {
+      "level": "rgint",
+      "code": "1703",
+      "name": "Gurupi",
+      "uf": "TO"
+    },
+    {
+      "level": "rgint",
+      "code": "2101",
+      "name": "São Luís",
+      "uf": "MA"
+    },
+    {
+      "level": "rgint",
+      "code": "2102",
+      "name": "Santa Inês - Bacabal",
+      "uf": "MA"
+    },
+    {
+      "level": "rgint",
+      "code": "2103",
+      "name": "Caxias",
+      "uf": "MA"
+    },
+    {
+      "level": "rgint",
+      "code": "2104",
+      "name": "Presidente Dutra",
+      "uf": "MA"
+    },
+    {
+      "level": "rgint",
+      "code": "2105",
+      "name": "Imperatriz",
+      "uf": "MA"
+    },
+    {
+      "level": "rgint",
+      "code": "2201",
+      "name": "Teresina",
+      "uf": "PI"
+    },
+    {
+      "level": "rgint",
+      "code": "2202",
+      "name": "Parnaíba",
+      "uf": "PI"
+    },
+    {
+      "level": "rgint",
+      "code": "2203",
+      "name": "Picos",
+      "uf": "PI"
+    },
+    {
+      "level": "rgint",
+      "code": "2204",
+      "name": "São Raimundo Nonato",
+      "uf": "PI"
+    },
+    {
+      "level": "rgint",
+      "code": "2205",
+      "name": "Corrente - Bom Jesus",
+      "uf": "PI"
+    },
+    {
+      "level": "rgint",
+      "code": "2206",
+      "name": "Floriano",
+      "uf": "PI"
+    },
+    {
+      "level": "rgint",
+      "code": "2301",
+      "name": "Fortaleza",
+      "uf": "CE"
+    },
+    {
+      "level": "rgint",
+      "code": "2302",
+      "name": "Quixadá",
+      "uf": "CE"
+    },
+    {
+      "level": "rgint",
+      "code": "2303",
+      "name": "Iguatu",
+      "uf": "CE"
+    },
+    {
+      "level": "rgint",
+      "code": "2304",
+      "name": "Juazeiro do Norte",
+      "uf": "CE"
+    },
+    {
+      "level": "rgint",
+      "code": "2305",
+      "name": "Crateús",
+      "uf": "CE"
+    },
+    {
+      "level": "rgint",
+      "code": "2306",
+      "name": "Sobral",
+      "uf": "CE"
+    },
+    {
+      "level": "rgint",
+      "code": "2401",
+      "name": "Natal",
+      "uf": "RN"
+    },
+    {
+      "level": "rgint",
+      "code": "2402",
+      "name": "Caicó",
+      "uf": "RN"
+    },
+    {
+      "level": "rgint",
+      "code": "2403",
+      "name": "Mossoró",
+      "uf": "RN"
+    },
+    {
+      "level": "rgint",
+      "code": "2501",
+      "name": "João Pessoa",
+      "uf": "PB"
+    },
+    {
+      "level": "rgint",
+      "code": "2502",
+      "name": "Campina Grande",
+      "uf": "PB"
+    },
+    {
+      "level": "rgint",
+      "code": "2503",
+      "name": "Patos",
+      "uf": "PB"
+    },
+    {
+      "level": "rgint",
+      "code": "2504",
+      "name": "Sousa - Cajazeiras",
+      "uf": "PB"
+    },
+    {
+      "level": "rgint",
+      "code": "2601",
+      "name": "Recife",
+      "uf": "PE"
+    },
+    {
+      "level": "rgint",
+      "code": "2602",
+      "name": "Caruaru",
+      "uf": "PE"
+    },
+    {
+      "level": "rgint",
+      "code": "2603",
+      "name": "Serra Talhada",
+      "uf": "PE"
+    },
+    {
+      "level": "rgint",
+      "code": "2604",
+      "name": "Petrolina",
+      "uf": "PE"
+    },
+    {
+      "level": "rgint",
+      "code": "2701",
+      "name": "Maceió",
+      "uf": "AL"
+    },
+    {
+      "level": "rgint",
+      "code": "2702",
+      "name": "Arapiraca",
+      "uf": "AL"
+    },
+    {
+      "level": "rgint",
+      "code": "2801",
+      "name": "Aracaju",
+      "uf": "SE"
+    },
+    {
+      "level": "rgint",
+      "code": "2802",
+      "name": "Itabaiana",
+      "uf": "SE"
+    },
+    {
+      "level": "rgint",
+      "code": "2901",
+      "name": "Salvador",
+      "uf": "BA"
+    },
+    {
+      "level": "rgint",
+      "code": "2902",
+      "name": "Santo Antônio de Jesus",
+      "uf": "BA"
+    },
+    {
+      "level": "rgint",
+      "code": "2903",
+      "name": "Ilhéus - Itabuna",
+      "uf": "BA"
+    },
+    {
+      "level": "rgint",
+      "code": "2904",
+      "name": "Vitória da Conquista",
+      "uf": "BA"
+    },
+    {
+      "level": "rgint",
+      "code": "2905",
+      "name": "Guanambi",
+      "uf": "BA"
+    },
+    {
+      "level": "rgint",
+      "code": "2906",
+      "name": "Barreiras",
+      "uf": "BA"
+    },
+    {
+      "level": "rgint",
+      "code": "2907",
+      "name": "Irecê",
+      "uf": "BA"
+    },
+    {
+      "level": "rgint",
+      "code": "2908",
+      "name": "Juazeiro",
+      "uf": "BA"
+    },
+    {
+      "level": "rgint",
+      "code": "2909",
+      "name": "Paulo Afonso",
+      "uf": "BA"
+    },
+    {
+      "level": "rgint",
+      "code": "2910",
+      "name": "Feira de Santana",
+      "uf": "BA"
+    },
+    {
+      "level": "rgint",
+      "code": "3101",
+      "name": "Belo Horizonte",
+      "uf": "MG"
+    },
+    {
+      "level": "rgint",
+      "code": "3102",
+      "name": "Montes Claros",
+      "uf": "MG"
+    },
+    {
+      "level": "rgint",
+      "code": "3103",
+      "name": "Teófilo Otoni",
+      "uf": "MG"
+    },
+    {
+      "level": "rgint",
+      "code": "3104",
+      "name": "Governador Valadares",
+      "uf": "MG"
+    },
+    {
+      "level": "rgint",
+      "code": "3105",
+      "name": "Ipatinga",
+      "uf": "MG"
+    },
+    {
+      "level": "rgint",
+      "code": "3106",
+      "name": "Juíz de Fora",
+      "uf": "MG"
+    },
+    {
+      "level": "rgint",
+      "code": "3107",
+      "name": "Barbacena",
+      "uf": "MG"
+    },
+    {
+      "level": "rgint",
+      "code": "3108",
+      "name": "Varginha",
+      "uf": "MG"
+    },
+    {
+      "level": "rgint",
+      "code": "3109",
+      "name": "Pouso Alegre",
+      "uf": "MG"
+    },
+    {
+      "level": "rgint",
+      "code": "3110",
+      "name": "Uberaba",
+      "uf": "MG"
+    },
+    {
+      "level": "rgint",
+      "code": "3111",
+      "name": "Uberlândia",
+      "uf": "MG"
+    },
+    {
+      "level": "rgint",
+      "code": "3112",
+      "name": "Patos de Minas",
+      "uf": "MG"
+    },
+    {
+      "level": "rgint",
+      "code": "3113",
+      "name": "Divinópolis",
+      "uf": "MG"
+    },
+    {
+      "level": "rgint",
+      "code": "3201",
+      "name": "Vitória",
+      "uf": "ES"
+    },
+    {
+      "level": "rgint",
+      "code": "3202",
+      "name": "São Mateus",
+      "uf": "ES"
+    },
+    {
+      "level": "rgint",
+      "code": "3203",
+      "name": "Colatina",
+      "uf": "ES"
+    },
+    {
+      "level": "rgint",
+      "code": "3204",
+      "name": "Cachoeiro do Itapemirim",
+      "uf": "ES"
+    },
+    {
+      "level": "rgint",
+      "code": "3301",
+      "name": "Rio de Janeiro",
+      "uf": "RJ"
+    },
+    {
+      "level": "rgint",
+      "code": "3302",
+      "name": "Volta Redonda - Barra Mansa",
+      "uf": "RJ"
+    },
+    {
+      "level": "rgint",
+      "code": "3303",
+      "name": "Petrópolis",
+      "uf": "RJ"
+    },
+    {
+      "level": "rgint",
+      "code": "3304",
+      "name": "Campos dos Goytacazes",
+      "uf": "RJ"
+    },
+    {
+      "level": "rgint",
+      "code": "3305",
+      "name": "Macaé - Rio das Ostras - Cabo Frio",
+      "uf": "RJ"
+    },
+    {
+      "level": "rgint",
+      "code": "3501",
+      "name": "São Paulo",
+      "uf": "SP"
+    },
+    {
+      "level": "rgint",
+      "code": "3502",
+      "name": "Sorocaba",
+      "uf": "SP"
+    },
+    {
+      "level": "rgint",
+      "code": "3503",
+      "name": "Bauru",
+      "uf": "SP"
+    },
+    {
+      "level": "rgint",
+      "code": "3504",
+      "name": "Marília",
+      "uf": "SP"
+    },
+    {
+      "level": "rgint",
+      "code": "3505",
+      "name": "Presidente Prudente",
+      "uf": "SP"
+    },
+    {
+      "level": "rgint",
+      "code": "3506",
+      "name": "Araçatuba",
+      "uf": "SP"
+    },
+    {
+      "level": "rgint",
+      "code": "3507",
+      "name": "São José do Rio Preto",
+      "uf": "SP"
+    },
+    {
+      "level": "rgint",
+      "code": "3508",
+      "name": "Ribeirão Preto",
+      "uf": "SP"
+    },
+    {
+      "level": "rgint",
+      "code": "3509",
+      "name": "Araraquara",
+      "uf": "SP"
+    },
+    {
+      "level": "rgint",
+      "code": "3510",
+      "name": "Campinas",
+      "uf": "SP"
+    },
+    {
+      "level": "rgint",
+      "code": "3511",
+      "name": "São José dos Campos",
+      "uf": "SP"
+    },
+    {
+      "level": "rgint",
+      "code": "4101",
+      "name": "Curitiba",
+      "uf": "PR"
+    },
+    {
+      "level": "rgint",
+      "code": "4102",
+      "name": "Guarapuava",
+      "uf": "PR"
+    },
+    {
+      "level": "rgint",
+      "code": "4103",
+      "name": "Cascavel",
+      "uf": "PR"
+    },
+    {
+      "level": "rgint",
+      "code": "4104",
+      "name": "Maringá",
+      "uf": "PR"
+    },
+    {
+      "level": "rgint",
+      "code": "4105",
+      "name": "Londrina",
+      "uf": "PR"
+    },
+    {
+      "level": "rgint",
+      "code": "4106",
+      "name": "Ponta Grossa",
+      "uf": "PR"
+    },
+    {
+      "level": "rgint",
+      "code": "4201",
+      "name": "Florianópolis",
+      "uf": "SC"
+    },
+    {
+      "level": "rgint",
+      "code": "4202",
+      "name": "Criciúma",
+      "uf": "SC"
+    },
+    {
+      "level": "rgint",
+      "code": "4203",
+      "name": "Lages",
+      "uf": "SC"
+    },
+    {
+      "level": "rgint",
+      "code": "4204",
+      "name": "Chapecó",
+      "uf": "SC"
+    },
+    {
+      "level": "rgint",
+      "code": "4205",
+      "name": "Caçador",
+      "uf": "SC"
+    },
+    {
+      "level": "rgint",
+      "code": "4206",
+      "name": "Joinville",
+      "uf": "SC"
+    },
+    {
+      "level": "rgint",
+      "code": "4207",
+      "name": "Blumenau",
+      "uf": "SC"
+    },
+    {
+      "level": "rgint",
+      "code": "4301",
+      "name": "Porto Alegre",
+      "uf": "RS"
+    },
+    {
+      "level": "rgint",
+      "code": "4302",
+      "name": "Pelotas",
+      "uf": "RS"
+    },
+    {
+      "level": "rgint",
+      "code": "4303",
+      "name": "Santa Maria",
+      "uf": "RS"
+    },
+    {
+      "level": "rgint",
+      "code": "4304",
+      "name": "Uruguaiana",
+      "uf": "RS"
+    },
+    {
+      "level": "rgint",
+      "code": "4305",
+      "name": "Ijuí",
+      "uf": "RS"
+    },
+    {
+      "level": "rgint",
+      "code": "4306",
+      "name": "Passo Fundo",
+      "uf": "RS"
+    },
+    {
+      "level": "rgint",
+      "code": "4307",
+      "name": "Caxias do Sul",
+      "uf": "RS"
+    },
+    {
+      "level": "rgint",
+      "code": "4308",
+      "name": "Santa Cruz do Sul - Lajeado",
+      "uf": "RS"
+    },
+    {
+      "level": "rgint",
+      "code": "5001",
+      "name": "Campo Grande",
+      "uf": "MS"
+    },
+    {
+      "level": "rgint",
+      "code": "5002",
+      "name": "Dourados",
+      "uf": "MS"
+    },
+    {
+      "level": "rgint",
+      "code": "5003",
+      "name": "Corumbá",
+      "uf": "MS"
+    },
+    {
+      "level": "rgint",
+      "code": "5101",
+      "name": "Cuiabá",
+      "uf": "MT"
+    },
+    {
+      "level": "rgint",
+      "code": "5102",
+      "name": "Cáceres",
+      "uf": "MT"
+    },
+    {
+      "level": "rgint",
+      "code": "5103",
+      "name": "Sinop",
+      "uf": "MT"
+    },
+    {
+      "level": "rgint",
+      "code": "5104",
+      "name": "Barra do Garças",
+      "uf": "MT"
+    },
+    {
+      "level": "rgint",
+      "code": "5105",
+      "name": "Rondonópolis",
+      "uf": "MT"
+    },
+    {
+      "level": "rgint",
+      "code": "5201",
+      "name": "Goiânia",
+      "uf": "GO"
+    },
+    {
+      "level": "rgint",
+      "code": "5202",
+      "name": "Itumbiara",
+      "uf": "GO"
+    },
+    {
+      "level": "rgint",
+      "code": "5203",
+      "name": "Rio Verde",
+      "uf": "GO"
+    },
+    {
+      "level": "rgint",
+      "code": "5204",
+      "name": "São Luís de Montes Belos - Iporá",
+      "uf": "GO"
+    },
+    {
+      "level": "rgint",
+      "code": "5205",
+      "name": "Porangatu - Uruaçu",
+      "uf": "GO"
+    },
+    {
+      "level": "rgint",
+      "code": "5206",
+      "name": "Luziânia - Águas Lindas de Goiás",
+      "uf": "GO"
+    },
+    {
+      "level": "rgint",
+      "code": "5301",
+      "name": "Distrito Federal",
+      "uf": "DF"
+    }
+  ]
+}

@@ -1,0 +1,356 @@
+{
+  "release_id": 4,
+  "release_label": "SYNTHETIC B, Brazil (test data, not real)",
+  "areas": [
+    {
+      "level": "municipality",
+      "code": "1100320",
+      "name": "São Miguel do Guaporé",
+      "uf": "RO",
+      "rgint": "1102"
+    },
+    {
+      "level": "municipality",
+      "code": "1101484",
+      "name": "São Felipe D'Oeste",
+      "uf": "RO",
+      "rgint": "1102"
+    },
+    {
+      "level": "municipality",
+      "code": "1101492",
+      "name": "São Francisco do Guaporé",
+      "uf": "RO",
+      "rgint": "1102"
+    },
+    {
+      "level": "municipality",
+      "code": "1303809",
+      "name": "São Gabriel da Cachoeira",
+      "uf": "AM",
+      "rgint": "1301"
+    },
+    {
+      "level": "municipality",
+      "code": "1303908",
+      "name": "São Paulo de Olivença",
+      "uf": "AM",
+      "rgint": "1302"
+    },
+    {
+      "level": "municipality",
+      "code": "1303957",
+      "name": "São Sebastião do Uatumã",
+      "uf": "AM",
+      "rgint": "1304"
+    },
+    {
+      "level": "municipality",
+      "code": "1400506",
+      "name": "São João da Baliza",
+      "uf": "RR",
+      "rgint": "1402"
+    },
+    {
+      "level": "municipality",
+      "code": "1400605",
+      "name": "São Luiz do Anauá",
+      "uf": "RR",
+      "rgint": "1402"
+    },
+    {
+      "level": "municipality",
+      "code": "1507102",
+      "name": "São Caetano de Odivelas",
+      "uf": "PA",
+      "rgint": "1501"
+    },
+    {
+      "level": "municipality",
+      "code": "1507151",
+      "name": "São Domingos do Araguaia",
+      "uf": "PA",
+      "rgint": "1503"
+    },
+    {
+      "level": "municipality",
+      "code": "1507201",
+      "name": "São Domingos do Capim",
+      "uf": "PA",
+      "rgint": "1502"
+    },
+    {
+      "level": "municipality",
+      "code": "1507300",
+      "name": "São Félix do Xingu",
+      "uf": "PA",
+      "rgint": "1504"
+    },
+    {
+      "level": "municipality",
+      "code": "1507409",
+      "name": "São Francisco do Pará",
+      "uf": "PA",
+      "rgint": "1502"
+    },
+    {
+      "level": "municipality",
+      "code": "1507458",
+      "name": "São Geraldo do Araguaia",
+      "uf": "PA",
+      "rgint": "1503"
+    },
+    {
+      "level": "municipality",
+      "code": "1507466",
+      "name": "São João da Ponta",
+      "uf": "PA",
+      "rgint": "1502"
+    },
+    {
+      "level": "municipality",
+      "code": "1507474",
+      "name": "São João de Pirabas",
+      "uf": "PA",
+      "rgint": "1502"
+    },
+    {
+      "level": "municipality",
+      "code": "1507508",
+      "name": "São João do Araguaia",
+      "uf": "PA",
+      "rgint": "1503"
+    },
+    {
+      "level": "municipality",
+      "code": "1507607",
+      "name": "São Miguel do Guamá",
+      "uf": "PA",
+      "rgint": "1502"
+    },
+    {
+      "level": "municipality",
+      "code": "1507706",
+      "name": "São Sebastião da Boa Vista",
+      "uf": "PA",
+      "rgint": "1507"
+    },
+    {
+      "level": "municipality",
+      "code": "1720101",
+      "name": "São Bento do Tocantins",
+      "uf": "TO",
+      "rgint": "1702"
+    },
+    {
+      "level": "municipality",
+      "code": "1720150",
+      "name": "São Félix do Tocantins",
+      "uf": "TO",
+      "rgint": "1701"
+    },
+    {
+      "level": "municipality",
+      "code": "1720200",
+      "name": "São Miguel do Tocantins",
+      "uf": "TO",
+      "rgint": "1702"
+    },
+    {
+      "level": "municipality",
+      "code": "1720259",
+      "name": "São Salvador do Tocantins",
+      "uf": "TO",
+      "rgint": "1703"
+    },
+    {
+      "level": "municipality",
+      "code": "1720309",
+      "name": "São Sebastião do Tocantins",
+      "uf": "TO",
+      "rgint": "1702"
+    },
+    {
+      "level": "municipality",
+      "code": "1720499",
+      "name": "São Valério",
+      "uf": "TO",
+      "rgint": "1703"
+    },
+    {
+      "level": "municipality",
+      "code": "2110401",
+      "name": "São Benedito do Rio Preto",
+      "uf": "MA",
+      "rgint": "2101"
+    },
+    {
+      "level": "municipality",
+      "code": "2110500",
+      "name": "São Bento",
+      "uf": "MA",
+      "rgint": "2101"
+    },
+    {
+      "level": "municipality",
+      "code": "2110609",
+      "name": "São Bernardo",
+      "uf": "MA",
+      "rgint": "2101"
+    },
+    {
+      "level": "municipality",
+      "code": "2110658",
+      "name": "São Domingos do Azeitão",
+      "uf": "MA",
+      "rgint": "2104"
+    },
+    {
+      "level": "municipality",
+      "code": "2110708",
+      "name": "São Domingos do Maranhão",
+      "uf": "MA",
+      "rgint": "2104"
+    },
+    {
+      "level": "municipality",
+      "code": "2110807",
+      "name": "São Félix de Balsas",
+      "uf": "MA",
+      "rgint": "2105"
+    },
+    {
+      "level": "municipality",
+      "code": "2110856",
+      "name": "São Francisco do Brejão",
+      "uf": "MA",
+      "rgint": "2105"
+    },
+    {
+      "level": "municipality",
+      "code": "2110906",
+      "name": "São Francisco do Maranhão",
+      "uf": "MA",
+      "rgint": "2104"
+    },
+    {
+      "level": "municipality",
+      "code": "2111003",
+      "name": "São João Batista",
+      "uf": "MA",
+      "rgint": "2101"
+    },
+    {
+      "level": "municipality",
+      "code": "2111029",
+      "name": "São João do Carú",
+      "uf": "MA",
+      "rgint": "2102"
+    },
+    {
+      "level": "municipality",
+      "code": "2111052",
+      "name": "São João do Paraíso",
+      "uf": "MA",
+      "rgint": "2105"
+    },
+    {
+      "level": "municipality",
+      "code": "2111078",
+      "name": "São João do Soter",
+      "uf": "MA",
+      "rgint": "2103"
+    },
+    {
+      "level": "municipality",
+      "code": "2111102",
+      "name": "São João dos Patos",
+      "uf": "MA",
+      "rgint": "2104"
+    },
+    {
+      "level": "municipality",
+      "code": "2111201",
+      "name": "São José de Ribamar",
+      "uf": "MA",
+      "rgint": "2101"
+    },
+    {
+      "level": "municipality",
+      "code": "2111250",
+      "name": "São José dos Basílios",
+      "uf": "MA",
+      "rgint": "2104"
+    },
+    {
+      "level": "municipality",
+      "code": "2111300",
+      "name": "São Luís",
+      "uf": "MA",
+      "rgint": "2101"
+    },
+    {
+      "level": "municipality",
+      "code": "2111409",
+      "name": "São Luís Gonzaga do Maranhão",
+      "uf": "MA",
+      "rgint": "2102"
+    },
+    {
+      "level": "municipality",
+      "code": "2111508",
+      "name": "São Mateus do Maranhão",
+      "uf": "MA",
+      "rgint": "2102"
+    },
+    {
+      "level": "municipality",
+      "code": "2111532",
+      "name": "São Pedro da Água Branca",
+      "uf": "MA",
+      "rgint": "2105"
+    },
+    {
+      "level": "municipality",
+      "code": "2111573",
+      "name": "São Pedro dos Crentes",
+      "uf": "MA",
+      "rgint": "2105"
+    },
+    {
+      "level": "municipality",
+      "code": "2111607",
+      "name": "São Raimundo das Mangabeiras",
+      "uf": "MA",
+      "rgint": "2105"
+    },
+    {
+      "level": "municipality",
+      "code": "2111631",
+      "name": "São Raimundo do Doca Bezerra",
+      "uf": "MA",
+      "rgint": "2102"
+    },
+    {
+      "level": "municipality",
+      "code": "2111672",
+      "name": "São Roberto",
+      "uf": "MA",
+      "rgint": "2102"
+    },
+    {
+      "level": "municipality",
+      "code": "2111706",
+      "name": "São Vicente Ferrer",
+      "uf": "MA",
+      "rgint": "2101"
+    },
+    {
+      "level": "municipality",
+      "code": "2209559",
+      "name": "São Braz do Piauí",
+      "uf": "PI",
+      "rgint": "2204"
+    }
+  ]
+}

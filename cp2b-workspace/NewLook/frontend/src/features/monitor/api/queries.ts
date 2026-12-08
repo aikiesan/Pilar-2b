@@ -1,0 +1,102 @@
+/**
+ * TanStack Query hooks, one per route. Every key carries the concrete
+ * release id, resolved from /releases first, so a new current release is a new
+ * key and nothing from an old release is ever shown under a new label.
+ */
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { fetchMonitor, MonitorApiError, type Params, type Route } from './client'
+import type {
+  ChecksResponse,
+  CoverageResponse,
+  CropsResponse,
+  GeometryResponse,
+  MapLevel,
+  MapResponse,
+  MapSource,
+  Metric,
+  ReleasesResponse,
+  TimeseriesResponse,
+} from './types'
+
+export const monitorKeys = {
+  all: ['monitor'] as const,
+  route: (route: Route, release: number | null, params: Params = {}) =>
+    ['monitor', route, release, params] as const,
+}
+
+/** A release's data never changes, and 4xx answers are final. */
+const stable = {
+  staleTime: Infinity,
+  gcTime: 30 * 60 * 1000,
+  retry: (count: number, error: unknown) =>
+    !(error instanceof MonitorApiError && error.status >= 400 && error.status < 500) && count < 2,
+} as const
+
+export function useReleases() {
+  return useQuery({
+    queryKey: monitorKeys.route('releases', null),
+    queryFn: ({ signal }) => fetchMonitor<ReleasesResponse>('releases', {}, { signal }),
+    ...stable,
+  })
+}
+
+function useReleaseQuery<T>(route: Route, release: number | null, params: Params, enabled = true) {
+  return useQuery({
+    queryKey: monitorKeys.route(route, release, params),
+    queryFn: ({ signal }) =>
+      fetchMonitor<T>(route, { ...params, release: release ?? undefined }, { signal, currentReleaseId: release ?? undefined }),
+    enabled: enabled && release !== null,
+    ...stable,
+  })
+}
+
+export const useCrops = (release: number | null) => useReleaseQuery<CropsResponse>('crops', release, {})
+export const useCoverage = (release: number | null) => useReleaseQuery<CoverageResponse>('coverage', release, {})
+export const useChecks = (release: number | null) => useReleaseQuery<ChecksResponse>('checks', release, {})
+
+export function useGeometry(release: number | null, level: MapLevel) {
+  return useQuery({
+    queryKey: monitorKeys.route('geometry', release, { level }),
+    queryFn: ({ signal }) =>
+      fetchMonitor<GeometryResponse>('geometry', { level, release: release ?? undefined }, { signal, currentReleaseId: release ?? undefined }),
+    enabled: release !== null,
+    ...stable,
+    gcTime: Infinity,
+  })
+}
+
+export interface MapRequest {
+  crop: string
+  metric: Metric
+  source: MapSource
+  year: number
+  level: MapLevel
+}
+
+export function useMapValues(release: number | null, request: MapRequest | null) {
+  return useQuery({
+    queryKey: monitorKeys.route('map', release, { ...(request ?? {}) }),
+    queryFn: ({ signal }) =>
+      fetchMonitor<MapResponse>('map', { ...request, release: release ?? undefined }, { signal, currentReleaseId: release ?? undefined }),
+    enabled: release !== null && request !== null,
+    placeholderData: keepPreviousData,
+    ...stable,
+  })
+}
+
+export function useTimeseries(
+  release: number | null,
+  request: { crop: string; level: string; code: string; metric: Metric } | null
+) {
+  return useReleaseQuery<TimeseriesResponse>('timeseries', release, { ...(request ?? {}) }, request !== null)
+}
+
+export interface AreasResponse {
+  release_id: number
+  release_label: string
+  areas: { level: string; code: string; name: string | null; uf?: string; cd_uf?: string; rgint?: string }[]
+}
+
+/** Names of one level's areas (the panel names a municipality's intermediate region). */
+export const useAreas = (release: number | null, level: 'brazil' | 'uf' | 'rgint') =>
+  useReleaseQuery<AreasResponse>('areas', release, { level })

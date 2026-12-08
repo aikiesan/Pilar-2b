@@ -1,0 +1,70 @@
+{
+  "release_id": 4,
+  "release_label": "SYNTHETIC B, Brazil (test data, not real)",
+  "release": {
+    "version": "0.1.0",
+    "git_commit": "64344b0",
+    "loaded_at": "2026-12-08T00:02:52.732329Z",
+    "years": [
+      2008,
+      2025
+    ],
+    "inputs": [
+      {
+        "path": "synthetic/random_seed",
+        "sha256": "synthetic-seed-5",
+        "bytes": 0
+      }
+    ]
+  },
+  "stages": [
+    {
+      "stage": "ingest",
+      "group": "ingest",
+      "pass": 3,
+      "warn": 1,
+      "error": 0
+    },
+    {
+      "stage": "harmonise",
+      "group": "harmonise",
+      "pass": 3,
+      "warn": 0,
+      "error": 0
+    },
+    {
+      "stage": "reconcile",
+      "group": "reconcile",
+      "pass": 3,
+      "warn": 2,
+      "error": 0
+    },
+    {
+      "stage": "inventory",
+      "group": "inventory",
+      "pass": 3,
+      "warn": 0,
+      "error": 0
+    }
+  ],
+  "findings": [
+    {
+      "stage": "ingest",
+      "name": "ingest_synthetic_warn_0",
+      "severity": "warn",
+      "detail": null
+    },
+    {
+      "stage": "reconcile",
+      "name": "reconcile_synthetic_warn_0",
+      "severity": "warn",
+      "detail": null
+    },
+    {
+      "stage": "reconcile",
+      "name": "reconcile_synthetic_warn_1",
+      "severity": "warn",
+      "detail": null
+    }
+  ]
+}

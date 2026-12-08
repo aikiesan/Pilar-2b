@@ -1,0 +1,35 @@
+{
+  "release_id": 4,
+  "release_label": "SYNTHETIC B, Brazil (test data, not real)",
+  "crop": "corn_1st",
+  "level": "municipality",
+  "code": "5102504",
+  "metric": "area",
+  "unit": "ha",
+  "spatial_unit": "municipality",
+  "series": [
+    {
+      "source": "mapbiomas",
+      "rule": "mapbiomas_zonal_sum",
+      "label_key": "observed",
+      "points": [],
+      "unavailable": "no_class"
+    },
+    {
+      "source": "pam",
+      "rule": "pam_declared",
+      "label_key": "declared",
+      "points": []
+    }
+  ],
+  "harvested": {
+    "source": "pam",
+    "rule": "pam_declared",
+    "points": []
+  },
+  "ratio": {
+    "unit": "1",
+    "rule": "obs_over_dec",
+    "points": []
+  }
+}
