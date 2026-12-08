@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Query
+from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse
 
 from app.core.database import get_db
@@ -88,7 +89,9 @@ async def get_intermediate_regions_geojson(
                 props = dict(feature.get("properties", {}))
                 code = _normalize_code(props.get("cd_rgint") or props.get("cd_rgint_str"))
                 db_row = code_to_row.get(code, {})
-                props.update({k: v for k, v in db_row.items() if k != "ibge_code"})
+                props.update(
+                    {k: v for k, v in jsonable_encoder(db_row).items() if k != "ibge_code"}
+                )
                 enriched.append({**feature, "properties": props})
             features = enriched
         except Exception as exc:

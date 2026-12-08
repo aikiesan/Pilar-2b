@@ -51,6 +51,7 @@ from typing import Any, Callable
 
 from fastapi import Request, Response
 
+from app.core.json_default import json_default
 from app.core.log_sanitizer import log_safe
 
 logger = logging.getLogger(__name__)
@@ -124,7 +125,9 @@ def cached_json_response(
     if entry is None:
         payload = build()
         # separators sem espaço: ~4% menor que o default do FastAPI, de graça.
-        body = json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        body = json.dumps(
+            payload, separators=(",", ":"), ensure_ascii=False, default=json_default
+        ).encode("utf-8")
         etag = f'W/"{hashlib.sha256(body).hexdigest()[:32]}"'
         # Comprimir AQUI, uma vez por entrada, e não no middleware a cada
         # requisição. Medido: com o cache de bytes crus, um acerto ainda custava

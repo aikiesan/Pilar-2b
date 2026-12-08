@@ -18,6 +18,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 
 from app.core.database import get_db
+from app.core.json_default import json_default
 from app.core.response_cache import cached_json_response
 from app.middleware.auth import require_authenticated
 from app.models.auth import UserProfile
@@ -184,7 +185,9 @@ def get_truck_reach(
     if body is None:
         raise HTTPException(status_code=404, detail="No truck reach for this site")
 
-    raw = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    raw = json.dumps(body, ensure_ascii=False, separators=(",", ":"), default=json_default).encode(
+        "utf-8"
+    )
     etag = '"' + hashlib.sha1(raw, usedforsecurity=False).hexdigest()[:20] + '"'
     headers = {
         "ETag": etag,

@@ -393,3 +393,15 @@ def test_sites_move_to_their_proposed_plant_position(tmp_path):
 
     with pytest.raises(SystemExit, match="two proposed positions"):
         build.read_positions([mills, mills])
+
+
+def test_a_site_with_numeric_columns_serializes(signed_in, monkeypatch):
+    """snap_m, caps and the limits come straight from NUMERIC columns."""
+    from decimal import Decimal
+
+    monkeypatch.setattr(
+        truck_reach, "_read_site", lambda site_id: {"site_id": site_id, "snap_m": Decimal("12.5")}
+    )
+    res = signed_in.get(f"{URL}/ITB_SP_0005", headers={"Authorization": "Bearer t"})
+    assert res.status_code == 200
+    assert res.json()["snap_m"] == 12.5
