@@ -2,13 +2,13 @@
 
 import { useTranslations } from 'next-intl'
 
+/** Shown while the release says it is synthetic test data: its label is the only test. */
+export const isSynthetic = (label: string | undefined) => !!label && /SYNTHETIC/i.test(label)
+
 /**
- * Shown while the release says it is synthetic test data: its label is the only test.
  * On phones and on screens under 960 px tall the long sentence is left out, so the
  * banner fits under the control card; the release label stays in the colophon.
  */
-export const isSynthetic = (label: string | undefined) => !!label && /SYNTHETIC/i.test(label)
-
 export default function SyntheticBanner({ label, className = '' }: { label: string | undefined; className?: string }) {
   const t = useTranslations('monitor.banner')
   if (!isSynthetic(label)) return null

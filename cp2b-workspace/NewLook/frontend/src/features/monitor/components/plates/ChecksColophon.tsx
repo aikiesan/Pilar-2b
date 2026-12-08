@@ -42,7 +42,7 @@ export default function ChecksColophon({ release }: { release: number }) {
         >
           {c ? (
             <>
-              <div className='overflow-x-auto'>
+              <div tabIndex={0} className='overflow-x-auto focus-ring'>
                 <table className='w-full min-w-[480px] border-collapse text-[0.8125rem]'>
                   <thead>
                     <tr className='text-ink-muted'>

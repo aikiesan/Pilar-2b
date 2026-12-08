@@ -214,7 +214,7 @@ export default function MonitorClient() {
           <SyntheticBanner label={label} className='mt-3 max-lg:hidden' />
         </div>
 
-        <div className='pointer-events-none absolute bottom-4 right-4 top-4 z-[1000] flex w-[344px] flex-col gap-3 overflow-y-auto overscroll-contain max-lg:pointer-events-auto max-lg:overflow-visible max-lg:static max-lg:order-3 max-lg:m-3 max-lg:w-auto [&>*]:pointer-events-auto'>
+        <div className='pointer-events-none absolute bottom-4 right-4 top-4 z-[1000] flex w-[344px] flex-col gap-3 overflow-y-auto overscroll-contain max-lg:pointer-events-auto max-lg:overflow-visible max-lg:static max-lg:order-3 max-lg:m-3 max-lg:w-auto max-lg:[&>aside]:-order-1 [&>*]:pointer-events-auto'>
           <LegendCard
             state={state}
             map={values.data}

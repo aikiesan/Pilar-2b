@@ -76,7 +76,7 @@ export default function SourcesPlate({ release, crops, current }: { release: num
       }
     >
       {coverage.data ? (
-        <div className='overflow-x-auto'>
+        <div tabIndex={0} className='overflow-x-auto focus-ring'>
           <table className='w-full min-w-[640px] border-collapse text-sm'>
             <caption className='pt-2 text-left text-[0.8125rem] text-ink-muted [caption-side:bottom]'>
               {t('plates.sources.table_caption', { release: coverage.data.release_label })}
