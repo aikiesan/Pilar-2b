@@ -40,6 +40,9 @@ module.exports = {
         PORT: '3002',
         // Not 127.0.0.1: Next 16 then proxies the locale rewrites of
         // src/proxy.ts to localhost:3002 and every page answers 500.
+        // So the port is open on every interface: close it at the VM's
+        // firewall instead (ufw deny 3002 and ufw deny 8001, or allow both
+        // only on loopback). Apache reaches them over localhost either way.
         HOSTNAME: '0.0.0.0',
         // The Next server reads the API directly (landing counts, municipality
         // pages), not through the public https address (src/lib/serverApi.ts).
