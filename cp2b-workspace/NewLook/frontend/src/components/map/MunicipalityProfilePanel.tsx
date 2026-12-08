@@ -279,13 +279,13 @@ export default function MunicipalityProfilePanel({
         aria-label={t('detail_aria', { name: props.name })}
         className={embedded
           ? 'flex flex-col bg-paper'
-          : `absolute z-[1101] map-window flex flex-col overflow-y-auto border-line bg-paper shadow-2xl
-                   inset-x-0 bottom-[var(--map-bottom-bar,0px)] max-h-[55%] rounded-t-2xl
-                   landscape:inset-x-auto landscape:right-0 landscape:top-0 landscape:bottom-0 landscape:max-h-none landscape:w-[min(88vw,360px)] landscape:rounded-none landscape:overflow-hidden landscape:border-l`}
+          : `surface-light absolute z-[1101] map-window flex flex-col overflow-y-auto border-t-[3px] border-ink bg-paper
+                   inset-x-0 bottom-[var(--map-bottom-bar,0px)] max-h-[55%]
+                   landscape:inset-x-auto landscape:right-0 landscape:top-0 landscape:bottom-0 landscape:max-h-none landscape:w-[min(88vw,360px)] landscape:overflow-hidden landscape:border-l`}
       >
         {/* Drag-handle affordance (bottom-sheet only) */}
         <div className={embedded ? 'hidden' : 'landscape:hidden flex justify-center pt-2'} aria-hidden="true">
-          <span className="h-1.5 w-10 rounded-full bg-line-strong/50" />
+          <span className="h-1 w-10 bg-ink/40" />
         </div>
 
         {/* Header */}

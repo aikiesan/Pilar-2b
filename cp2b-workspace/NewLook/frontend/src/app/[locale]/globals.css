@@ -438,8 +438,20 @@ input[type="range"]::-moz-range-thumb {
 }
 
 /* The /map page is full-bleed: its windows float over the map, so the map
-   itself has square edges like them. */
+   itself has square edges like them, and so do Leaflet's own controls. */
 .pilar-primary-map .leaflet-container {
+  border-radius: 0;
+}
+
+.pilar-primary-map .leaflet-bar {
+  border: 1px solid rgb(var(--ink));
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.pilar-primary-map .leaflet-bar a,
+.pilar-primary-map .leaflet-bar a:first-child,
+.pilar-primary-map .leaflet-bar a:last-child {
   border-radius: 0;
 }
 
@@ -449,9 +461,9 @@ input[type="range"]::-moz-range-thumb {
   .pilar-primary-map .leaflet-control-zoom {
     margin-left: 8px;
     overflow: hidden;
-    border: 0;
-    border-radius: 10px;
-    box-shadow: 0 2px 10px rgb(0 0 0 / 0.18);
+    border: 1px solid rgb(var(--ink));
+    border-radius: 0;
+    box-shadow: none;
   }
 
   .pilar-primary-map .leaflet-control-zoom a,
