@@ -1,4 +1,4 @@
-import { countFrom, serverApiBase } from '../serverApi'
+import { countFrom, serverApiBase, serverGetStatus } from '../serverApi'
 
 describe('serverApiBase', () => {
   const env = process.env
@@ -27,5 +27,24 @@ describe('countFrom', () => {
     expect(countFrom(1.5)).toBeNull()
     expect(countFrom('645')).toBeNull()
     expect(countFrom(undefined)).toBeNull()
+  })
+})
+
+describe('serverGetStatus', () => {
+  const realFetch = global.fetch
+  afterEach(() => {
+    global.fetch = realFetch
+  })
+
+  it('gives the HTTP status, so a 404 is told apart from an outage', async () => {
+    global.fetch = jest.fn(async () => ({ status: 404 })) as unknown as typeof fetch
+    expect(await serverGetStatus('/municipalities/9999999/metrics')).toBe(404)
+  })
+
+  it('is null when the API does not answer', async () => {
+    global.fetch = jest.fn(async () => {
+      throw new Error('timeout')
+    }) as unknown as typeof fetch
+    expect(await serverGetStatus('/municipalities/3160603/metrics')).toBeNull()
   })
 })
