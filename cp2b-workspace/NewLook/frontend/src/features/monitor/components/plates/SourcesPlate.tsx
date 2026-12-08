@@ -105,7 +105,10 @@ export default function SourcesPlate({ release, crops, current }: { release: num
                       return (
                         <td key={key} className='border-b border-line px-3 py-2'>
                           {t('plates.sources.years', { from: cell.years[0], to: cell.years[1] })}
-                          {cell.modelled && <span className='text-ink-muted'> {t('plates.sources.modelled')}</span>}
+                          {cell.modelled && cell.note_key !== 'modelled_obs_area_x_yield' && (
+                            <span className='text-ink-muted'> {t('plates.sources.modelled')}</span>
+                          )}
+                          {cell.note_key && <span className='block text-[0.8125rem] text-ink-muted'>{t(`plates.sources.notes.${cell.note_key}`)}</span>}
                         </td>
                       )
                     }
