@@ -8,7 +8,8 @@
  * `--map-bottom-bar`, which MobileBottomSheet keeps up to date.
  *
  * Landscape (every desktop): a window on the right, under the map's control
- * row. That row wraps to two lines on narrower desktops, so its bottom edge is
+ * row, and left of the information window or its folded strip when there is
+ * one (`--map-right-clear`, which MapComponent keeps; 0.75rem without it). That row wraps to two lines on narrower desktops, so its bottom edge is
  * measured, not assumed: MapComponent keeps `--map-top-clear` (the row's
  * bottom plus a gap) on the map's container. 4rem is the one-line row.
  *
@@ -17,10 +18,10 @@
 import { useCallback, useRef } from 'react';
 
 const SHELL =
-  'surface-light absolute z-[1101] map-window flex flex-col overflow-y-auto border-line bg-paper text-ink shadow-xl ' +
-  'inset-x-0 bottom-[var(--map-bottom-bar,0px)] max-h-[55%] rounded-t-2xl border-t ' +
-  'landscape:inset-x-auto landscape:bottom-auto landscape:right-3 landscape:top-[var(--map-top-clear,4rem)] landscape:z-[999] ' +
-  'landscape:max-h-[calc(100%-var(--map-top-clear,4rem)-1rem)] landscape:rounded-none landscape:border';
+  'surface-light absolute z-[1101] map-window flex flex-col overflow-y-auto border-ink bg-paper text-ink ' +
+  'inset-x-0 bottom-[var(--map-bottom-bar,0px)] max-h-[55%] border-t-[3px] ' +
+  'landscape:inset-x-auto landscape:bottom-auto landscape:right-[var(--map-right-clear,0.75rem)] landscape:top-[var(--map-top-clear,4rem)] landscape:z-[999] ' +
+  'landscape:max-h-[calc(100%-var(--map-top-clear,4rem)-1rem)] landscape:border landscape:border-t-[3px]';
 
 /** The tool window shell, 340 px wide on desktops. */
 export const MAP_WINDOW_CLASS = `${SHELL} landscape:w-[340px]`;

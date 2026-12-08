@@ -137,7 +137,7 @@ export function MapTourButton() {
       onClick={() => window.dispatchEvent(new Event(OPEN_EVENT))}
       aria-label={t('open')}
       title={t('open')}
-      className="surface-light flex min-h-11 min-w-11 items-center justify-center gap-1.5 border border-line bg-paper-raised/95 px-2 py-1 text-xs font-semibold text-ink shadow-md backdrop-blur transition-colors hover:bg-paper-raised focus:outline-none focus-visible:ring-2 focus-visible:ring-terra-600"
+      className="surface-light flex min-h-11 min-w-11 items-center justify-center gap-1.5 border border-ink bg-paper px-2 py-1 text-xs font-semibold text-ink transition-colors duration-100 hover:bg-paper-sunken focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-terra-600"
     >
       <Metaninho pose="feliz" size={24} className="shrink-0" />
       {/* Name from 2xl up; below, Metaninho alone (aria-label names it), so the map's top row fits on one line. */}

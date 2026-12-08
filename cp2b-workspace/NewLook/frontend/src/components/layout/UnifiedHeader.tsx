@@ -65,7 +65,8 @@ export default function UnifiedHeader() {
   const [openMenu, setOpenMenu] = useState<{ id: NavGroupId; on: string } | null>(null)
   const t = useTranslations('common')
   const tWay = useTranslations('wayfinding')
-  const hasTabBar = !isFullViewport(pathname)
+  const fullViewport = isFullViewport(pathname)
+  const hasTabBar = !fullViewport
   const atTop = useSyncExternalStore(subscribeScroll, atPageTop, () => true)
 
   // The sign-in link renders as a plain /login (rel=nofollow): with ?next=<page>
@@ -209,15 +210,16 @@ export default function UnifiedHeader() {
                 />
               </a>
               <span aria-hidden="true" className={`h-7 w-px ${overHero ? 'bg-white/35' : 'bg-line'}`} />
+              {/* Named by what it shows, "PILAR-2b Beta", then the full name (WCAG 2.5.3). */}
               <Link
                 href="/"
-                aria-label={t('logo_alt')}
                 className="flex items-center gap-2 rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-terra-600 focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
               >
                 <span className={`text-base font-bold tracking-tight ${overHero ? 'text-white' : 'text-ink'}`}>PILAR-2b</span>
                 <span className={`text-xs font-semibold ${overHero ? 'text-cp2b-lima' : 'text-ochre-700 dark:text-ochre-300'}`}>
                   {t('badge.beta')}
                 </span>
+                <span className="sr-only">({t('logo_home_hint')})</span>
               </Link>
             </div>
 
@@ -257,7 +259,8 @@ export default function UnifiedHeader() {
 
               <div className="hidden xl:flex items-center gap-1">
                 <LanguageSwitcher variant={overHero ? 'dark' : 'light'} />
-                <ThemeToggle variant={overHero ? 'dark' : 'light'} />
+                {/* The map is light only (its windows pin the light tokens), so no toggle there. */}
+                {!fullViewport && <ThemeToggle variant={overHero ? 'dark' : 'light'} />}
               </div>
 
               <div className="hidden xl:flex items-center">
@@ -363,7 +366,7 @@ export default function UnifiedHeader() {
 
               <div className="mt-4 px-4 py-3 border-t border-line flex items-center justify-between gap-4">
                 <LanguageSwitcher variant="light" />
-                <ThemeToggle variant="light" />
+                {!fullViewport && <ThemeToggle variant="light" />}
               </div>
 
               {hasRealSession && user ? (

@@ -33,8 +33,9 @@ export default function PublicMapPage() {
     proximityRadius: 50
   })
 
+  // The header is 64 px plus its 1 px bottom rule: 65 px, or the page scrolls by one pixel.
   return (
-    <div className="h-[calc(100dvh-64px)] flex flex-col bg-gray-50 dark:bg-slate-900 transition-colors overflow-hidden">
+    <div className="h-[calc(100dvh-65px)] flex flex-col bg-gray-50 dark:bg-slate-900 transition-colors overflow-hidden">
       {/* Full-Page Map */}
       {/*
         min-h-0 é obrigatório, não decorativo. Um item flex tem

@@ -15,6 +15,15 @@ describe('fitPadding', () => {
     expect((paddingBottomRight as Pair)[0]).toBeGreaterThanOrEqual(384);
   });
 
+  it('desktop: clears the left window when the map says it is open (--map-left-clear)', () => {
+    const container = document.createElement('div');
+    container.style.setProperty('--map-left-clear', '344px');
+    document.body.appendChild(container);
+    const map = { getSize: () => ({ x: 1440, y: 836 }), getContainer: () => container } as never;
+    expect((fitPadding(map).paddingTopLeft as Pair)[0]).toBe(344 + 48);
+    container.remove();
+  });
+
   it('phone: clears the ribbon plus the search row on top and the whole bottom sheet below', () => {
     const { paddingTopLeft, paddingBottomRight } = fitPadding(mapOfSize(375, 748));
     expect((paddingTopLeft as Pair)[1]).toBeGreaterThanOrEqual(160);

@@ -1,0 +1,139 @@
+'use client'
+
+/**
+ * Both sources over time, as two lines (MapBiomas blue, PAM orange), with the
+ * observed ÷ declared ratio under them on a log scale centred on 1. One axis
+ * per chart, never two. Preliminary years are hidden unless the view asks for
+ * them; then they are hollow points on a grey band. Values are drawn as the
+ * API sends them; the axis top is rounded-none up for drawing only.
+ */
+import { useTranslations } from 'next-intl'
+import type { Point, RatioPoint, TimeseriesResponse } from '../api/types'
+import { SOURCE_COLOR } from '../lib/classes'
+import { useMonitorFormat } from './useMonitorFormat'
+
+const niceTop = (v: number) => {
+  if (v <= 0) return 1
+  const p = Math.pow(10, Math.floor(Math.log10(v)))
+  return [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].map(m => m * p).find(m => m >= v) ?? 10 * p
+}
+
+export default function SeriesChart({
+  data,
+  preliminaryYears,
+  showPreliminary,
+  compact,
+}: {
+  data: TimeseriesResponse
+  preliminaryYears: number[]
+  showPreliminary: boolean
+  compact: boolean
+}) {
+  const t = useTranslations('monitor')
+  const f = useMonitorFormat()
+  const keep = (p: { year: number }) => showPreliminary || !preliminaryYears.includes(p.year)
+  const lines = data.series
+    .filter(s => s.points.length > 0)
+    .map(s => ({ s, pts: s.points.filter(keep).filter((p): p is Point & { value: number } => p.value !== null) }))
+    .filter(l => l.pts.length > 0)
+  if (lines.length === 0) {
+    return <p className='text-sm text-ink-muted'>{t('chart.empty')}</p>
+  }
+  const years = [...new Set(lines.flatMap(l => l.pts.map(p => p.year)))].sort((a, b) => a - b)
+  const top = niceTop(Math.max(...lines.flatMap(l => l.pts.map(p => p.value))))
+  const W = compact ? 320 : 860
+  const H = compact ? 150 : 300
+  const L = compact ? 44 : 64
+  const R = W - (compact ? 16 : 140)
+  const T = 16
+  const B = H - 24
+  const X = (y: number) => L + (years.indexOf(y) * (R - L)) / Math.max(1, years.length - 1)
+  const Y = (v: number) => B - (v / top) * (B - T)
+  const sourceName = (source: 'mapbiomas' | 'pam') => t(`series.${source}`)
+  const aria = t('chart.aria', {
+    metric: t(`metrics.${data.metric}`),
+    sources: lines.map(l => sourceName(l.s.source)).join(', '),
+    from: years[0],
+    to: years[years.length - 1],
+  })
+
+  const ratio = (data.ratio?.points ?? []).filter(keep).filter((p): p is RatioPoint & { value: number } => p.value !== null && p.value > 0)
+  const RH = compact ? 80 : 120
+  // The log axis spans 0.25–4 and widens when a value falls outside: nothing is clipped to the edge.
+  const lo = Math.log(Math.min(0.25, ...ratio.map(p => p.value)))
+  const hi = Math.log(Math.max(4, ...ratio.map(p => p.value)))
+  const RY = (v: number) => RH - 8 - ((Math.log(v) - lo) / (hi - lo)) * (RH - 16)
+
+  return (
+    <figure className='m-0 flex flex-col gap-2'>
+      <svg viewBox={`0 0 ${W} ${H}`} role='img' aria-label={aria} className='block h-auto w-full'>
+        {[0, 0.5, 1].map(k => (
+          <g key={k}>
+            <line x1={L} x2={R} y1={Y(top * k)} y2={Y(top * k)} stroke='rgb(var(--line))' />
+            <text x={L - 6} y={Y(top * k) + 4} fontSize='11' fill='rgb(var(--ink-muted))' textAnchor='end'>
+              {f.short(top * k, data.unit)}
+            </text>
+          </g>
+        ))}
+        {years.map((y, i) =>
+          !compact || i % 2 === 0 || i === years.length - 1 ? (
+            <text key={y} x={X(y)} y={B + 16} fontSize='11' fill='rgb(var(--ink-muted))' textAnchor='middle'>
+              {y}
+            </text>
+          ) : null
+        )}
+        {years
+          .filter(y => preliminaryYears.includes(y))
+          .map(y => (
+            <rect key={`p${y}`} x={X(y) - 12} y={T} width={24} height={B - T} fill='rgb(var(--paper-sunken))' />
+          ))}
+        {lines.map(({ s, pts }) => {
+          const color = SOURCE_COLOR[s.source]
+          const last = pts[pts.length - 1]
+          return (
+            <g key={s.source}>
+              <path d={`M${pts.map(p => `${X(p.year)},${Y(p.value)}`).join('L')}`} fill='none' stroke={color} strokeWidth={2} strokeLinejoin='round' />
+              {pts.map(p => (
+                <circle key={p.year} cx={X(p.year)} cy={Y(p.value)} r={3} fill={p.preliminary ? 'rgb(var(--paper))' : color} stroke={color} strokeWidth={2} />
+              ))}
+              {!compact && (
+                <text x={R + 12} y={Y(last.value) + 4} fontSize='13' fontWeight='700' fill='rgb(var(--ink))'>
+                  {sourceName(s.source)}
+                </text>
+              )}
+            </g>
+          )
+        })}
+      </svg>
+      {compact && (
+        <p className='text-[0.8125rem]'>
+          {lines.map(({ s }) => (
+            <span key={s.source} className='mr-3 inline-flex items-center gap-1'>
+              <span aria-hidden='true' className='inline-block h-2.5 w-2.5' style={{ background: SOURCE_COLOR[s.source] }} />
+              {sourceName(s.source)}
+            </span>
+          ))}
+          <span className='text-ink-muted'>{t('chart.in_unit', { unit: t(`units.${data.unit}`) })}</span>
+        </p>
+      )}
+      {ratio.length > 0 && (
+        <>
+          <p className='text-[0.8125rem]'>
+            <strong>{t('chart.ratio_title')}</strong> <span className='text-ink-muted'>{t('chart.ratio_note')}</span>
+          </p>
+          <svg viewBox={`0 0 ${W} ${RH}`} role='img' aria-label={t('chart.ratio_aria')} className='block h-auto w-full'>
+            {[0.25, 0.5, 1, 2, 4].map(v => (
+              <g key={v}>
+                <line x1={L} x2={R} y1={RY(v)} y2={RY(v)} stroke={v === 1 ? 'rgb(var(--line-strong))' : 'rgb(var(--line))'} strokeDasharray={v === 1 ? '3 3' : undefined} />
+                <text x={L - 6} y={RY(v) + 4} fontSize='11' fill='rgb(var(--ink-muted))' textAnchor='end'>
+                  {v}
+                </text>
+              </g>
+            ))}
+            <path d={`M${ratio.map(p => `${X(p.year)},${RY(p.value)}`).join('L')}`} fill='none' stroke='rgb(var(--ink))' strokeWidth={2} />
+          </svg>
+        </>
+      )}
+    </figure>
+  )
+}

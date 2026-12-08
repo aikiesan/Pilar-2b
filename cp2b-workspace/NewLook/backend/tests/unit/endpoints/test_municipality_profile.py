@@ -182,4 +182,4 @@ def test_cached_in_the_place_pool(client, monkeypatch):
 
     _patch_build(monkeypatch, lambda conn, code, **kw: dict(ITABERA))
     assert client.get(URL.format("3521705")).status_code == 200
-    assert cache_stats()["by_pool"] == {"shared": 0, "place": 1}
+    assert cache_stats()["by_pool"] == {"shared": 0, "place": 1, "monitor": 0}

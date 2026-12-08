@@ -24,7 +24,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
-import { X, MapPin, ExternalLink, ArrowRight, Flame, Gauge, Layers, Map as MapIcon } from 'lucide-react';
+import { X, MapPin, ExternalLink, ArrowRight, Flame, Gauge, Layers, Map as MapIcon, ChevronsRight } from 'lucide-react';
 import { Link } from '@/navigation';
 import type { DisplayMetric, MunicipalityFeature } from '@/types/geospatial';
 import {
@@ -47,6 +47,7 @@ import Cite from '@/components/mandate/Cite';
 import { useDataSources, useDescribeSource } from '@/hooks/useDataSources';
 import { layerSources, pageSources, type DataSource } from '@/lib/dataSources';
 import { MG_BETA_LAYER_ID } from '@/lib/mapScope';
+import { PROFILE_TITLE_ID } from './MapInfoWindow';
 import CountUp from './CountUp';
 import {
   BarList,
@@ -65,6 +66,13 @@ interface MunicipalityProfilePanelProps {
   scenario?: MapScenarioKey;
   /** Every municipality the map holds, for the ranks and the state curve. */
   features?: readonly MunicipalityFeature[];
+  /**
+   * Inside the map's information window (desktop), as its Município tab: no
+   * drawer of its own; the window scrolls it, with the tabs pinned at the top.
+   */
+  embedded?: boolean;
+  /** Embedded only: minimise the place window to its strip (the pick stays). */
+  onMinimize?: () => void;
 }
 
 const SECTORS: SectorKey[] = ['agricultural', 'livestock', 'urban'];
@@ -135,7 +143,10 @@ export default function MunicipalityProfilePanel({
   metric = 'biomass_tons',
   scenario = 'baseline',
   features,
+  embedded = false,
+  onMinimize,
 }: MunicipalityProfilePanelProps) {
+  const tInfo = useTranslations('Map.info');
   const t = useTranslations('Map.profilePanel');
   const tMap = useTranslations('Map');
   const tResidues = useTranslations('Map.residues');
@@ -266,17 +277,19 @@ export default function MunicipalityProfilePanel({
           window ever needs it. */}
       <aside
         aria-label={t('detail_aria', { name: props.name })}
-        className="absolute z-[1101] map-window flex flex-col overflow-y-auto border-line bg-paper shadow-2xl
-                   inset-x-0 bottom-[var(--map-bottom-bar,0px)] max-h-[55%] rounded-t-2xl
-                   landscape:inset-x-auto landscape:right-0 landscape:top-0 landscape:bottom-0 landscape:max-h-none landscape:w-[min(88vw,360px)] landscape:rounded-none landscape:overflow-hidden landscape:border-l"
+        className={embedded
+          ? 'flex flex-col bg-paper'
+          : `surface-light absolute z-[1101] map-window flex flex-col overflow-y-auto border-t-[3px] border-ink bg-paper
+                   inset-x-0 bottom-[var(--map-bottom-bar,0px)] max-h-[55%]
+                   landscape:inset-x-auto landscape:right-0 landscape:top-0 landscape:bottom-0 landscape:max-h-none landscape:w-[min(88vw,360px)] landscape:overflow-hidden landscape:border-l`}
       >
         {/* Drag-handle affordance (bottom-sheet only) */}
-        <div className="landscape:hidden flex justify-center pt-2" aria-hidden="true">
-          <span className="h-1.5 w-10 rounded-full bg-line-strong/50" />
+        <div className={embedded ? 'hidden' : 'landscape:hidden flex justify-center pt-2'} aria-hidden="true">
+          <span className="h-1 w-10 bg-ink/40" />
         </div>
 
         {/* Header */}
-        <header className="shrink-0 space-y-2 border-b border-line px-4 pb-3 pt-2 landscape:pt-3">
+        <header className={`shrink-0 space-y-2 border-b border-line px-4 pb-3 ${embedded ? 'pt-3' : 'pt-2 landscape:pt-3'}`}>
           <div className="flex items-center gap-2">
             <MapPin className="h-3.5 w-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
             <span className="min-w-0 flex-1 truncate text-xs text-ink-muted">
@@ -285,17 +298,28 @@ export default function MunicipalityProfilePanel({
                 : t('municipality')}
               {' · '}IBGE {props.ibge_code}
             </span>
+            {embedded && onMinimize && (
+              <button
+                type="button"
+                onClick={onMinimize}
+                className="flex h-9 w-9 shrink-0 items-center justify-center border border-ink text-ink transition-colors duration-100 hover:bg-paper-sunken"
+                title={tInfo('fold')}
+                aria-label={tInfo('fold')}
+              >
+                <ChevronsRight className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
+              </button>
+            )}
             <button
               type="button"
               onClick={onClose}
-              className="-mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line text-ink transition-colors hover:bg-paper-sunken"
+              className={`-mr-1 flex h-9 w-9 shrink-0 items-center justify-center border text-ink transition-colors hover:bg-paper-sunken ${embedded ? 'border-ink' : 'rounded-lg border-line'}`}
               title={tCommon('actions.close')}
               aria-label={t('close_aria')}
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
-          <h2 className="font-display text-2xl font-extrabold leading-tight text-ink">{props.name}</h2>
+          <h2 id={PROFILE_TITLE_ID} tabIndex={-1} className="font-display text-2xl font-extrabold leading-tight text-ink outline-none">{props.name}</h2>
           <p className="flex flex-wrap gap-1.5">
             {mainResidue && (
               <span className={`${chip} bg-paper-sunken text-ink`}>
@@ -337,7 +361,7 @@ export default function MunicipalityProfilePanel({
         {/* Tabs */}
         <nav
           aria-label={t('tabs_aria')}
-          className="sticky top-0 z-10 grid shrink-0 grid-cols-4 border-b border-line bg-paper px-2 landscape:static"
+          className={`sticky top-0 z-10 grid shrink-0 grid-cols-4 border-b border-line bg-paper px-2 ${embedded ? '' : 'landscape:static'}`}
         >
           {TABS.map(({ id, key }) => (
             <button
@@ -356,7 +380,7 @@ export default function MunicipalityProfilePanel({
           ))}
         </nav>
 
-        <div className="flex-1 space-y-3 bg-paper-sunken p-3 landscape:min-h-0 landscape:overflow-y-auto">
+        <div className={`flex-1 space-y-3 bg-paper-sunken p-3 ${embedded ? '' : 'landscape:min-h-0 landscape:overflow-y-auto'}`}>
           {tab === 'summary' && (
             <>
               <dl className="grid grid-cols-2 gap-2">
@@ -638,7 +662,7 @@ export default function MunicipalityProfilePanel({
         </div>
 
         {/* Footer */}
-        <footer className="flex shrink-0 gap-2 border-t border-line bg-paper px-4 py-2.5">
+        <footer className={`flex shrink-0 gap-2 border-t border-line bg-paper px-4 py-2.5 ${embedded ? 'sticky bottom-0' : ''}`}>
           {/* next-intl's Link, not a bare <a>. A raw href="/municipalities/…"
               skips BOTH the basePath (/pilar2b) and the locale segment, so in
               production this button left the platform entirely and landed on

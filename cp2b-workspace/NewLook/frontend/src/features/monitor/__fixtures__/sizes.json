@@ -1,0 +1,142 @@
+{
+  "releases": {
+    "raw_bytes": 604,
+    "gzip_bytes": 269
+  },
+  "crops": {
+    "raw_bytes": 1086,
+    "gzip_bytes": 237
+  },
+  "areas?level=brazil": {
+    "raw_bytes": 129,
+    "gzip_bytes": 128
+  },
+  "areas?level=uf": {
+    "raw_bytes": 1490,
+    "gzip_bytes": 296
+  },
+  "areas?level=rgint": {
+    "raw_bytes": 8536,
+    "gzip_bytes": 1706
+  },
+  "areas?level=rgint&parent=MT": {
+    "raw_bytes": 395,
+    "gzip_bytes": 203
+  },
+  "areas?level=municipality&parent=5102": {
+    "raw_bytes": 2025,
+    "gzip_bytes": 498
+  },
+  "areas?level=municipality&q=sao": {
+    "raw_bytes": 5041,
+    "gzip_bytes": 941
+  },
+  "timeseries?code=5102504&crop=soybean&level=municipality&metric=area": {
+    "raw_bytes": 3218,
+    "gzip_bytes": 793
+  },
+  "timeseries?code=5102504&crop=corn_1st&level=municipality&metric=area": {
+    "raw_bytes": 507,
+    "gzip_bytes": 285
+  },
+  "timeseries?code=5102504&crop=cotton&level=municipality&metric=area": {
+    "raw_bytes": 480,
+    "gzip_bytes": 268
+  },
+  "timeseries?code=5102504&crop=sugarcane&level=municipality&metric=production": {
+    "raw_bytes": 440,
+    "gzip_bytes": 276
+  },
+  "timeseries?code=5102504&crop=cotton&level=municipality&metric=production": {
+    "raw_bytes": 437,
+    "gzip_bytes": 272
+  },
+  "timeseries?code=5102504&crop=soybean&level=municipality&metric=residue": {
+    "raw_bytes": 68,
+    "gzip_bytes": 77
+  },
+  "timeseries?code=5102&crop=soybean&level=rgint&metric=area": {
+    "raw_bytes": 2403,
+    "gzip_bytes": 669
+  },
+  "timeseries?code=MT&crop=soybean&level=uf&metric=area": {
+    "raw_bytes": 2386,
+    "gzip_bytes": 665
+  },
+  "timeseries?code=MT&crop=soybean&level=uf&metric=production": {
+    "raw_bytes": 83,
+    "gzip_bytes": 92
+  },
+  "timeseries?code=BR&crop=soybean&level=brazil&metric=area": {
+    "raw_bytes": 74,
+    "gzip_bytes": 83
+  },
+  "timeseries?code=9&crop=soybean&level=municipality&metric=area": {
+    "raw_bytes": 63,
+    "gzip_bytes": 79
+  },
+  "coverage": {
+    "raw_bytes": 4826,
+    "gzip_bytes": 445
+  },
+  "checks": {
+    "raw_bytes": 835,
+    "gzip_bytes": 366
+  },
+  "geometry?level=municipality": {
+    "raw_bytes": 4401702,
+    "gzip_bytes": 1029256
+  },
+  "geometry?level=rgint": {
+    "raw_bytes": 694313,
+    "gzip_bytes": 171680
+  },
+  "geometry?level=uf": {
+    "raw_bytes": 315910,
+    "gzip_bytes": 85260
+  },
+  "map?crop=soybean&level=municipality&metric=area&source=mapbiomas&year=2024": {
+    "raw_bytes": 106808,
+    "gzip_bytes": 37106
+  },
+  "map?crop=soybean&level=municipality&metric=area&source=pam&year=2024": {
+    "raw_bytes": 106386,
+    "gzip_bytes": 36767
+  },
+  "map?crop=soybean&level=municipality&metric=area&source=ratio&year=2024": {
+    "raw_bytes": 107109,
+    "gzip_bytes": 35565
+  },
+  "map?crop=soybean&level=rgint&metric=area&source=pam&year=2024": {
+    "raw_bytes": 3778,
+    "gzip_bytes": 2009
+  },
+  "map?crop=soybean&level=uf&metric=area&source=mapbiomas&year=2024": {
+    "raw_bytes": 1044,
+    "gzip_bytes": 696
+  },
+  "map?crop=soybean&level=municipality&metric=area&source=pam&year=2025": {
+    "raw_bytes": 106332,
+    "gzip_bytes": 36687
+  },
+  "map?crop=corn_1st&level=municipality&metric=area&source=mapbiomas&year=2024": {
+    "raw_bytes": 83963,
+    "gzip_bytes": 17477
+  },
+  "map?crop=sugarcane&level=municipality&metric=production&source=pam&year=2024": {
+    "raw_bytes": 107176,
+    "gzip_bytes": 36588
+  },
+  "map?crop=soybean&level=municipality&metric=residue&source=pam&year=2024": {
+    "raw_bytes": 68,
+    "gzip_bytes": 77
+  },
+  "crops?release=3": {
+    "raw_bytes": 77,
+    "gzip_bytes": 88
+  },
+  "geometry?kind=point&level=municipality": {
+    "raw_bytes": 1100969,
+    "gzip_bytes": 133710
+  }
+}

@@ -111,9 +111,10 @@ test.describe('Public Map Page', () => {
       const opacitySlider = page.locator('input[type="range"]').first()
 
       if (await opacitySlider.isVisible()) {
-        await mapPage.setOpacity(50)
+        // The slider runs from 0.3 to 1 (a share, not a percentage), so 50% is 0.5.
+        await mapPage.setOpacity(0.5)
         // Verify slider accepted the value
-        await expect(opacitySlider).toHaveValue('50')
+        await expect(opacitySlider).toHaveValue('0.5')
       }
     })
   })

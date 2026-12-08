@@ -1,0 +1,270 @@
+{
+  "release_id": 4,
+  "release_label": "SYNTHETIC B, Brazil (test data, not real)",
+  "crop": "soybean",
+  "level": "municipality",
+  "code": "5102504",
+  "metric": "area",
+  "unit": "ha",
+  "spatial_unit": "municipality",
+  "series": [
+    {
+      "source": "mapbiomas",
+      "rule": "mapbiomas_zonal_sum",
+      "label_key": "observed",
+      "points": [
+        {
+          "year": 2018,
+          "value": 1190415.674657494,
+          "min": null,
+          "max": null,
+          "preliminary": false,
+          "flag": null
+        },
+        {
+          "year": 2019,
+          "value": 1058818.5508757762,
+          "min": null,
+          "max": null,
+          "preliminary": false,
+          "flag": null
+        },
+        {
+          "year": 2020,
+          "value": 1143425.6918070067,
+          "min": null,
+          "max": null,
+          "preliminary": false,
+          "flag": null
+        },
+        {
+          "year": 2021,
+          "value": 586131.0970026895,
+          "min": null,
+          "max": null,
+          "preliminary": false,
+          "flag": null
+        },
+        {
+          "year": 2022,
+          "value": 1658219.2873423633,
+          "min": null,
+          "max": null,
+          "preliminary": false,
+          "flag": null
+        },
+        {
+          "year": 2023,
+          "value": 1042230.4819327212,
+          "min": null,
+          "max": null,
+          "preliminary": false,
+          "flag": null
+        },
+        {
+          "year": 2024,
+          "value": 686781.181753647,
+          "min": null,
+          "max": null,
+          "preliminary": false,
+          "flag": null
+        },
+        {
+          "year": 2025,
+          "value": 993639.7185389817,
+          "min": null,
+          "max": null,
+          "preliminary": false,
+          "flag": null
+        }
+      ]
+    },
+    {
+      "source": "pam",
+      "rule": "pam_declared",
+      "label_key": "declared",
+      "points": [
+        {
+          "year": 2018,
+          "value": 807099.7843520618,
+          "min": null,
+          "max": null,
+          "preliminary": false,
+          "flag": null
+        },
+        {
+          "year": 2019,
+          "value": 982375.2503377048,
+          "min": null,
+          "max": null,
+          "preliminary": false,
+          "flag": null
+        },
+        {
+          "year": 2020,
+          "value": 920811.8538076574,
+          "min": null,
+          "max": null,
+          "preliminary": false,
+          "flag": null
+        },
+        {
+          "year": 2021,
+          "value": 804160.37931434,
+          "min": null,
+          "max": null,
+          "preliminary": false,
+          "flag": null
+        },
+        {
+          "year": 2022,
+          "value": 1253530.951489811,
+          "min": null,
+          "max": null,
+          "preliminary": false,
+          "flag": null
+        },
+        {
+          "year": 2023,
+          "value": 1052202.370637156,
+          "min": null,
+          "max": null,
+          "preliminary": false,
+          "flag": null
+        },
+        {
+          "year": 2024,
+          "value": 946776.624417739,
+          "min": null,
+          "max": null,
+          "preliminary": false,
+          "flag": null
+        },
+        {
+          "year": 2025,
+          "value": 809508.654454835,
+          "min": null,
+          "max": null,
+          "preliminary": true,
+          "flag": null
+        }
+      ]
+    }
+  ],
+  "harvested": {
+    "source": "pam",
+    "rule": "pam_declared",
+    "points": [
+      {
+        "year": 2018,
+        "value": 782886.7908214999,
+        "min": null,
+        "max": null,
+        "preliminary": false,
+        "flag": null
+      },
+      {
+        "year": 2019,
+        "value": 952903.9928275736,
+        "min": null,
+        "max": null,
+        "preliminary": false,
+        "flag": null
+      },
+      {
+        "year": 2020,
+        "value": 893187.4981934276,
+        "min": null,
+        "max": null,
+        "preliminary": false,
+        "flag": null
+      },
+      {
+        "year": 2021,
+        "value": 780035.5679349097,
+        "min": null,
+        "max": null,
+        "preliminary": false,
+        "flag": null
+      },
+      {
+        "year": 2022,
+        "value": 1215925.0229451167,
+        "min": null,
+        "max": null,
+        "preliminary": false,
+        "flag": null
+      },
+      {
+        "year": 2023,
+        "value": 1020636.2995180413,
+        "min": null,
+        "max": null,
+        "preliminary": false,
+        "flag": null
+      },
+      {
+        "year": 2024,
+        "value": 918373.3256852068,
+        "min": null,
+        "max": null,
+        "preliminary": false,
+        "flag": null
+      },
+      {
+        "year": 2025,
+        "value": 785223.3948211899,
+        "min": null,
+        "max": null,
+        "preliminary": true,
+        "flag": null
+      }
+    ]
+  },
+  "ratio": {
+    "unit": "1",
+    "rule": "obs_over_dec",
+    "points": [
+      {
+        "year": 2018,
+        "value": 1.4749299872668873,
+        "preliminary": false
+      },
+      {
+        "year": 2019,
+        "value": 1.0778147663143927,
+        "preliminary": false
+      },
+      {
+        "year": 2020,
+        "value": 1.2417582235489442,
+        "preliminary": false
+      },
+      {
+        "year": 2021,
+        "value": 0.7288733840660602,
+        "preliminary": false
+      },
+      {
+        "year": 2022,
+        "value": 1.3228387263765473,
+        "preliminary": false
+      },
+      {
+        "year": 2023,
+        "value": 0.990522841439336,
+        "preliminary": false
+      },
+      {
+        "year": 2024,
+        "value": 0.7253888235527706,
+        "preliminary": false
+      },
+      {
+        "year": 2025,
+        "value": 1.2274602786157365,
+        "preliminary": true
+      }
+    ]
+  }
+}

@@ -21,7 +21,7 @@ module.exports = {
         'frontend', 'backend', 'api', 'db', 'migrations', 'ingest', 'analysis',
         // product areas
         'map', 'explore', 'profile', 'calculator', 'comparison', 'dashboard', 'mandate',
-        'sources', 'params', 'bivariate', 'i18n', 'a11y', 'auth',
+        'sources', 'params', 'bivariate', 'i18n', 'a11y', 'auth', 'monitor', 'web',
         // geospatial
         'crs', 'tiles', 'topology', 'geoserver', 'ogc',
         // tests, build and operations

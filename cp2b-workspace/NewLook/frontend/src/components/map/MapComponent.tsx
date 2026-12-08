@@ -14,6 +14,7 @@ import { useIsClient } from '@/hooks/useIsClient';
 import { useLocale, useTranslations } from 'next-intl';
 import MapTour, { MapTourButton } from './MapTour';
 import { MapContainer, TileLayer, ScaleControl, ZoomControl, useMap } from 'react-leaflet';
+import type { LatLngExpression } from 'leaflet';
 import dynamic from 'next/dynamic';
 import { CircleAlert, Loader2 } from 'lucide-react';
 import type { LandAroundPoint, LandAroundRadius } from '@/lib/landAround';
@@ -80,6 +81,8 @@ import { useTopRowClearance } from './mapWindowShell';
 import MapMunicipalitySearch from './MapMunicipalitySearch';
 import MapLegend from './MapLegend';
 import MapLoadingSkeleton from './MapLoadingSkeleton';
+import { useMinWidth } from './useMinWidth';
+import MapInfoWindow, { PROFILE_TITLE_ID } from './MapInfoWindow';
 import { isPlantLayer } from '@/lib/plantLayers';
 import { matchesMunicipality, searchMunicipalities } from '@/lib/municipalitySearch';
 import 'leaflet/dist/leaflet.css';
@@ -87,11 +90,23 @@ import '@/lib/leafletConfig';
 
 const MAP_CONTAINER_STYLE = { height: '100%', width: '100%' } as const;
 
+/** The left window's right edge plus a gap, open (left-3 + 320 px + 12) and folded to its strip (left-3 + 44 + 8). */
+const LEFT_OPEN_CLEAR = 344;
+const LEFT_FOLDED_CLEAR = 64;
+/** The same for the right (place) window: right-3 + 340 px + 12, or its 44 px strip. */
+const RIGHT_OPEN_CLEAR = 364;
+const RIGHT_FOLDED_CLEAR = 64;
+
 // Recenters the Leaflet map when the scope (SP / state / Brazil) changes.
 // MapContainer's `center`/`zoom` props apply only on mount, so scope changes
 // need an imperative flyTo via the map instance.
-function ScopeViewController({ center, zoom }: { center: [number, number]; zoom: number }) {
+function ScopeViewController({ center, zoom, leftClear = 0 }: { center: [number, number]; zoom: number; leftClear?: number }) {
   const map = useMap();
+  // Read when the scope changes, not followed: folding the left window must not move the map.
+  const clear = useRef(leftClear);
+  useEffect(() => {
+    clear.current = leftClear;
+  });
   useEffect(() => {
     // Phone screens need more geographic context than the desktop canvas.
     // Start one level wider so the first gesture can be a pan, not an escape.
@@ -113,10 +128,38 @@ function ScopeViewController({ center, zoom }: { center: [number, number]; zoom:
     if (size && (size.x === 0 || size.y === 0)) return;
 
     const target = isMobile ? Math.max(zoom - 1, 3) : zoom;
-    if (prefersReducedMotion()) map.setView(center, target, { animate: false });
-    else map.flyTo(center, target, { duration: 0.6 });
+    // Centre the state in the part of the map the left window leaves clear.
+    let goal: LatLngExpression = center;
+    if (clear.current > 0 && typeof map.project === 'function' && typeof map.unproject === 'function') {
+      goal = map.unproject(map.project(center, target).subtract([clear.current / 2, 0]), target);
+    }
+    if (prefersReducedMotion()) map.setView(goal, target, { animate: false });
+    else map.flyTo(goal, target, { duration: 0.6 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [center[0], center[1], zoom]);
+  return null;
+}
+
+/**
+ * Calls back on every click the map itself receives, with its DOM event. A
+ * click on a municipality reaches the map too, after the shape's own handler,
+ * with the same DOM event; the caller compares the two.
+ */
+function BackgroundClick({ onClick }: { onClick: (domEvent: Event | undefined) => void }) {
+  const latest = useRef(onClick);
+  useEffect(() => {
+    latest.current = onClick;
+  });
+  const map = useMap();
+  useEffect(() => {
+    // Lightweight test doubles of the map have no event API.
+    if (typeof map.on !== 'function') return;
+    const handler = (event: { originalEvent?: Event }) => latest.current(event.originalEvent);
+    map.on('click', handler);
+    return () => {
+      map.off('click', handler);
+    };
+  }, [map]);
   return null;
 }
 
@@ -475,6 +518,11 @@ export default function MapComponent({
   // The on-map thematic ribbon starts visible (that's the point — it invites
   // exploration); users can collapse it to reclaim the strip.
   const [thematicBarCollapsed, setThematicBarCollapsed] = useState(false);
+  // The left window (md up): open, or folded to its strip. The map's own controls, legends and
+  // framing keep clear of it through `--map-left-clear` on the map area.
+  const [leftFolded, setLeftFolded] = useState(false);
+  const desktop = useMinWidth(768);
+  const leftClear = desktop ? (leftFolded ? LEFT_FOLDED_CLEAR : LEFT_OPEN_CLEAR) : 0;
   // The bivariate analysis painting the map, if any (?a=<id>). Any other map
   // choice (metric, mode, theme, filter) ends it: the two never mix.
   const [activeAnalysis, setActiveAnalysis] = useState<MapAnalysisRef | null>(urlAnalysisRef);
@@ -599,6 +647,28 @@ export default function MapComponent({
       // A registry link opens Cruzar: its reading, or why there is none, lives there.
       : urlRegistryLink ? 'cross' : null,
   );
+  // ── The place window (md up) ─────────────────────────────────────────────
+  // It exists only while a municipality is picked. Each new pick opens it; a
+  // click on the map outside any municipality minimises it to its strip (the
+  // pick stays, so the strip brings it back). It follows the pick during
+  // render, not in an effect (React's advice for state that follows other
+  // state). Opening a tool clears the pick, so a tool window has the side.
+  const [infoFolded, setInfoFolded] = useState(false);
+  const [infoSawPick, setInfoSawPick] = useState<string | null>(null);
+  const pickedCode = selectedMunicipality?.properties?.ibge_code != null ? String(selectedMunicipality.properties.ibge_code) : null;
+  if (pickedCode !== infoSawPick) {
+    setInfoSawPick(pickedCode);
+    if (pickedCode !== null) setInfoFolded(false);
+  }
+  const foldInfo = setInfoFolded;
+  const rightClear = !desktop || pickedCode === null ? 0 : infoFolded ? RIGHT_FOLDED_CLEAR : RIGHT_OPEN_CLEAR;
+  // The DOM event of the last municipality click: the map's own click on the same event is not "outside".
+  const lastUnitEvent = useRef<Event | null>(null);
+  // After a pick by the reader (a click, the search, a row of a tool), the
+  // window opens on Município and focus moves to its heading. Never on a load
+  // from a link: the reader has not asked for anything yet.
+  const revealProfile = useRef(false);
+
   // Land around
   const landOn = activeTool === 'land';
   const [landPoint, setLandPoint] = useState<LandAroundPoint | null>(initialTools.land.point);
@@ -878,9 +948,33 @@ export default function MapComponent({
     window.history.replaceState(null, '', `${window.location.pathname}?${params.toString()}`);
   }, []);
 
+  // A pick the reader made: the information window opens on Município and the
+  // profile's heading takes focus once it is drawn (the effect below).
+  const pickByReader = useCallback((feature: MunicipalityFeature, frame = false) => {
+    revealProfile.current = true;
+    foldInfo(false);
+    selectMunicipality(feature, frame);
+  }, [foldInfo, selectMunicipality]);
+  useEffect(() => {
+    if (!revealProfile.current || !selectedMunicipality) return;
+    revealProfile.current = false;
+    // The profile is loaded on demand, so its heading may take a few frames to appear.
+    let tries = 0;
+    let frame = 0;
+    const focusHeading = () => {
+      const heading = document.getElementById(PROFILE_TITLE_ID);
+      if (heading) heading.focus({ preventScroll: true });
+      else if (tries++ < 30) frame = requestAnimationFrame(focusHeading);
+    };
+    frame = requestAnimationFrame(focusHeading);
+    return () => cancelAnimationFrame(frame);
+  }, [selectedMunicipality]);
+
   // With a tool open, a click on a municipality goes to the tool, never to the
   // profile.
-  const handleMunicipalityClick = useCallback((feature: MunicipalityFeature) => {
+  const handleMunicipalityClick = useCallback((feature: MunicipalityFeature, domEvent?: Event) => {
+    // The map gets the same DOM event next (BackgroundClick); this marks it as a shape click.
+    lastUnitEvent.current = domEvent ?? null;
     switch (activeTool) {
       case 'land':
         // The click places the circle (LandAroundLayer).
@@ -901,13 +995,13 @@ export default function MapComponent({
         if (feature.properties?.ibge_code != null) setCrossPick(String(feature.properties.ibge_code));
         return;
       case null:
-        selectMunicipality(feature);
+        pickByReader(feature);
         return;
       default:
         // A tool on offer that takes municipalities handles them here.
         return;
     }
-  }, [selectMunicipality, activeTool, toolAccess, pickCompare, pickSimilar]);
+  }, [pickByReader, activeTool, toolAccess, pickCompare, pickSimilar]);
 
   // Opening a tool closes the profile; picking the open tool, or none, closes it.
   const selectTool = useCallback((tool: MapToolId | null) => {
@@ -1325,8 +1419,8 @@ export default function MapComponent({
     const feature = featureByCode.get(code);
     if (!feature) return;
     closeTool();
-    selectMunicipality(feature, true);
-  }, [featureByCode, closeTool, selectMunicipality]);
+    pickByReader(feature, true);
+  }, [featureByCode, closeTool, pickByReader]);
 
   // ── Truck reach: where a truck gets from the picked site ──────────────────
   // The sites are public; the routes need an approved sign-in. The choropleth
@@ -1451,46 +1545,75 @@ export default function MapComponent({
 
   return (
     <div className="flex w-full h-full">
-      {/* ── Desktop Persistent Sidebar ── */}
-      {isMounted && (
-        <DesktopLeftPanel
-          selectedResidues={selectedResidues}
-          onResiduesChange={handleResiduesChange}
-          biomassType={biomassType}
-          onBiomassTypeChange={handleBiomassTypeChange}
-          visualizationMode={visualizationMode}
-          onVisualizationModeChange={handleVisualizationModeChange}
-          opacity={opacity}
-          onOpacityChange={handleOpacityChange}
-          layers={namedLayers}
-          onLayerToggle={handleLayerToggle}
-          municipalityCount={activeScopeCount}
-          totalMunicipalities={activeScopeTotal}
-          betaMunicipalityCount={!isMgScope && showNationalBeta ? betaCount : 0}
-          onOpenExport={() => setShowExport(true)}
-          displayMetric={displayMetric}
-          onDisplayMetricChange={handleDisplayMetricChange}
-          cnMatrix={cnMatrix}
-          colorMode={colorMode}
-          onColorModeChange={setColorMode}
-          residueBreakdownAvailable={residueBreakdownAvailable}
-          availableResidueCategories={availableResidueCategories}
-          scopeUf={isMgScope ? 'MG' : 'SP'}
-          scenario={mapScenario}
-          onApplyPreset={handleApplyPreset}
-          activePresetId={activePresetId}
-          activeAnalysis={analysisShown}
-        />
-      )}
-
-      {/* ── Map area (flex-1 fills remaining width) ── */}
+      {/* ── Map area: the whole width; the windows float over it ── */}
       {/* `isolate` keeps Leaflet's internal panes (z-index 400–700) inside their
           own stacking context. Without it they escape into the page's root
           context — no ancestor here creates one — and outrank the sticky header
           at z-50: the header's account dropdown rendered correctly but was
           painted over by the map, leaving a few visible pixels and no reachable
           "sign out". */}
-      <div className="relative isolate flex-1 min-w-0 h-full">
+      <div
+        className="relative isolate flex-1 min-w-0 h-full"
+        style={{
+          '--map-left-clear': `${leftClear}px`,
+          // Only while the place window is there: otherwise everything keeps its own right margin.
+          ...(rightClear > 0 ? { '--map-right-clear': `${rightClear}px` } : {}),
+        } as React.CSSProperties}
+      >
+        {/* ── The left window (md up): floats over the map, folds to a strip. ── */}
+        {isMounted && (
+          <DesktopLeftPanel
+            selectedResidues={selectedResidues}
+            onResiduesChange={handleResiduesChange}
+            biomassType={biomassType}
+            onBiomassTypeChange={handleBiomassTypeChange}
+            visualizationMode={visualizationMode}
+            onVisualizationModeChange={handleVisualizationModeChange}
+            opacity={opacity}
+            onOpacityChange={handleOpacityChange}
+            layers={namedLayers}
+            onLayerToggle={handleLayerToggle}
+            municipalityCount={activeScopeCount}
+            totalMunicipalities={activeScopeTotal}
+            betaMunicipalityCount={!isMgScope && showNationalBeta ? betaCount : 0}
+            onOpenExport={() => setShowExport(true)}
+            displayMetric={displayMetric}
+            onDisplayMetricChange={handleDisplayMetricChange}
+            cnMatrix={cnMatrix}
+            colorMode={colorMode}
+            onColorModeChange={setColorMode}
+            residueBreakdownAvailable={residueBreakdownAvailable}
+            availableResidueCategories={availableResidueCategories}
+            scopeUf={isMgScope ? 'MG' : 'SP'}
+            scenario={mapScenario}
+            onApplyPreset={handleApplyPreset}
+            activePresetId={activePresetId}
+            activeAnalysis={analysisShown}
+            collapsed={leftFolded}
+            onCollapsedChange={setLeftFolded}
+          />
+        )}
+
+        {/* ── The place window (md up): the picked municipality's profile. ── */}
+        {isMounted && desktop && selectedMunicipality && (
+          <MapInfoWindow
+            folded={infoFolded}
+            onFoldedChange={foldInfo}
+            municipality={(
+              <MunicipalityProfilePanel
+                embedded
+                onMinimize={() => setInfoFolded(true)}
+                municipality={selectedMunicipality}
+                onClose={() => selectMunicipality(null)}
+                visible
+                metric={displayMetric}
+                scenario={mapScenario}
+                features={data?.features}
+              />
+            )}
+          />
+        )}
+
 
         {/* Data-issue banner: floats over the (always-rendered) base map.
             Keeps the raw error message + reload affordance the old
@@ -1547,7 +1670,7 @@ export default function MapComponent({
             and the basemap keeps its corner; on a desktop too narrow for both
             groups the right one wraps under, aligned right, instead of
             overlapping the left. The compass is gone: this map never rotates. */}
-        <div ref={topRowRef} className="pointer-events-none absolute top-14 left-2 right-2 z-[1000] flex flex-nowrap items-start justify-between gap-2 md:top-3 md:left-3 md:right-3 md:flex-wrap [&>*]:pointer-events-auto">
+        <div ref={topRowRef} className="pointer-events-none absolute top-14 left-2 right-2 z-[1000] flex flex-nowrap items-start justify-between gap-2 md:top-3 md:left-[var(--map-left-clear,0.75rem)] md:right-3 md:flex-wrap [&>*]:pointer-events-auto">
         <div className="flex min-w-0 flex-1 flex-wrap items-start gap-2 md:flex-none">
           <MapMunicipalitySearch
             features={searchFeatures}
@@ -1584,7 +1707,8 @@ export default function MapComponent({
               // Picking a municipality opens its profile, which takes the
               // place of the open tool's window.
               if (activeTool) closeTool();
-              selectMunicipality(feature, true);
+              if (feature) pickByReader(feature, true);
+              else selectMunicipality(null);
             }}
             onClear={() => (crossOn ? setCrossPick(null) : selectMunicipality(null))}
           />
@@ -1616,7 +1740,7 @@ export default function MapComponent({
         <div className="ml-auto flex shrink-0 items-start gap-2">
           {/* Each button is the full 44 px of the bar (the click target); the
               coloured pill inside it is only the look. */}
-          <div data-tour="map-scenario" className="surface-light hidden h-11 md:flex items-stretch px-1 border border-line bg-paper-raised/95 shadow-md backdrop-blur">
+          <div data-tour="map-scenario" className="surface-light hidden h-11 md:flex items-stretch px-1 border border-ink bg-paper">
             <span className="hidden items-center px-2 text-[11px] font-semibold text-gray-500 2xl:flex">{t('scenario_label')}</span>
             {MAP_SCENARIOS.map(({ key, color }) => (
               <button
@@ -1632,7 +1756,7 @@ export default function MapComponent({
                 className="group flex items-center px-0.5 focus:outline-none"
               >
                 <span
-                  className={`rounded-full px-3 py-1 text-[11px] font-medium transition-colors group-focus-visible:ring-2 group-focus-visible:ring-terra-600 ${
+                  className={`px-3 py-1 text-[11px] font-medium transition-colors group-focus-visible:ring-2 group-focus-visible:ring-terra-600 ${
                     mapScenario === key ? 'text-white shadow-sm' : 'text-gray-600 group-hover:bg-gray-100'
                   }`}
                   style={mapScenario === key ? { backgroundColor: color } : undefined}
@@ -1652,7 +1776,7 @@ export default function MapComponent({
               className="group flex items-center px-0.5 focus:outline-none"
             >
               <span
-                className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors group-focus-visible:ring-2 group-focus-visible:ring-terra-600 ${
+                className={`px-2.5 py-1 text-[11px] font-medium transition-colors group-focus-visible:ring-2 group-focus-visible:ring-terra-600 ${
                   daltonic ? 'bg-slate-700 text-white shadow-sm' : 'text-gray-600 group-hover:bg-gray-100'
                 }`}
               >
@@ -1690,7 +1814,7 @@ export default function MapComponent({
           role="application"
           aria-label={t('map_aria_label', { state: activeStateName })}
           aria-describedby="map-keyboard-help"
-          className="pilar-primary-map"
+          className="pilar-primary-map md:[&_.leaflet-bottom.leaflet-left]:ml-[var(--map-left-clear,0px)] md:[&_.leaflet-bottom.leaflet-right]:mr-[var(--map-right-clear,0px)]"
           style={MAP_CONTAINER_STYLE}
         >
         <MapContainer
@@ -1734,7 +1858,14 @@ export default function MapComponent({
           <ScaleControl position="bottomleft" imperial={false} metric={true} />
           <ZoomControl position="bottomleft" />
 
-          <ScopeViewController center={mapCenter} zoom={mapZoom} />
+          <ScopeViewController center={mapCenter} zoom={mapZoom} leftClear={leftClear} />
+          <BackgroundClick
+            onClick={(domEvent) => {
+              // Outside any municipality: the place window steps aside. Tools read their own clicks.
+              if (activeTool || (domEvent && domEvent === lastUnitEvent.current)) return;
+              if (selectedMunicipality) setInfoFolded(true);
+            }}
+          />
           <MapResizeWatcher />
           <InfraPane />
 
@@ -1929,7 +2060,9 @@ export default function MapComponent({
 
         {/* The windows slide in from their edge and leave the same way
             (MapPresence keeps each one on screen for its exit). */}
-        {isMounted && (
+        {/* Phones: the profile is its own sheet. From md up it is the
+            place window (below). */}
+        {isMounted && !desktop && (
           <MapPresence show={selectedMunicipality !== null}>
             <MunicipalityProfilePanel
               municipality={selectedMunicipality}
@@ -2065,7 +2198,7 @@ export default function MapComponent({
             combination is visible (previously each overlay hardcoded its own
             bottom-offset and collided). pointer-events pass through the empty
             container; children remain interactive. */}
-        <div className="absolute bottom-40 left-4 z-[500] flex flex-col-reverse items-start gap-2 pointer-events-none md:bottom-4 [&>*]:pointer-events-auto">
+        <div className="absolute bottom-40 left-4 z-[500] flex flex-col-reverse items-start gap-2 pointer-events-none md:bottom-4 md:left-[var(--map-left-clear,1rem)] [&>*]:pointer-events-auto">
 
         {/* Typology / regime legend — BETA. Counts come from the rows actually
             painted, not from a hardcoded list and not from the whole table: the
@@ -2094,10 +2227,10 @@ export default function MapComponent({
           if (counts.size === 0) return null;
 
           return (
-            <div className="bg-white rounded-lg px-3 py-2 shadow-lg border border-gray-200 text-xs max-w-[15rem]">
+            <div className="bg-white px-3 py-2 shadow-lg border border-ink text-xs max-w-[15rem]">
               <p className="font-semibold text-gray-900 mb-1.5 flex items-center gap-1.5">
                 {t(isTip ? 'colorModes.tipologia' : 'colorModes.regime')}
-                <span className="rounded bg-amber-100 px-1 py-0.5 text-[9px] font-bold uppercase text-amber-800">{tCommon('badge.beta')}</span>
+                <span className="bg-amber-100 px-1 py-0.5 text-[9px] font-bold uppercase text-amber-800">{tCommon('badge.beta')}</span>
               </p>
               {order.filter((label) => counts.has(label)).map((label) => {
                 const on = highlightClass === label;
@@ -2106,11 +2239,11 @@ export default function MapComponent({
                     key={label}
                     type="button"
                     onClick={() => setHighlightClass(on ? null : label)}
-                    className={`flex w-full items-center gap-2 rounded px-1 py-0.5 text-left transition-colors ${
+                    className={`flex w-full items-center gap-2 px-1 py-0.5 text-left transition-colors ${
                       on ? 'bg-gray-100 font-semibold' : 'hover:bg-gray-50'
                     }`}
                   >
-                    <span className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: colors[label] }} />
+                    <span className="w-3 h-3 flex-shrink-0" style={{ backgroundColor: colors[label] }} />
                     <span className="text-gray-800 truncate">{typologyLabel(isTip, label)}</span>
                     <span className="text-gray-500 ml-auto pl-2 tabular-nums">{counts.get(label)}</span>
                   </button>
@@ -2131,11 +2264,11 @@ export default function MapComponent({
 
         {/* C/N Profile legend — shown when cn_profile color mode is active */}
         {colorMode === 'cn_profile' && (
-          <div className="bg-white/95 backdrop-blur-sm rounded-lg px-3 py-2 shadow-lg border border-gray-200 text-xs">
+          <div className="bg-white/95 backdrop-blur-sm px-3 py-2 shadow-lg border border-ink text-xs">
             <p className="font-semibold text-gray-700 mb-1.5">{t('cnLegend.title')}</p>
             {CN_LEGEND_ROWS.map(({ color, labelKey }) => (
               <div key={labelKey} className="flex items-center gap-2 py-0.5">
-                <span className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: color }} />
+                <span className="w-3 h-3 flex-shrink-0" style={{ backgroundColor: color }} />
                 <span className={labelKey === 'optimal' ? 'font-semibold text-gray-900' : 'text-gray-700'}>
                   {t(`cnLegend.${labelKey}`)}
                 </span>
@@ -2156,7 +2289,8 @@ export default function MapComponent({
         <div
           data-testid="map-bottom-right-stack"
           className={`absolute bottom-20 right-2 z-[500] flex flex-col-reverse items-end gap-2 pointer-events-none md:bottom-4 md:right-4 [&>*]:pointer-events-auto transition-[right] duration-200 ${
-            selectedMunicipality ? 'landscape:right-[calc(min(88vw,360px)+1rem)]' : ''
+            // From md up the stack stands left of the information window or its strip.
+            desktop ? 'md:right-[var(--map-right-clear,1rem)]' : selectedMunicipality ? 'landscape:right-[calc(min(88vw,360px)+1rem)]' : ''
           }`}
         >
 
@@ -2195,7 +2329,7 @@ export default function MapComponent({
                         type="button"
                         onClick={() => setLegendOpenMobile(false)}
                         aria-label={t('legend.collapse')}
-                        className="absolute -top-2 -right-2 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-white shadow ring-1 ring-black/10"
+                        className="absolute -top-2 -right-2 z-10 flex h-11 w-11 items-center justify-center border border-ink bg-paper"
                       >
                         <span className="block text-base leading-none text-gray-500">×</span>
                       </button>
@@ -2205,9 +2339,9 @@ export default function MapComponent({
                     <button
                       type="button"
                       onClick={() => setLegendOpenMobile(true)}
-                      className="surface-light flex min-h-11 items-center gap-1.5 px-3.5 py-2.5 border border-line bg-paper-raised/95 text-xs font-semibold text-gray-700 shadow-md backdrop-blur"
+                      className="surface-light flex min-h-11 items-center gap-1.5 px-3.5 py-2.5 border border-ink bg-paper text-xs font-semibold text-ink"
                     >
-                      <span className="h-2.5 w-8 rounded-full bg-gradient-to-r from-[#eff3ff] via-[#6baed6] to-[#08519c]" aria-hidden="true" />
+                      <span className="h-2.5 w-8 bg-gradient-to-r from-[#eff3ff] via-[#6baed6] to-[#08519c]" aria-hidden="true" />
                       {t('legend.title')}
                     </button>
                   )}

@@ -52,6 +52,20 @@ describe('DesktopLeftPanel', () => {
     expect(onAnalysisChange).toHaveBeenLastCalledWith(null);
   });
 
+  it('folds to its edge strip under the map’s control, keeping one button per section', () => {
+    const onCollapsedChange = jest.fn();
+    const { rerender } = render(<DesktopLeftPanel {...baseProps} collapsed={false} onCollapsedChange={onCollapsedChange} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Recolher painel' }));
+    expect(onCollapsedChange).toHaveBeenLastCalledWith(true);
+
+    rerender(<DesktopLeftPanel {...baseProps} collapsed onCollapsedChange={onCollapsedChange} />);
+    expect(screen.queryByRole('link', { name: 'Fontes' })).not.toBeInTheDocument();
+    const sections = screen.getByRole('navigation', { name: 'Seções do painel' });
+    expect(sections.querySelectorAll('button')).toHaveLength(3);
+    fireEvent.click(screen.getByRole('button', { name: 'Expandir painel' }));
+    expect(onCollapsedChange).toHaveBeenLastCalledWith(false);
+  });
+
   it('keeps sources and tools out of the panel body, in its footer', () => {
     render(<DesktopLeftPanel {...baseProps} />);
     expect(screen.queryByRole('button', { name: 'Ferramentas' })).not.toBeInTheDocument();
@@ -88,7 +102,7 @@ describe('DesktopLeftPanel', () => {
       { id: 'biogas_plant', name: 'Usinas de biogás', visible: false, icon: '⚡' },
     ];
     const { container } = render(<DesktopLeftPanel {...baseProps} layers={layers} />);
-    const link = screen.getByRole('link', { name: /^Fonte \(Oficial\): IBGE, Malha Municipal 2025 — IBGE, 2025\./ });
+    const link = screen.getByRole('link', { name: /\(Fonte \(Oficial\): IBGE, Malha Municipal 2025 — IBGE, 2025\./ });
     expect(link).toHaveAttribute('href', expect.stringContaining('15774-malhas'));
     expect(link).toHaveTextContent('IBGE, malha 2025');
     // The platform's own estimate has no link, and says it is an estimate.

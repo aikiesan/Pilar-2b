@@ -83,7 +83,7 @@ export default function MapLegend({
 
   return (
     <div>
-      <div className="surface-light bg-paper-raised/95 backdrop-blur-sm rounded-xl shadow-lg border border-line overflow-hidden w-40 md:w-48">
+      <div className="surface-light bg-paper-raised/95 backdrop-blur-sm shadow-lg border border-ink overflow-hidden w-40 md:w-48">
         {/* Header */}
         <div className="flex items-center justify-between px-3 py-2.5 bg-gradient-to-r from-paper-sunken to-paper-raised border-b border-line">
           {/* The ramp is the São Paulo ramp. Saying so in the legend header is
@@ -105,7 +105,7 @@ export default function MapLegend({
           </span>
           <button
             onClick={() => setIsCollapsed(!isCollapsed)}
-            className="text-ink-muted hover:text-ink-muted focus:outline-none transition-colors rounded-full hover:bg-paper-sunken p-0.5"
+            className="text-ink-muted hover:text-ink-muted focus:outline-none transition-colors hover:bg-paper-sunken p-0.5"
             aria-label={isCollapsed ? t('legend.expand') : t('legend.collapse')}
             aria-expanded={!isCollapsed}
           >
@@ -137,11 +137,11 @@ export default function MapLegend({
                     aria-checked={active}
                     onClick={() => setCvdPalette(id)}
                     title={`${name} — ${t(`palettes.${id}.note`)}`}
-                    className={`flex-1 rounded-md border p-1 transition-colors ${
+                    className={`flex-1 border p-1 transition-colors ${
                       active ? 'border-ink ring-1 ring-ink' : 'border-line hover:border-line-strong'
                     }`}
                   >
-                    <span className="flex h-3 w-full overflow-hidden rounded-sm" aria-hidden="true">
+                    <span className="flex h-3 w-full overflow-hidden" aria-hidden="true">
                       {p.ramp.map((c) => (
                         <span key={c} className="flex-1" style={{ backgroundColor: c }} />
                       ))}
@@ -157,15 +157,16 @@ export default function MapLegend({
         {/* Legend Items */}
         {!isCollapsed && (
           <div className="p-3 space-y-1.5">
+            <div role="list" className="space-y-1.5">
             {legendItems.map((item, index) => (
               <div
                 key={index}
-                className="flex items-center gap-2.5 hover:bg-paper-sunken px-1.5 py-1 rounded-md transition-colors"
+                className="flex items-center gap-2.5 hover:bg-paper-sunken px-1.5 py-1 transition-colors"
                 role="listitem"
               >
                 {/* Color box */}
                 <div
-                  className="map-legend-swatch w-5 h-3.5 rounded border border-line shadow-sm flex-shrink-0"
+                  className="map-legend-swatch w-5 h-3.5 border border-line flex-shrink-0"
                   style={{ backgroundColor: item.color }}
                   aria-hidden="true"
                 />
@@ -176,14 +177,15 @@ export default function MapLegend({
                 </span>
               </div>
             ))}
+            </div>
 
             {/* Beta swatch, separated by a rule: it is not another step of the
                 ramp, it is a different scope with a different confidence. */}
             {showNationalBeta && !betaScope && (
-              <div className="pt-1.5 mt-1 border-t border-line">
+              <div className="pt-1.5 mt-1 border-t border-line" role="list">
                 <div className="flex items-center gap-2.5 px-1.5 py-1" role="listitem">
                   <div
-                    className="w-5 h-3.5 rounded border border-line shadow-sm flex-shrink-0 opacity-40"
+                    className="w-5 h-3.5 border border-line flex-shrink-0 opacity-40"
                     style={{ backgroundColor: BETA_FILL }}
                     aria-hidden="true"
                   />

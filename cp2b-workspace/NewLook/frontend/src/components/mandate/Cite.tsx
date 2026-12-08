@@ -40,11 +40,12 @@ export default function Cite<S extends Citable>({
             href={s.url}
             target="_blank"
             rel="noopener noreferrer"
-            aria-label={describe(s)}
             title={describe(s)}
             className={`${CHIP} ${KIND_CLASS[s.kind]} hover:bg-paper-raised focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1`}
           >
+            {/* The name starts with the visible text (WCAG 2.5.3), then the full citation. */}
             {s.short}
+            <span className="sr-only">({describe(s)})</span>
             <ExternalLink className="h-2.5 w-2.5" aria-hidden="true" />
           </a>
         ) : (

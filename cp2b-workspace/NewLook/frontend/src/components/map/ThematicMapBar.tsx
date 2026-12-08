@@ -133,7 +133,7 @@ export default function ThematicMapBar({
                     <div
                       role="listbox"
                       aria-label={label}
-                      className={`absolute top-full z-20 mt-1 max-h-[60vh] w-64 overflow-y-auto border border-line bg-paper-raised py-1 shadow-xl ${
+                      className={`absolute top-full z-20 mt-1 max-h-[60vh] w-64 overflow-y-auto border border-ink bg-paper py-1 ${
                         index < 2
                           ? 'left-0'
                           : index > 2
