@@ -18,6 +18,26 @@ const niceTop = (v: number) => {
   return [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].map(m => m * p).find(m => m >= v) ?? 10 * p
 }
 
+/**
+ * The line through consecutive years only: a year without a value breaks it, so nothing is drawn
+ * across the gap. A run of one year is left to its point marker.
+ */
+export function linePath<P extends { year: number; value: number }>(
+  pts: P[],
+  x: (year: number) => number,
+  y: (value: number) => number
+): string {
+  const runs: P[][] = []
+  pts.forEach((p, i) => {
+    if (i > 0 && p.year === pts[i - 1].year + 1) runs[runs.length - 1].push(p)
+    else runs.push([p])
+  })
+  return runs
+    .filter(run => run.length > 1)
+    .map(run => `M${run.map(p => `${x(p.year)},${y(p.value)}`).join('L')}`)
+    .join('')
+}
+
 export default function SeriesChart({
   data,
   preliminaryYears,
@@ -39,6 +59,7 @@ export default function SeriesChart({
   if (lines.length === 0) {
     return <p className='text-sm text-ink-muted'>{t('chart.empty')}</p>
   }
+  const ratio = (data.ratio?.points ?? []).filter(keep).filter((p): p is RatioPoint & { value: number } => p.value !== null && p.value > 0)
   const years = [...new Set(lines.flatMap(l => l.pts.map(p => p.year)))].sort((a, b) => a - b)
   const top = niceTop(Math.max(...lines.flatMap(l => l.pts.map(p => p.value))))
   const W = compact ? 320 : 860
@@ -47,7 +68,11 @@ export default function SeriesChart({
   const R = W - (compact ? 16 : 140)
   const T = 16
   const B = H - 24
-  const X = (y: number) => L + (years.indexOf(y) * (R - L)) / Math.max(1, years.length - 1)
+  // One year axis for both charts, spaced by time: a year missing from one source sits at its own
+  // place (never off the axis), and a gap reads as a gap.
+  const first = Math.min(years[0], ...ratio.map(p => p.year))
+  const last = Math.max(years[years.length - 1], ...ratio.map(p => p.year))
+  const X = (y: number) => (last === first ? (L + R) / 2 : L + ((y - first) * (R - L)) / (last - first))
   const Y = (v: number) => B - (v / top) * (B - T)
   const sourceName = (source: 'mapbiomas' | 'pam') => t(`series.${source}`)
   const aria = t('chart.aria', {
@@ -57,7 +82,6 @@ export default function SeriesChart({
     to: years[years.length - 1],
   })
 
-  const ratio = (data.ratio?.points ?? []).filter(keep).filter((p): p is RatioPoint & { value: number } => p.value !== null && p.value > 0)
   const RH = compact ? 80 : 120
   // The log axis spans 0.25–4 and widens when a value falls outside: nothing is clipped to the edge.
   const lo = Math.log(Math.min(0.25, ...ratio.map(p => p.value)))
@@ -92,7 +116,7 @@ export default function SeriesChart({
           const last = pts[pts.length - 1]
           return (
             <g key={s.source}>
-              <path d={`M${pts.map(p => `${X(p.year)},${Y(p.value)}`).join('L')}`} fill='none' stroke={color} strokeWidth={2} strokeLinejoin='round' />
+              <path d={linePath(pts, X, Y)} fill='none' stroke={color} strokeWidth={2} strokeLinejoin='round' />
               {pts.map(p => (
                 <circle key={p.year} cx={X(p.year)} cy={Y(p.value)} r={3} fill={p.preliminary ? 'rgb(var(--paper))' : color} stroke={color} strokeWidth={2} />
               ))}
@@ -130,7 +154,10 @@ export default function SeriesChart({
                 </text>
               </g>
             ))}
-            <path d={`M${ratio.map(p => `${X(p.year)},${RY(p.value)}`).join('L')}`} fill='none' stroke='rgb(var(--ink))' strokeWidth={2} />
+            <path d={linePath(ratio, X, RY)} fill='none' stroke='rgb(var(--ink))' strokeWidth={2} strokeLinejoin='round' />
+            {ratio.map(p => (
+              <circle key={p.year} cx={X(p.year)} cy={RY(p.value)} r={3} fill={p.preliminary ? 'rgb(var(--paper))' : 'rgb(var(--ink))'} stroke='rgb(var(--ink))' strokeWidth={2} />
+            ))}
           </svg>
         </>
       )}
