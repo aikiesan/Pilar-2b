@@ -1,0 +1,206 @@
+'use client'
+
+/**
+ * The Biomass Monitor, map first: the map fills the first screen, with the
+ * control card at the top left, the legend (and, after a click, the side
+ * panel) at the top right, and the plates below the fold.
+ *
+ * Order of requests: /releases first, so every other key carries the concrete
+ * current release id; then /crops to fit the URL view to what the release
+ * offers; then geometry (once per level) and the /map values per view.
+ */
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import dynamic from 'next/dynamic'
+import { useSearchParams } from 'next/navigation'
+import { useTranslations } from 'next-intl'
+import type { AreaProps } from '../api/types'
+import { useAreas, useCrops, useGeometry, useMapValues, useReleases } from '../api/queries'
+import { parseState, resolveState, serializeState, yearsFor, type MonitorState } from '../lib/state'
+import ControlCard from './ControlCard'
+import LegendCard from './LegendCard'
+import SidePanel from './SidePanel'
+import StateNote from './StateNote'
+import SyntheticBanner from './SyntheticBanner'
+import { useMonitorFormat } from './useMonitorFormat'
+import { ufKey } from '../lib/keys'
+
+const MonitorMap = dynamic(() => import('./MonitorMap'), {
+  ssr: false,
+  loading: () => <div className='h-full w-full bg-paper-sunken' />,
+})
+
+/** Width the floating cards take on wide screens (control 296 + legend 344, plus margins). */
+const WIDE_INSETS = { left: 296 + 16, right: 344 + 16 }
+
+function useWide(): boolean {
+  const [wide, setWide] = useState(false)
+  useEffect(() => {
+    const query = window.matchMedia('(min-width: 1024px)')
+    const update = () => setWide(query.matches)
+    update()
+    query.addEventListener('change', update)
+    return () => query.removeEventListener('change', update)
+  }, [])
+  return wide
+}
+
+export default function MonitorClient({ children }: { children?: React.ReactNode }) {
+  const t = useTranslations('monitor')
+  const f = useMonitorFormat()
+  const search = useSearchParams()
+  const wide = useWide()
+  const [hovered, setHovered] = useState<string | null>(null)
+
+  const releases = useReleases()
+  const current = releases.data?.releases.find(r => r.is_current)
+  const release = current?.release_id ?? null
+  const preliminaryYears = useMemo(() => current?.preliminary_years ?? [], [current])
+  const crops = useCrops(release)
+
+  const fromUrl = useMemo(() => parseState(new URLSearchParams(search?.toString() ?? '')), [search])
+  const state: MonitorState = useMemo(
+    () => (crops.data ? resolveState(fromUrl, crops.data.crops, preliminaryYears) : fromUrl),
+    [fromUrl, crops.data, preliminaryYears]
+  )
+
+  const write = useCallback((next: MonitorState) => {
+    const query = serializeState(next)
+    if (query !== window.location.search.replace(/^\?/, '')) window.history.replaceState(null, '', `?${query}`)
+  }, [])
+  // Put the resolved view (default year, fitted options) in the URL, so it can be shared as is.
+  useEffect(() => {
+    if (crops.data) write(state)
+  }, [crops.data, state, write])
+
+  const update = useCallback(
+    (patch: Partial<MonitorState>) => {
+      const next = { ...state, ...patch }
+      write(crops.data ? resolveState(next, crops.data.crops, preliminaryYears) : next)
+    },
+    [state, crops.data, preliminaryYears, write]
+  )
+
+  const geometry = useGeometry(release, state.level)
+  const municipalities = useGeometry(release, 'municipality')
+  const states = useGeometry(release, 'uf')
+  const rgints = useAreas(release, 'rgint')
+  const values = useMapValues(
+    release,
+    state.year === null ? null : { crop: state.crop, metric: state.metric, source: state.source, year: state.year, level: state.level }
+  )
+
+  const unitsByCode = useMemo(() => {
+    const byCode = new Map<string, AreaProps>()
+    geometry.data?.features.forEach(feature => byCode.set(feature.properties.code, feature.properties))
+    return byCode
+  }, [geometry.data])
+  const searchAreas = useMemo(() => municipalities.data?.features.map(feature => feature.properties) ?? [], [municipalities.data])
+  const rgintName = useMemo(() => {
+    const names = new Map<string, string>()
+    rgints.data?.areas.forEach(a => a.name && names.set(a.code, a.name))
+    return names
+  }, [rgints.data])
+
+  const areaName = useCallback(
+    (unit: AreaProps | undefined, code: string) => unit?.name ?? (t.has(`uf.${ufKey(code)}`) ? t(`uf.${ufKey(code)}`) : code),
+    [t]
+  )
+  const tooltip = useCallback(
+    (code: string) => {
+      const unit = unitsByCode.get(code)
+      const name = areaName(unit, code) + (unit?.uf && state.level !== 'uf' ? ` (${unit.uf})` : '')
+      const map = values.data
+      if (!map || map.unavailable) return name
+      const v = map.values[code]
+      if (v === null || v === undefined) return `${name}: ${map.unit === '1' ? t('legend.blank') : t('legend.novalue')}`
+      return `${name}: ${f.value(v, map.unit)}${map.unit === '1' ? '' : ` ${map.unit}`}`
+    },
+    [unitsByCode, areaName, state.level, values.data, t, f]
+  )
+
+  if (releases.error) {
+    return (
+      <div className='mx-auto max-w-xl p-8'>
+        <StateNote error={releases.error} onRetry={() => releases.refetch()} />
+      </div>
+    )
+  }
+
+  const crop = crops.data?.crops.find(c => c.code === state.crop)
+  const years = yearsFor(crop, state, preliminaryYears)
+  const selected = state.area && unitsByCode.has(state.area) ? state.area : null
+  const label = current?.label
+
+  return (
+    <>
+      <section
+        aria-label={t('stage_label')}
+        className='relative h-[calc(100dvh-64px)] min-h-[600px] bg-paper-sunken max-lg:flex max-lg:h-auto max-lg:min-h-0 max-lg:flex-col max-lg:bg-paper'
+      >
+        <div className='absolute inset-0 max-lg:relative max-lg:order-2 max-lg:h-[68svh] max-lg:min-h-[360px]'>
+          {geometry.data ? (
+            <MonitorMap
+              geometry={geometry.data}
+              states={states.data}
+              values={values.data}
+              selected={selected}
+              hovered={hovered}
+              insets={wide ? WIDE_INSETS : { left: 0, right: 0 }}
+              label={t('map_label')}
+              tooltip={tooltip}
+              onSelect={code => update({ area: code })}
+              onHover={setHovered}
+            />
+          ) : (
+            <div className='flex h-full items-center justify-center'>
+              <StateNote error={geometry.error} loading={geometry.isLoading || release === null} onRetry={() => geometry.refetch()} />
+            </div>
+          )}
+        </div>
+
+        <div className='absolute left-4 top-4 z-[1000] max-h-[calc(100%-2rem)] w-[296px] overflow-auto max-lg:static max-lg:order-1 max-lg:mx-3 max-lg:mt-3 max-lg:max-h-none max-lg:w-auto'>
+          {crops.data ? (
+            <ControlCard
+              state={state}
+              crops={crops.data.crops}
+              years={years}
+              preliminaryYears={preliminaryYears}
+              searchAreas={searchAreas}
+              onChange={update}
+              onPickArea={code => update({ level: 'municipality', area: code })}
+            />
+          ) : (
+            <div className='rounded-xl border border-line bg-paper p-4'>
+              <StateNote error={crops.error} loading={!crops.error} onRetry={() => crops.refetch()} />
+            </div>
+          )}
+        </div>
+
+        <div className='pointer-events-none absolute bottom-4 right-4 top-4 z-[1000] flex w-[344px] flex-col gap-3 max-lg:pointer-events-auto max-lg:static max-lg:order-3 max-lg:m-3 max-lg:w-auto [&>*]:pointer-events-auto'>
+          <LegendCard state={state} map={values.data} loading={values.isLoading} error={values.error} />
+          {selected && release !== null && (
+            <SidePanel
+              release={release}
+              state={state}
+              area={unitsByCode.get(selected) as AreaProps}
+              rgintName={rgintName.get(unitsByCode.get(selected)?.rgint ?? '')}
+              map={values.data}
+              unitsByCode={unitsByCode}
+              preliminaryYears={preliminaryYears}
+              hovered={hovered}
+              onHover={setHovered}
+              onSelect={code => update({ area: code })}
+              onClose={() => update({ area: null })}
+            />
+          )}
+        </div>
+
+        <SyntheticBanner
+          label={label}
+          className='absolute bottom-4 left-4 z-[1000] max-w-[520px] max-lg:static max-lg:order-0 max-lg:mx-3 max-lg:mt-2'
+        />
+      </section>
+      <div id='monitor-plates'>{children}</div>
+    </>
+  )
+}

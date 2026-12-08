@@ -3780,5 +3780,191 @@
       "title": "Ranking de potencial de biogás dos municípios de {state} | CP2b",
       "description": "Os municípios de {state} ({uf}) ordenados pelo potencial de biogás (metano por ano) calculado pela CP2b, com a região imediata e a população de cada um."
     }
+  },
+  "monitor": {
+    "meta": {
+      "title": "Monitor de Biomassa",
+      "description": "Biomassa agrícola no Brasil por município, de duas fontes que nunca se misturam, MapBiomas (observado) e PAM (declarado), cada valor com fonte, regra e versão."
+    },
+    "title": "Monitor de Biomassa",
+    "stage_label": "Prancha 1, mapa do Brasil",
+    "map_label": "Mapa do Brasil por município",
+    "controls": {
+      "find": "Buscar município",
+      "find_placeholder": "Nome",
+      "no_match": "Nenhum município com esse nome",
+      "crop": "Cultura",
+      "quantity": "Grandeza",
+      "source": "Fonte",
+      "level": "Nível",
+      "year": "Ano",
+      "year_prev": "Ano anterior",
+      "year_next": "Ano seguinte",
+      "year_preliminary": "{year} (preliminar)",
+      "summary": "{crop}, {metric}, {source}, {year}",
+      "residue_off": "Resíduo não está nesta versão para esta cultura",
+      "ratio_off": "A razão existe só para área",
+      "plants_pending": "Usinas (ainda não carregadas)",
+      "prelim": "Mostrar {years} (preliminar)"
+    },
+    "metrics": {
+      "area": "Área",
+      "production": "Produção",
+      "residue": "Resíduo"
+    },
+    "sources": {
+      "mapbiomas": "MapBiomas",
+      "pam": "PAM",
+      "ratio": "Obs. ÷ decl."
+    },
+    "source_long": {
+      "mapbiomas": "MapBiomas, observado",
+      "pam": "PAM, declarado",
+      "ratio": "Observado ÷ declarado"
+    },
+    "series": {
+      "mapbiomas": "MapBiomas",
+      "pam": "PAM"
+    },
+    "levels": {
+      "municipality": "Município",
+      "rgint": "Reg. interm.",
+      "uf": "Estado"
+    },
+    "levels_long": {
+      "municipality": "Município",
+      "rgint": "Região intermediária",
+      "uf": "Estado"
+    },
+    "levels_plural": {
+      "municipality": "municípios",
+      "rgint": "regiões intermediárias",
+      "uf": "estados"
+    },
+    "crops": {
+      "soybean": "Soja",
+      "sugarcane": "Cana-de-açúcar",
+      "corn_2nd": "Milho, segunda safra",
+      "corn_1st": "Milho, primeira safra",
+      "cotton": "Algodão",
+      "coffee": "Café",
+      "citrus": "Citros",
+      "rice": "Arroz"
+    },
+    "units": {
+      "ha": "hectares",
+      "t": "toneladas",
+      "1": "razão"
+    },
+    "rules": {
+      "mapbiomas_zonal_sum": "pixels do MapBiomas somados por município",
+      "pam_declared": "como declarado à PAM",
+      "obs_area_x_dec_yield": "área observada vezes produtividade declarada",
+      "sum_of_amc": "soma de áreas mínimas comparáveis",
+      "area_fraction": "parcela da área da unidade",
+      "pixel_sum": "pixels do MapBiomas somados por célula",
+      "obs_over_dec": "observado dividido por declarado, do bbp"
+    },
+    "uf": {
+      "AC": "Acre",
+      "AL": "Alagoas",
+      "AM": "Amazonas",
+      "AP": "Amapá",
+      "BA": "Bahia",
+      "CE": "Ceará",
+      "DF": "Distrito Federal",
+      "ES": "Espírito Santo",
+      "GO": "Goiás",
+      "MA": "Maranhão",
+      "MG": "Minas Gerais",
+      "MS": "Mato Grosso do Sul",
+      "MT": "Mato Grosso",
+      "PA": "Pará",
+      "PB": "Paraíba",
+      "PE": "Pernambuco",
+      "PI": "Piauí",
+      "PR": "Paraná",
+      "RJ": "Rio de Janeiro",
+      "RN": "Rio Grande do Norte",
+      "RO": "Rondônia",
+      "RR": "Roraima",
+      "RS": "Rio Grande do Sul",
+      "SC": "Santa Catarina",
+      "SE": "Sergipe",
+      "SP": "São Paulo",
+      "TO": "Tocantins"
+    },
+    "legend": {
+      "plate": "Prancha 1",
+      "title": "{crop}, {metric}, {year}",
+      "title_ratio": "{crop}, área observada ÷ declarada, {year}",
+      "source_unit": "{source}, em {unit}",
+      "under": "abaixo de {v}",
+      "between": "{a} a {b}",
+      "over": "{v} ou mais",
+      "no_breaks": "Poucos valores para desenhar classes",
+      "zero": "0",
+      "novalue": "zero ou não informado",
+      "blank": "sem razão (uma fonte falta ou é zero)",
+      "quality": "{n} de {total} {units} com valor",
+      "preliminary": "(ano preliminar)",
+      "rule": "Regra",
+      "spatial_unit": "Unidade espacial",
+      "classes": "Classes",
+      "classing": {
+        "fixed": "limites fixos",
+        "interim": "quantis, provisórios: calculados pela API até o bbp publicá-los",
+        "quantile": "quantis, do bbp"
+      },
+      "release": "Versão",
+      "release_id": "id {id}",
+      "about": "Sobre este mapa",
+      "method": "O MapBiomas mede a área plantada por imagens de satélite; a PAM é o que cada município declara ao IBGE. O Monitor nunca soma nem tira média das duas: cada mapa mostra uma fonte, ou a razão entre elas calculada pelo bbp. Contornos: malha municipal do IBGE 2025, simplificada, SIRGAS 2000 (EPSG:4674).",
+      "unavailable_title": {
+        "no_class": "O MapBiomas não tem classe para esta cultura",
+        "no_residue_ratio": "Esta cultura não tem razão de resíduo",
+        "not_in_release": "Não está nesta versão"
+      },
+      "unavailable_body": "Todos os {units} ficam cinza. Troque a fonte para ver os valores declarados."
+    },
+    "states": {
+      "loading": "Carregando",
+      "retry": "Tentar de novo",
+      "not_in_release_title": "Não está nesta versão",
+      "not_in_release_body": "A versão ainda não tem tabela para isto. O Monitor não mostra número no lugar.",
+      "unknown_area_title": "Área desconhecida",
+      "unknown_area_body": "Este código não está na versão.",
+      "no_sample_title": "Sem amostra para esta escolha",
+      "no_sample_body": "Os dados de desenvolvimento cobrem poucas combinações. A página publicada lê todas da API.",
+      "error_title": "Não foi possível carregar",
+      "error_body": "A API do Monitor não respondeu."
+    },
+    "banner": {
+      "title": "Dados sintéticos de teste.",
+      "body": "Valores aleatórios sobre contornos reais do IBGE, da versão de teste do bbp “{label}”.",
+      "tail": "Nada aqui é medição real."
+    },
+    "chart": {
+      "empty": "Sem valores nesta versão.",
+      "aria": "{metric} por ano, {sources}, de {from} a {to}",
+      "in_unit": "em {unit}",
+      "ratio_title": "Observado ÷ declarado",
+      "ratio_note": "(escala log, 1 quer dizer que as fontes concordam)",
+      "ratio_aria": "Razão entre área observada e declarada por ano, escala log"
+    },
+    "panel": {
+      "close": "Fechar",
+      "place_uf": "Estado",
+      "place_rgint_level": "Região intermediária, {uf}",
+      "place_municipality": "{uf}, região intermediária {rgint}",
+      "no_ratio": "Sem razão: uma fonte falta ou é zero.",
+      "no_value": "Sem valor: zero ou não informado.",
+      "meta": "{source}, {year}, {rule}",
+      "over_time": "Ao longo do tempo",
+      "within": "Dentro de {uf}",
+      "rank": "Posição {rank} de {n} {units} com valor",
+      "rank_none": "{n} {units} em {uf} têm valor; este não tem",
+      "full_view": "Visão completa abaixo do mapa"
+    }
   }
 }

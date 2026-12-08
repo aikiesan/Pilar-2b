@@ -3780,5 +3780,191 @@
       "title": "Biogas potential ranking of the municipalities of {state} | CP2b",
       "description": "The municipalities of {state} ({uf}) ordered by the biogas potential (methane per year) calculated by CP2b, with each one's immediate region and population."
     }
+  },
+  "monitor": {
+    "meta": {
+      "title": "Biomass Monitor",
+      "description": "Crop biomass in Brazil by municipality from two sources that are never merged, MapBiomas (observed) and PAM (declared), each value with its source, rule and release."
+    },
+    "title": "Biomass Monitor",
+    "stage_label": "Plate 1, map of Brazil",
+    "map_label": "Map of Brazil by municipality",
+    "controls": {
+      "find": "Find a municipality",
+      "find_placeholder": "Name",
+      "no_match": "No municipality with that name",
+      "crop": "Crop",
+      "quantity": "Quantity",
+      "source": "Source",
+      "level": "Level",
+      "year": "Year",
+      "year_prev": "Previous year",
+      "year_next": "Next year",
+      "year_preliminary": "{year} (preliminary)",
+      "summary": "{crop}, {metric}, {source}, {year}",
+      "residue_off": "Residue is not in this release for this crop",
+      "ratio_off": "The ratio exists for area only",
+      "plants_pending": "Plants (not loaded yet)",
+      "prelim": "Show {years} (preliminary)"
+    },
+    "metrics": {
+      "area": "Area",
+      "production": "Production",
+      "residue": "Residue"
+    },
+    "sources": {
+      "mapbiomas": "MapBiomas",
+      "pam": "PAM",
+      "ratio": "Obs. ÷ decl."
+    },
+    "source_long": {
+      "mapbiomas": "MapBiomas, observed",
+      "pam": "PAM, declared",
+      "ratio": "Observed ÷ declared"
+    },
+    "series": {
+      "mapbiomas": "MapBiomas",
+      "pam": "PAM"
+    },
+    "levels": {
+      "municipality": "Municipality",
+      "rgint": "Int. region",
+      "uf": "State"
+    },
+    "levels_long": {
+      "municipality": "Municipality",
+      "rgint": "Intermediate region",
+      "uf": "State"
+    },
+    "levels_plural": {
+      "municipality": "municipalities",
+      "rgint": "intermediate regions",
+      "uf": "states"
+    },
+    "crops": {
+      "soybean": "Soybean",
+      "sugarcane": "Sugarcane",
+      "corn_2nd": "Maize, second season",
+      "corn_1st": "Maize, first season",
+      "cotton": "Cotton",
+      "coffee": "Coffee",
+      "citrus": "Citrus",
+      "rice": "Rice"
+    },
+    "units": {
+      "ha": "hectares",
+      "t": "tonnes",
+      "1": "ratio"
+    },
+    "rules": {
+      "mapbiomas_zonal_sum": "MapBiomas pixels summed per municipality",
+      "pam_declared": "as declared to PAM",
+      "obs_area_x_dec_yield": "observed area times declared yield",
+      "sum_of_amc": "sum of comparable municipal areas",
+      "area_fraction": "share of the unit’s area",
+      "pixel_sum": "MapBiomas pixels summed per cell",
+      "obs_over_dec": "observed divided by declared, from bbp"
+    },
+    "uf": {
+      "AC": "Acre",
+      "AL": "Alagoas",
+      "AM": "Amazonas",
+      "AP": "Amapá",
+      "BA": "Bahia",
+      "CE": "Ceará",
+      "DF": "Distrito Federal",
+      "ES": "Espírito Santo",
+      "GO": "Goiás",
+      "MA": "Maranhão",
+      "MG": "Minas Gerais",
+      "MS": "Mato Grosso do Sul",
+      "MT": "Mato Grosso",
+      "PA": "Pará",
+      "PB": "Paraíba",
+      "PE": "Pernambuco",
+      "PI": "Piauí",
+      "PR": "Paraná",
+      "RJ": "Rio de Janeiro",
+      "RN": "Rio Grande do Norte",
+      "RO": "Rondônia",
+      "RR": "Roraima",
+      "RS": "Rio Grande do Sul",
+      "SC": "Santa Catarina",
+      "SE": "Sergipe",
+      "SP": "São Paulo",
+      "TO": "Tocantins"
+    },
+    "legend": {
+      "plate": "Plate 1",
+      "title": "{crop} {metric}, {year}",
+      "title_ratio": "{crop} area, observed ÷ declared, {year}",
+      "source_unit": "{source}, in {unit}",
+      "under": "under {v}",
+      "between": "{a} to {b}",
+      "over": "{v} and over",
+      "no_breaks": "Too few values to draw classes",
+      "zero": "0",
+      "novalue": "zero or not reported",
+      "blank": "no ratio (a source is missing or zero)",
+      "quality": "{n} of {total} {units} with a value",
+      "preliminary": "(preliminary year)",
+      "rule": "Rule",
+      "spatial_unit": "Spatial unit",
+      "classes": "Classes",
+      "classing": {
+        "fixed": "fixed edges",
+        "interim": "quantile, interim: computed by the API until bbp publishes them",
+        "quantile": "quantile, from bbp"
+      },
+      "release": "Release",
+      "release_id": "id {id}",
+      "about": "About this map",
+      "method": "MapBiomas measures crop area from satellite images; PAM is what each municipality declares to IBGE. The Monitor never adds or averages them: each map shows one source, or bbp’s own ratio of the two. Outlines: IBGE municipal mesh 2025, simplified, SIRGAS 2000 (EPSG:4674).",
+      "unavailable_title": {
+        "no_class": "MapBiomas has no class for this crop",
+        "no_residue_ratio": "This crop has no residue ratio",
+        "not_in_release": "Not in this release"
+      },
+      "unavailable_body": "Every one of the {units} is grey. Switch source for declared values."
+    },
+    "states": {
+      "loading": "Loading",
+      "retry": "Try again",
+      "not_in_release_title": "Not in this release",
+      "not_in_release_body": "The release has no table for this yet. The Monitor shows no number in its place.",
+      "unknown_area_title": "Unknown area",
+      "unknown_area_body": "This code is not in the release.",
+      "no_sample_title": "No sample for this choice",
+      "no_sample_body": "Development data covers a few combinations only. The live page reads every combination from the API.",
+      "error_title": "Could not load",
+      "error_body": "The Monitor API did not answer."
+    },
+    "banner": {
+      "title": "Synthetic test data.",
+      "body": "Random values on real IBGE outlines, from the bbp test release “{label}”.",
+      "tail": "Nothing here is a real measurement."
+    },
+    "chart": {
+      "empty": "No values in this release.",
+      "aria": "{metric} by year, {sources}, {from} to {to}",
+      "in_unit": "in {unit}",
+      "ratio_title": "Observed ÷ declared",
+      "ratio_note": "(log scale, 1 means the sources agree)",
+      "ratio_aria": "Ratio of observed to declared area by year, log scale"
+    },
+    "panel": {
+      "close": "Close",
+      "place_uf": "State",
+      "place_rgint_level": "Intermediate region, {uf}",
+      "place_municipality": "{uf}, intermediate region {rgint}",
+      "no_ratio": "No ratio: a source is missing or zero.",
+      "no_value": "No value: zero or not reported.",
+      "meta": "{source}, {year}, {rule}",
+      "over_time": "Over time",
+      "within": "Within {uf}",
+      "rank": "Rank {rank} of {n} {units} with a value",
+      "rank_none": "{n} {units} in {uf} have a value; this one has none",
+      "full_view": "Full view below the map"
+    }
   }
 }
