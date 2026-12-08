@@ -11,6 +11,7 @@ import type { AreaProps, MapResponse } from '../api/types'
 import { useTimeseries } from '../api/queries'
 import { rankWithin, shortList } from '../lib/rank'
 import type { MonitorState } from '../lib/state'
+import { viewTitle } from './LegendCard'
 import SeriesChart from './SeriesChart'
 import StateNote from './StateNote'
 import { useMonitorFormat } from './useMonitorFormat'
@@ -84,7 +85,8 @@ export default function SidePanel({
             </p>
           )}
           <p className='text-[0.8125rem] text-ink-muted'>
-            {t('panel.meta', { source: t(`source_long.${map.source}`), year: map.year, rule: map.rule })}
+            <span className='block'>{viewTitle(t, map)}</span>
+            <span className='block'>{t('panel.meta', { source: t(`source_long.${map.source}`), year: map.year, rule: map.rule })}</span>
           </p>
         </div>
       )}
