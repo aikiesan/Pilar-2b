@@ -1,0 +1,63 @@
+/**
+ * How each unit is drawn, as plain data (Leaflet path options), so it can be
+ * tested without a map. One meaning per line style (MONITOR_STYLE_REFERENCES §4):
+ * - solid thick ink = the selected unit;
+ * - ink hairline = state boundaries;
+ * - dashed = a boundary that is not a data unit (the graticule; reach rings later);
+ * - translucent circle = a node (the selected unit's centre).
+ *
+ * "Fill" colours the polygon by its class. "Dots" leaves every polygon as
+ * paper and puts one dot at its centre in the class colour, so large
+ * municipalities stop dominating the picture. A class the reader hid in the
+ * legend is drawn as paper in both modes.
+ */
+import type { MapResponse } from '../api/types'
+import { CLASS_COLOR, DRAWN_EDGE, classFor, type ClassKey } from './classes'
+
+export type Display = 'fill' | 'dots'
+
+export interface PathStyle {
+  fillColor: string
+  fillOpacity: number
+  color: string
+  weight: number
+  opacity: number
+}
+
+export const PAPER = '#FFFFFF'
+export const QUIET_EDGE = '#C9D3D8'
+export const GRID = { color: '#7D8C93', weight: 0.6, dashArray: '2 5', opacity: 0.9 } as const
+
+export function unitClass(values: MapResponse | undefined, code: string): ClassKey | null {
+  if (!values || values.unavailable) return null
+  return classFor(values.values[code], values.breaks, values.unit)
+}
+
+export function polygonStyle(
+  values: MapResponse | undefined,
+  code: string,
+  options: { thin: number; display: Display; hidden: ReadonlySet<ClassKey> }
+): PathStyle {
+  const { thin, display, hidden } = options
+  const cls = unitClass(values, code)
+  if (display === 'dots') return { fillColor: PAPER, fillOpacity: 1, color: QUIET_EDGE, weight: thin, opacity: 1 }
+  if (cls === null) return { fillColor: CLASS_COLOR.novalue, fillOpacity: 1, color: PAPER, weight: thin, opacity: 0.8 }
+  if (hidden.has(cls)) return { fillColor: PAPER, fillOpacity: 1, color: QUIET_EDGE, weight: thin, opacity: 1 }
+  if (values?.unit === '1') {
+    return cls === 'blank'
+      ? { fillColor: CLASS_COLOR.blank, fillOpacity: 1, color: CLASS_COLOR.blank, weight: thin, opacity: 1 }
+      : { fillColor: CLASS_COLOR[cls], fillOpacity: 1, color: DRAWN_EDGE, weight: thin + 0.2, opacity: 1 }
+  }
+  return { fillColor: CLASS_COLOR[cls], fillOpacity: 1, color: PAPER, weight: thin, opacity: 0.8 }
+}
+
+/** The dot for a unit in "Dots" mode, or null: no value, zero, a blank ratio and hidden classes get none. */
+export function dotStyle(
+  values: MapResponse | undefined,
+  code: string,
+  hidden: ReadonlySet<ClassKey>
+): (PathStyle & { radius: number }) | null {
+  const cls = unitClass(values, code)
+  if (cls === null || cls === 'novalue' || cls === 'blank' || cls === 'zero' || hidden.has(cls)) return null
+  return { fillColor: CLASS_COLOR[cls], fillOpacity: 1, color: '#1E3E4C', weight: 0.5, opacity: 1, radius: 3.5 }
+}

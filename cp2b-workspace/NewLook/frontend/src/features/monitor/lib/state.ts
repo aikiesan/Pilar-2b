@@ -7,6 +7,7 @@
  * where the crop has none, no ratio except for area, a year the crop has.
  */
 import type { Crop, MapLevel, MapSource, Metric } from '../api/types'
+import type { Display } from './mapStyle'
 
 export interface MonitorState {
   crop: string
@@ -17,6 +18,8 @@ export interface MonitorState {
   level: MapLevel
   area: string | null
   prelim: boolean
+  /** Fill the units with their class, or one dot per unit (reference 11). */
+  display: Display
 }
 
 export const DEFAULT_STATE: MonitorState = {
@@ -27,6 +30,7 @@ export const DEFAULT_STATE: MonitorState = {
   level: 'municipality',
   area: null,
   prelim: false,
+  display: 'fill',
 }
 
 const METRICS: readonly Metric[] = ['area', 'production', 'residue']
@@ -47,6 +51,7 @@ export function parseState(search: URLSearchParams): MonitorState {
     level: pick(search.get('level'), LEVELS, DEFAULT_STATE.level),
     area: area && /^[A-Z0-9]{2,7}$/.test(area) ? area : null,
     prelim: search.get('prelim') === '1',
+    display: search.get('display') === 'dots' ? 'dots' : 'fill',
   }
 }
 
@@ -60,6 +65,7 @@ export function serializeState(state: MonitorState): string {
   if (state.year !== null) search.set('year', String(state.year))
   if (state.area) search.set('area', state.area)
   if (state.prelim) search.set('prelim', '1')
+  if (state.display === 'dots') search.set('display', 'dots')
   return search.toString()
 }
 

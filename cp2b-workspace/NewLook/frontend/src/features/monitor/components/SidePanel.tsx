@@ -60,12 +60,12 @@ export default function SidePanel({
   const max = ranked[0]?.value ?? 0
 
   return (
-    <aside aria-labelledby='monitor-panel-title' className='flex min-h-0 flex-col gap-3 overflow-auto rounded-xl border border-line bg-paper p-4 shadow-md max-lg:shadow-none'>
+    <aside aria-labelledby='monitor-panel-title' className='flex min-h-0 flex-col gap-3 overflow-auto border border-t-[3px] border-ink bg-paper p-4'>
       <div className='flex items-baseline justify-between gap-2'>
         <h2 id='monitor-panel-title' className='text-[1.1875rem] font-bold text-ink'>
           {name}
         </h2>
-        <button type='button' onClick={onClose} className='text-[0.8125rem] text-terra-600 underline underline-offset-2 focus-ring'>
+        <button type='button' onClick={onClose} className='min-h-6 min-w-6 px-1 text-[0.8125rem] text-terra-600 underline underline-offset-2 focus-ring'>
           {t('panel.close')}
         </button>
       </div>
@@ -74,12 +74,12 @@ export default function SidePanel({
       {map && !map.unavailable && (
         <div>
           {value === null || value === undefined ? (
-            <p className='border-l-2 border-line-strong bg-paper-sunken px-3 py-2 text-sm'>
+            <p className='border-l-[3px] border-ink bg-paper-sunken px-3 py-2 text-sm'>
               {map.unit === '1' ? t('panel.no_ratio') : t('panel.no_value')}
             </p>
           ) : (
             <p>
-              <span className='text-[1.75rem] font-bold leading-tight'>{f.value(value, map.unit)}</span>{' '}
+              <span className='text-[2.0625rem] font-bold leading-none'>{f.value(value, map.unit)}</span>{' '}
               {map.unit !== '1' && <span>{t(`units.${map.unit}`)}</span>}
             </p>
           )}
@@ -118,14 +118,14 @@ export default function SidePanel({
                     onFocus={() => onHover(row.code)}
                     onBlur={() => onHover(null)}
                     aria-current={active || undefined}
-                    className={`grid w-full grid-cols-[24px_minmax(0,1fr)_72px] items-center gap-2 rounded px-1 py-0.5 text-left hover:bg-paper-sunken focus-ring ${active ? 'bg-paper-sunken font-bold' : ''} ${hovered === row.code ? 'outline outline-2 outline-ink' : ''}`}
+                    className={`grid w-full grid-cols-[24px_minmax(0,1fr)_72px] items-center gap-2 rounded-none px-1 py-0.5 text-left hover:bg-paper-sunken focus-ring ${active ? 'bg-paper-sunken font-bold' : ''} ${hovered === row.code ? 'outline outline-2 outline-ink' : ''}`}
                   >
                     <span className='text-ink-muted'>{row.rank}</span>
                     <span className='min-w-0'>
                       <span className='block truncate'>{unit?.name ?? row.code}</span>
                       <span
                         aria-hidden='true'
-                        className='block h-2 rounded-r-sm bg-terra-500'
+                        className='block h-2 bg-terra-600'
                         style={{ width: `${max > 0 ? Math.max(2, (row.value / max) * 100) : 2}%` }}
                       />
                     </span>

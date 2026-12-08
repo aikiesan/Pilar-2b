@@ -16,6 +16,7 @@ import SyntheticBanner, { isSynthetic } from '../components/SyntheticBanner'
 import { DEFAULT_STATE, type MonitorState } from '../lib/state'
 import { MonitorApiError } from '../api/client'
 import type { AreaProps, CropsResponse, MapResponse, TimeseriesResponse } from '../api/types'
+import type { ClassKey } from '../lib/classes'
 import crops from '../__fixtures__/crops.json'
 import pamMap from '../__fixtures__/map_crop_soybean_level_municipality_metric_area_source_pam_year_2024.json'
 import ratioMap from '../__fixtures__/map_crop_soybean_level_municipality_metric_area_source_ratio_year_2024.json'
@@ -97,37 +98,62 @@ describe('MunicipalitySearch', () => {
 })
 
 describe('LegendCard', () => {
-  it('prints the classes from the API breaks, the zero and no-value swatches, and the counts', async () => {
-    const { container } = render(<LegendCard state={STATE} map={PAM} loading={false} error={null} />)
+  const legendProps = { hidden: new Set<ClassKey>(), onToggleClass: jest.fn(), onShowAll: jest.fn(), collapsed: false, onCollapsedChange: jest.fn() }
+  it('prints each class with its range beside the swatch, the zero and no-value swatches, and the counts', async () => {
+    const { container } = render(<LegendCard state={STATE} map={PAM} loading={false} error={null} {...legendProps} />)
     expect(screen.getByRole('heading', { name: 'Soja, área, 2024' })).toBeInTheDocument()
-    expect(screen.getAllByRole('listitem')).toHaveLength(7)
+    expect(screen.getAllByRole('checkbox')).toHaveLength(5)
+    expect(screen.getByRole('checkbox', { name: /abaixo de 107/ })).toBeChecked()
     expect(screen.getByText('zero ou não informado')).toBeInTheDocument()
     expect(screen.getByText(/1\.676 de 5\.571 municípios com valor/)).toBeInTheDocument()
     expect(screen.getByText(/quantis, provisórios/)).toBeInTheDocument()
+    expect(screen.getByText(/pam_declared/)).toBeInTheDocument()
     expect(await axe(container)).toHaveNoViolations()
   })
 
+  it('hides and shows classes from the legend', () => {
+    const onToggleClass = jest.fn()
+    const onShowAll = jest.fn()
+    render(<LegendCard state={STATE} map={PAM} loading={false} error={null} {...legendProps} hidden={new Set<ClassKey>(['q5'])} onToggleClass={onToggleClass} onShowAll={onShowAll} />)
+    const top = screen.getByRole('checkbox', { name: /ou mais/ })
+    expect(top).not.toBeChecked()
+    fireEvent.click(top)
+    expect(onToggleClass).toHaveBeenCalledWith('q5')
+    fireEvent.click(screen.getByRole('button', { name: 'Mostrar todas as classes' }))
+    expect(onShowAll).toHaveBeenCalled()
+  })
+
+  it('folds to an edge tab and opens again', () => {
+    const onCollapsedChange = jest.fn()
+    const { rerender } = render(<LegendCard state={STATE} map={PAM} loading={false} error={null} {...legendProps} onCollapsedChange={onCollapsedChange} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Recolher a legenda' }))
+    expect(onCollapsedChange).toHaveBeenCalledWith(true)
+    rerender(<LegendCard state={STATE} map={PAM} loading={false} error={null} {...legendProps} collapsed onCollapsedChange={onCollapsedChange} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Legenda' }))
+    expect(onCollapsedChange).toHaveBeenCalledWith(false)
+  })
+
   it('names a missing ratio for what it is', () => {
-    render(<LegendCard state={{ ...STATE, source: 'ratio' }} map={RATIO} loading={false} error={null} />)
+    render(<LegendCard state={{ ...STATE, source: 'ratio' }} map={RATIO} loading={false} error={null} {...legendProps} />)
     expect(screen.getByText('sem razão (uma fonte falta ou é zero)')).toBeInTheDocument()
     expect(screen.queryByText('0')).not.toBeInTheDocument()
-    expect(screen.getByText('limites fixos')).toBeInTheDocument()
+    expect(screen.getByText(/classes fixas/)).toBeInTheDocument()
   })
 
   it('says when MapBiomas has no class for the crop, and draws no classes', () => {
-    render(<LegendCard state={{ ...STATE, crop: 'corn_1st', source: 'mapbiomas' }} map={maizeMap as unknown as MapResponse} loading={false} error={null} />)
+    render(<LegendCard state={{ ...STATE, crop: 'corn_1st', source: 'mapbiomas' }} map={maizeMap as unknown as MapResponse} loading={false} error={null} {...legendProps} />)
     expect(screen.getByText('O MapBiomas não tem classe para esta cultura')).toBeInTheDocument()
     expect(screen.queryByText(/abaixo de/)).not.toBeInTheDocument()
   })
 
   it('shows "not in this release" instead of a number', () => {
     const error = new MonitorApiError(404, { code: 'not_in_release', message: 'residue is not in this release' })
-    render(<LegendCard state={{ ...STATE, metric: 'residue' }} map={undefined} loading={false} error={error} />)
+    render(<LegendCard state={{ ...STATE, metric: 'residue' }} map={undefined} loading={false} error={error} {...legendProps} />)
     expect(screen.getByText('Não está nesta versão')).toBeInTheDocument()
   })
 
   it('opens the method in place', () => {
-    render(<LegendCard state={STATE} map={PAM} loading={false} error={null} />)
+    render(<LegendCard state={STATE} map={PAM} loading={false} error={null} {...legendProps} />)
     fireEvent.click(screen.getByRole('button', { name: 'Sobre este mapa' }))
     expect(screen.getByText(/nunca soma nem tira média/)).toBeInTheDocument()
   })

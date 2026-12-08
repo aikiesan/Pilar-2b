@@ -9,10 +9,12 @@ import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import type { AreaProps, Crop, MapLevel, MapSource, Metric } from '../api/types'
+import type { Display } from '../lib/mapStyle'
 import type { MonitorState } from '../lib/state'
 import MunicipalitySearch from './MunicipalitySearch'
 import Segmented from './Segmented'
 import YearStepper from './YearStepper'
+import { useWide } from './useWide'
 import { cropKey } from '../lib/keys'
 
 export default function ControlCard({
@@ -33,19 +35,22 @@ export default function ControlCard({
   onPickArea: (code: string) => void
 }) {
   const t = useTranslations('monitor')
-  const [open, setOpen] = useState(false)
+  // Open by default on wide screens, folded to one line on phones, until the reader chooses.
+  const wide = useWide()
+  const [chosen, setOpen] = useState<boolean | null>(null)
+  const open = chosen ?? wide
   const crop = crops.find(c => c.code === state.crop)
   const cropLabel = (code: string) => (t.has(`crops.${cropKey(code)}`) ? t(`crops.${cropKey(code)}`) : code)
 
   return (
-    <div className='flex flex-col gap-3 rounded-xl border border-line bg-paper p-4 shadow-md max-lg:gap-2 max-lg:p-3 max-lg:shadow-none'>
-      <h1 className='font-display text-[1.1875rem] font-bold leading-tight text-ink max-lg:hidden'>{t('title')}</h1>
+    <div className='flex flex-col gap-3 border border-t-[3px] border-ink bg-paper p-4 max-lg:gap-2 max-lg:p-3'>
+      <h1 className='font-display text-[1.4375rem] font-bold leading-tight tracking-[0.04em] text-ink max-lg:hidden'>{t('title')}</h1>
       <button
         type='button'
-        className='flex min-h-10 w-full items-center justify-between gap-2 text-left text-[0.9375rem] font-bold text-ink lg:hidden focus-ring'
+        className='flex min-h-10 w-full items-center justify-between gap-2 border-y border-ink text-left text-[0.9375rem] font-bold text-ink focus-ring'
         aria-expanded={open}
         aria-controls='monitor-controls-full'
-        onClick={() => setOpen(o => !o)}
+        onClick={() => setOpen(!open)}
       >
         <span>
           {t('controls.summary', {
@@ -60,7 +65,7 @@ export default function ControlCard({
 
       <MunicipalitySearch areas={searchAreas} onPick={onPickArea} />
 
-      <div id='monitor-controls-full' className={`flex flex-col gap-3 ${open ? '' : 'max-lg:hidden'}`}>
+      <div id='monitor-controls-full' className={`flex flex-col gap-3 ${open ? '' : 'hidden'}`}>
         <div>
           <label htmlFor='monitor-crop' className='mb-1 block text-[0.8125rem] text-ink-muted'>
             {t('controls.crop')}
@@ -69,7 +74,7 @@ export default function ControlCard({
             id='monitor-crop'
             value={state.crop}
             onChange={e => onChange({ crop: e.target.value, area: state.area })}
-            className='min-h-10 w-full rounded-lg border border-line-strong bg-paper px-3 text-[0.9375rem] text-ink focus-ring'
+            className='min-h-10 w-full border border-ink bg-paper px-3 text-[0.9375rem] text-ink focus-ring'
           >
             {crops.map(c => (
               <option key={c.code} value={c.code}>
@@ -107,6 +112,18 @@ export default function ControlCard({
           />
         </div>
         <YearStepper years={years} value={state.year} preliminary={preliminaryYears} onChange={year => onChange({ year })} />
+        <div>
+          <span className='mb-1 block text-[0.8125rem] text-ink-muted'>{t('controls.display')}</span>
+          <Segmented<Display>
+            label={t('controls.display')}
+            value={state.display}
+            onChange={display => onChange({ display })}
+            options={[
+              { value: 'fill', label: t('controls.display_fill') },
+              { value: 'dots', label: t('controls.display_dots') },
+            ]}
+          />
+        </div>
         <div>
           <span className='mb-1 block text-[0.8125rem] text-ink-muted'>{t('controls.level')}</span>
           <Segmented<MapLevel>

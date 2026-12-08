@@ -1,10 +1,12 @@
 'use client'
 
-import type React from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 
-/** Year as a stepper plus a slider over the years the view offers (state.yearsFor). */
+/**
+ * Year as a stepper over the years the view offers (state.yearsFor). The slider
+ * was dropped: the site's global range style gave it a 1.6:1 track (WCAG 1.4.11).
+ */
 export default function YearStepper({
   years,
   value,
@@ -19,7 +21,7 @@ export default function YearStepper({
   const t = useTranslations('monitor.controls')
   const i = value === null ? -1 : years.indexOf(value)
   const button =
-    'flex h-10 w-10 items-center justify-center rounded-lg border border-line-strong bg-paper text-ink transition-colors duration-100 hover:bg-paper-sunken active:bg-line disabled:cursor-not-allowed disabled:bg-paper-sunken disabled:text-ink-muted focus-ring'
+    'flex h-10 w-10 items-center justify-center border border-ink bg-paper text-ink transition-colors duration-100 hover:bg-paper-sunken active:bg-line disabled:cursor-not-allowed disabled:bg-paper-sunken disabled:text-ink-muted focus-ring'
   return (
     <div>
       <span id='monitor-year-label' className='mb-1 block text-[0.8125rem] text-ink-muted'>
@@ -42,20 +44,6 @@ export default function YearStepper({
           <ChevronRight size={16} strokeWidth={1.5} aria-hidden='true' />
         </button>
       </div>
-      {years.length > 1 && value !== null && (
-        <input
-          type='range'
-          aria-labelledby='monitor-year-label'
-          // The site styles every range input globally and fills the track up to --range-pct.
-          className='mt-3 w-full focus-ring'
-          style={{ '--range-pct': `${years.length > 1 ? (Math.max(0, i) / (years.length - 1)) * 100 : 0}%` } as React.CSSProperties}
-          min={years[0]}
-          max={years[years.length - 1]}
-          step={1}
-          value={value}
-          onChange={e => onChange(Number(e.target.value))}
-        />
-      )}
     </div>
   )
 }

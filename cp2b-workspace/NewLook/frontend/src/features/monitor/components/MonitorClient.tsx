@@ -14,6 +14,7 @@ import dynamic from 'next/dynamic'
 import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import type { AreaProps } from '../api/types'
+import type { ClassKey } from '../lib/classes'
 import { useAreas, useCrops, useGeometry, useMapValues, useReleases } from '../api/queries'
 import { parseState, resolveState, serializeState, yearsFor, type MonitorState } from '../lib/state'
 import ControlCard from './ControlCard'
@@ -22,6 +23,11 @@ import SidePanel from './SidePanel'
 import StateNote from './StateNote'
 import SyntheticBanner from './SyntheticBanner'
 import { useMonitorFormat } from './useMonitorFormat'
+import { useWide } from './useWide'
+import ChecksColophon from './plates/ChecksColophon'
+import OverTimePlate from './plates/OverTimePlate'
+import ReachPlate from './plates/ReachPlate'
+import SourcesPlate from './plates/SourcesPlate'
 import { ufKey } from '../lib/keys'
 
 const MonitorMap = dynamic(() => import('./MonitorMap'), {
@@ -32,24 +38,22 @@ const MonitorMap = dynamic(() => import('./MonitorMap'), {
 /** Width the floating cards take on wide screens (control 296 + legend 344, plus margins). */
 const WIDE_INSETS = { left: 296 + 16, right: 344 + 16 }
 
-function useWide(): boolean {
-  const [wide, setWide] = useState(false)
-  useEffect(() => {
-    const query = window.matchMedia('(min-width: 1024px)')
-    const update = () => setWide(query.matches)
-    update()
-    query.addEventListener('change', update)
-    return () => query.removeEventListener('change', update)
-  }, [])
-  return wide
-}
-
-export default function MonitorClient({ children }: { children?: React.ReactNode }) {
+export default function MonitorClient() {
   const t = useTranslations('monitor')
   const f = useMonitorFormat()
   const search = useSearchParams()
   const wide = useWide()
   const [hovered, setHovered] = useState<string | null>(null)
+  const [hidden, setHidden] = useState<ReadonlySet<ClassKey>>(new Set())
+  const [legendFolded, setLegendFolded] = useState(false)
+  const toggleClass = useCallback((key: ClassKey) => {
+    setHidden(prev => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  }, [])
 
   const releases = useReleases()
   const current = releases.data?.releases.find(r => r.is_current)
@@ -118,6 +122,12 @@ export default function MonitorClient({ children }: { children?: React.ReactNode
     [unitsByCode, areaName, state.level, values.data, t, f]
   )
 
+  const gridLabel = useCallback(
+    (value: number, axis: 'lat' | 'lon') =>
+      value === 0 ? '0°' : t(axis === 'lat' ? (value < 0 ? 'map.lat_s' : 'map.lat_n') : 'map.lon_w', { v: Math.abs(value) }),
+    [t]
+  )
+
   if (releases.error) {
     return (
       <div className='mx-auto max-w-xl p-8'>
@@ -135,7 +145,7 @@ export default function MonitorClient({ children }: { children?: React.ReactNode
     <>
       <section
         aria-label={t('stage_label')}
-        className='relative h-[calc(100dvh-64px)] min-h-[600px] bg-paper-sunken max-lg:flex max-lg:h-auto max-lg:min-h-0 max-lg:flex-col max-lg:bg-paper'
+        className='relative h-[calc(100dvh-64px)] min-h-[600px] bg-paper max-lg:flex max-lg:h-auto max-lg:min-h-0 max-lg:flex-col max-lg:bg-paper'
       >
         <div className='absolute inset-0 max-lg:relative max-lg:order-2 max-lg:h-[68svh] max-lg:min-h-[360px]'>
           {geometry.data ? (
@@ -145,8 +155,12 @@ export default function MonitorClient({ children }: { children?: React.ReactNode
               values={values.data}
               selected={selected}
               hovered={hovered}
+              display={state.display}
+              hidden={hidden}
               insets={wide ? WIDE_INSETS : { left: 0, right: 0 }}
               label={t('map_label')}
+              oceanLabel={t('map.ocean')}
+              gridLabel={gridLabel}
               tooltip={tooltip}
               onSelect={code => update({ area: code })}
               onHover={setHovered}
@@ -170,14 +184,24 @@ export default function MonitorClient({ children }: { children?: React.ReactNode
               onPickArea={code => update({ level: 'municipality', area: code })}
             />
           ) : (
-            <div className='rounded-xl border border-line bg-paper p-4'>
+            <div className='border border-t-[3px] border-ink bg-paper p-4'>
               <StateNote error={crops.error} loading={!crops.error} onRetry={() => crops.refetch()} />
             </div>
           )}
         </div>
 
         <div className='pointer-events-none absolute bottom-4 right-4 top-4 z-[1000] flex w-[344px] flex-col gap-3 max-lg:pointer-events-auto max-lg:static max-lg:order-3 max-lg:m-3 max-lg:w-auto [&>*]:pointer-events-auto'>
-          <LegendCard state={state} map={values.data} loading={values.isLoading} error={values.error} />
+          <LegendCard
+            state={state}
+            map={values.data}
+            loading={values.isLoading}
+            error={values.error}
+            hidden={hidden}
+            onToggleClass={toggleClass}
+            onShowAll={() => setHidden(new Set())}
+            collapsed={legendFolded}
+            onCollapsedChange={setLegendFolded}
+          />
           {selected && release !== null && (
             <SidePanel
               release={release}
@@ -200,7 +224,22 @@ export default function MonitorClient({ children }: { children?: React.ReactNode
           className='absolute bottom-4 left-4 z-[1000] max-w-[520px] max-lg:static max-lg:order-0 max-lg:mx-3 max-lg:mt-2'
         />
       </section>
-      <div id='monitor-plates'>{children}</div>
+      {release !== null && current && (
+        <>
+          <div id='monitor-plates' className='mx-auto max-w-[1200px] px-4 lg:px-8'>
+            <OverTimePlate
+              release={release}
+              state={state}
+              area={selected ? unitsByCode.get(selected) : undefined}
+              areaName={selected ? areaName(unitsByCode.get(selected), selected) : undefined}
+              preliminaryYears={preliminaryYears}
+            />
+            {crops.data && <SourcesPlate release={release} crops={crops.data.crops} current={current} />}
+            <ReachPlate />
+          </div>
+          <ChecksColophon release={release} />
+        </>
+      )}
     </>
   )
 }

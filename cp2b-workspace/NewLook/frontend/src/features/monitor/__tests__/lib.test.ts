@@ -5,7 +5,9 @@
 import { classFor, classKeys } from '../lib/classes'
 import { rankWithin, shortList } from '../lib/rank'
 import { DEFAULT_STATE, parseState, resolveState, serializeState, yearsFor } from '../lib/state'
-import type { Crop } from '../api/types'
+import type { Crop, MapResponse } from '../api/types'
+import { dotStyle, polygonStyle, PAPER } from '../lib/mapStyle'
+import { CLASS_COLOR, DRAWN_EDGE } from '../lib/classes'
 
 describe('classFor', () => {
   const breaks = [10, 20, 30, 40] as const
@@ -71,7 +73,7 @@ describe('view state in the URL', () => {
   const maize: Crop = { ...soybean, code: 'corn_1st', has_observed: false, years: { mapbiomas: null, pam: [2018, 2025], residue: null } }
 
   it('round-trips a full view', () => {
-    const state = { ...DEFAULT_STATE, crop: 'sugarcane', metric: 'production' as const, year: 2023, area: '5102504', prelim: true }
+    const state = { ...DEFAULT_STATE, crop: 'sugarcane', metric: 'production' as const, year: 2023, area: '5102504', prelim: true, display: 'dots' as const }
     expect(parseState(new URLSearchParams(serializeState(state)))).toEqual(state)
   })
 
@@ -91,5 +93,31 @@ describe('view state in the URL', () => {
     expect(resolveState({ ...DEFAULT_STATE, metric: 'production', source: 'ratio' }, [soybean], [2025]).source).toBe('pam')
     expect(resolveState({ ...DEFAULT_STATE, crop: 'unknown' }, [soybean], []).crop).toBe('soybean')
     expect(resolveState({ ...DEFAULT_STATE, crop: 'corn_1st', source: 'mapbiomas' }, [soybean, maize], [2025]).year).toBe(2024)
+  })
+})
+
+describe('map styles', () => {
+  const map = (unit: '1' | 'ha', values: Record<string, number | null>) =>
+    ({ unit, values, breaks: unit === '1' ? [0.5, 0.8, 1.25, 2] : [10, 20, 30, 40] }) as unknown as MapResponse
+  const none = new Set<never>()
+
+  it('fills a unit with its class, and outlines every drawn ratio so the grey midpoint never reads as blank', () => {
+    expect(polygonStyle(map('ha', { a: 35 }), 'a', { thin: 0.3, display: 'fill', hidden: none }).fillColor).toBe(CLASS_COLOR.q4)
+    const ratio = polygonStyle(map('1', { a: 1, b: null }), 'a', { thin: 0.3, display: 'fill', hidden: none })
+    expect(ratio).toMatchObject({ fillColor: CLASS_COLOR.d3, color: DRAWN_EDGE })
+    expect(polygonStyle(map('1', { b: null }), 'b', { thin: 0.3, display: 'fill', hidden: none }).fillColor).toBe(CLASS_COLOR.blank)
+  })
+
+  it('draws a hidden class as paper', () => {
+    expect(polygonStyle(map('ha', { a: 35 }), 'a', { thin: 0.3, display: 'fill', hidden: new Set(['q4'] as const) }).fillColor).toBe(PAPER)
+  })
+
+  it('in dots mode leaves polygons as paper and gives a dot only to units with a class', () => {
+    const m = map('ha', { a: 35, z: 0, n: null })
+    expect(polygonStyle(m, 'a', { thin: 0.3, display: 'dots', hidden: none }).fillColor).toBe(PAPER)
+    expect(dotStyle(m, 'a', none)).toMatchObject({ fillColor: CLASS_COLOR.q4 })
+    expect(dotStyle(m, 'z', none)).toBeNull()
+    expect(dotStyle(m, 'n', none)).toBeNull()
+    expect(dotStyle(m, 'a', new Set(['q4'] as const))).toBeNull()
   })
 })

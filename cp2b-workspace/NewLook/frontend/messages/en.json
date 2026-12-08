@@ -3805,7 +3805,10 @@
       "residue_off": "Residue is not in this release for this crop",
       "ratio_off": "The ratio exists for area only",
       "plants_pending": "Plants (not loaded yet)",
-      "prelim": "Show {years} (preliminary)"
+      "prelim": "Show {years} (preliminary)",
+      "display": "Display",
+      "display_fill": "Fill",
+      "display_dots": "Dots"
     },
     "metrics": {
       "area": "Area",
@@ -3834,7 +3837,8 @@
     "levels_long": {
       "municipality": "Municipality",
       "rgint": "Intermediate region",
-      "uf": "State"
+      "uf": "State",
+      "brazil": "Brazil"
     },
     "levels_plural": {
       "municipality": "municipalities",
@@ -3895,10 +3899,8 @@
       "TO": "Tocantins"
     },
     "legend": {
-      "plate": "Plate 1",
       "title": "{crop} {metric}, {year}",
       "title_ratio": "{crop} area, observed ÷ declared, {year}",
-      "source_unit": "{source}, in {unit}",
       "under": "under {v}",
       "between": "{a} to {b}",
       "over": "{v} and over",
@@ -3908,14 +3910,7 @@
       "blank": "no ratio (a source is missing or zero)",
       "quality": "{n} of {total} {units} with a value",
       "preliminary": "(preliminary year)",
-      "rule": "Rule",
       "spatial_unit": "Spatial unit",
-      "classes": "Classes",
-      "classing": {
-        "fixed": "fixed edges",
-        "interim": "quantile, interim: computed by the API until bbp publishes them",
-        "quantile": "quantile, from bbp"
-      },
       "release": "Release",
       "release_id": "id {id}",
       "about": "About this map",
@@ -3925,7 +3920,23 @@
         "no_residue_ratio": "This crop has no residue ratio",
         "not_in_release": "Not in this release"
       },
-      "unavailable_body": "Every one of the {units} is grey. Switch source for declared values."
+      "unavailable_body": "Every one of the {units} is grey. Switch source for declared values.",
+      "unit": "Unit",
+      "plate_label": "Plate",
+      "open": "Legend",
+      "close": "Fold the legend",
+      "layers": "Active layers",
+      "filter": "Show or hide each class on the map",
+      "show_all": "Show all classes",
+      "lines": "Line styles",
+      "line_selected": "selected unit",
+      "line_state": "state boundary",
+      "line_grid": "grid every 5°, not a data boundary",
+      "classing_short": {
+        "fixed": "fixed classes",
+        "interim": "quantiles, interim",
+        "quantile": "quantiles, bbp"
+      }
     },
     "states": {
       "loading": "Loading",
@@ -3965,6 +3976,101 @@
       "rank": "Rank {rank} of {n} {units} with a value",
       "rank_none": "{n} {units} in {uf} have a value; this one has none",
       "full_view": "Full view below the map"
+    },
+    "label_keys": {
+      "observed": "observed",
+      "declared": "declared",
+      "obs_area_x_yield": "observed area times declared yield"
+    },
+    "plates": {
+      "brazil": "Brazil",
+      "over_time": {
+        "title": "Over time",
+        "caption": "{crop} {metric}, {place}.",
+        "pick": "Pick a municipality on the map, or find it by name, to see it here.",
+        "unavailable": {
+          "no_class": "{source} has no class for this crop, so only the other source is drawn.",
+          "no_residue_ratio": "{source}: this crop has no residue ratio.",
+          "not_in_release": "{source} values for this choice are not in this release, so only the other source is drawn."
+        },
+        "modelled_note": "The MapBiomas line is observed area times declared yield. It shows what a different area does to the total; it is not a second measurement of production."
+      },
+      "sources": {
+        "title": "Sources by crop",
+        "caption": "What each source publishes for each crop in this release. A hatched cell is a gap, and the Monitor shows nothing there.",
+        "verify": "Verify it yourself",
+        "fidelity": "Fidelity check",
+        "fidelity_result": "{compared} values compared, {mismatches} mismatches, largest relative difference {max}",
+        "fidelity_pending": "not run yet",
+        "files": "Release files",
+        "files_pending": "not hosted yet",
+        "api": "API",
+        "ogc": "OGC API Features",
+        "checks_link": "Checks for this release",
+        "table_caption": "Years with values in the release {release}.",
+        "columns": {
+          "mapbiomas_area": "MapBiomas area",
+          "pam_planted": "PAM planted area",
+          "pam_harvested": "PAM harvested area",
+          "pam_production": "PAM production",
+          "residue": "Residue"
+        },
+        "years": "{from}–{to}",
+        "modelled": "(modelled)",
+        "no_entry": "no entry",
+        "notes": {
+          "no_class": "no MapBiomas class",
+          "no_residue_ratio": "no residue ratio",
+          "not_in_release": "not in this release",
+          "modelled_obs_area_x_yield": "modelled: observed area times declared yield",
+          "ends_2024_second_crop_raster": "second-crop maps end in 2024"
+        }
+      },
+      "reach": {
+        "title": "Reach",
+        "caption": "Crop area by distance to the nearest operating plant, in hectares.",
+        "key": "Distance bands",
+        "bands": {
+          "b0_30": "0–30 km",
+          "b30_50": "30–50 km",
+          "b50_100": "50–100 km",
+          "b100_150": "100–150 km",
+          "b150": "over 150 km"
+        },
+        "pending_title": "Reach arrives with the plants registry",
+        "pending_body": "This plate needs the plants that the next bbp release loads. Until then nothing is drawn here."
+      },
+      "colophon": {
+        "label": "Colophon",
+        "title": "Checks and release",
+        "caption": "What bbp checked before it published this release. Errors stop a release; warnings ship with it.",
+        "release": "Release",
+        "loaded": "Loaded",
+        "commit": "bbp commit",
+        "years": "Years",
+        "years_value": "{from}–{to}",
+        "inputs": "Inputs",
+        "inputs_value": "{n, plural, one {# file} other {# files}}, SHA-256 in the manifest",
+        "group": "Group",
+        "stage": "Stage",
+        "passed": "Passed",
+        "warnings": "Warnings",
+        "errors": "Errors",
+        "findings": "Findings",
+        "severity": {
+          "warn": "Warning in {stage}: {name}",
+          "error": "Error in {stage}: {name}"
+        },
+        "no_findings": "No warnings or errors in this release.",
+        "cite": "Cite as: PILAR-2b Biomass Monitor, https://cp2b.unicamp.br/pilar2b/en/monitor, release {release}."
+      },
+      "label": "Plate"
+    },
+    "map": {
+      "ocean": "Atlantic Ocean",
+      "lat_s": "{v}° S",
+      "lat_n": "{v}° N",
+      "lon_w": "{v}° W"
     }
   }
 }

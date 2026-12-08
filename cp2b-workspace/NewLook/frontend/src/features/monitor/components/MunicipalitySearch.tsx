@@ -80,14 +80,14 @@ export default function MunicipalitySearch({
             setOpen(false)
           }
         }}
-        className='min-h-10 w-full rounded-lg border border-line-strong bg-paper px-3 text-[0.9375rem] text-ink placeholder:text-ink-muted focus-ring'
+        className='min-h-10 w-full border border-ink bg-paper px-3 text-[0.9375rem] text-ink placeholder:text-ink-muted focus-ring'
       />
       {showList && (
         <ul
           id={listId}
           role='listbox'
           aria-label={t('find')}
-          className='absolute inset-x-0 top-full z-10 mt-1 max-h-72 overflow-auto rounded-lg border border-line-strong bg-paper p-1 shadow-md'
+          className='absolute inset-x-0 top-full z-10 mt-1 max-h-72 overflow-auto border border-ink bg-paper p-1'
         >
           {hits.length === 0 ? (
             <li role='option' aria-selected={false} aria-disabled='true' className='p-2 text-sm text-ink-muted'>
@@ -104,7 +104,7 @@ export default function MunicipalitySearch({
                   e.preventDefault()
                   pick(hit.code)
                 }}
-                className={`cursor-pointer rounded-md p-2 text-sm ${i === active ? 'bg-paper-sunken' : 'hover:bg-paper-sunken'}`}
+                className={`cursor-pointer rounded-none p-2 text-sm ${i === active ? 'bg-paper-sunken' : 'hover:bg-paper-sunken'}`}
               >
                 {hit.name} <span className='text-ink-muted'>{hit.uf}</span>
               </li>

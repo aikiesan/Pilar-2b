@@ -28,7 +28,7 @@ export default function Segmented<T extends string>({
     <div
       role='group'
       aria-label={label}
-      className='flex overflow-hidden rounded-lg border border-line-strong'
+      className='flex border border-ink'
     >
       {options.map(option => {
         const pressed = option.value === value
@@ -43,15 +43,16 @@ export default function Segmented<T extends string>({
               if (!option.disabled && !pressed) onChange(option.value)
             }}
             className={[
-              'min-h-10 flex-1 border-r border-line px-2 text-[0.8125rem] transition-colors duration-100 last:border-r-0',
+              'inline-flex min-h-10 flex-1 items-center justify-center gap-1 whitespace-nowrap border-r border-ink px-1.5 text-[0.8125rem] transition-colors duration-100 last:border-r-0',
               'focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-terra-600',
               option.disabled
                 ? 'cursor-not-allowed bg-paper text-ink-muted line-through'
                 : pressed
-                  ? 'bg-paper-sunken font-bold text-ink shadow-[inset_0_-2px_0_rgb(var(--terra))]'
+                  ? 'bg-paper-sunken font-bold text-ink shadow-[inset_0_-3px_0_rgb(var(--terra))]'
                   : 'bg-paper text-ink hover:bg-paper-sunken active:bg-line',
             ].join(' ')}
           >
+            {pressed && <span aria-hidden='true' className='inline-block h-2 w-2 flex-none bg-ink' />}
             {option.label}
           </button>
         )

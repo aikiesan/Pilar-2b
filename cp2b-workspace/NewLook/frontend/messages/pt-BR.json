@@ -3805,7 +3805,10 @@
       "residue_off": "Resíduo não está nesta versão para esta cultura",
       "ratio_off": "A razão existe só para área",
       "plants_pending": "Usinas (ainda não carregadas)",
-      "prelim": "Mostrar {years} (preliminar)"
+      "prelim": "Mostrar {years} (preliminar)",
+      "display": "Exibição",
+      "display_fill": "Preenchido",
+      "display_dots": "Pontos"
     },
     "metrics": {
       "area": "Área",
@@ -3834,7 +3837,8 @@
     "levels_long": {
       "municipality": "Município",
       "rgint": "Região intermediária",
-      "uf": "Estado"
+      "uf": "Estado",
+      "brazil": "Brasil"
     },
     "levels_plural": {
       "municipality": "municípios",
@@ -3895,10 +3899,8 @@
       "TO": "Tocantins"
     },
     "legend": {
-      "plate": "Prancha 1",
       "title": "{crop}, {metric}, {year}",
       "title_ratio": "{crop}, área observada ÷ declarada, {year}",
-      "source_unit": "{source}, em {unit}",
       "under": "abaixo de {v}",
       "between": "{a} a {b}",
       "over": "{v} ou mais",
@@ -3908,14 +3910,7 @@
       "blank": "sem razão (uma fonte falta ou é zero)",
       "quality": "{n} de {total} {units} com valor",
       "preliminary": "(ano preliminar)",
-      "rule": "Regra",
       "spatial_unit": "Unidade espacial",
-      "classes": "Classes",
-      "classing": {
-        "fixed": "limites fixos",
-        "interim": "quantis, provisórios: calculados pela API até o bbp publicá-los",
-        "quantile": "quantis, do bbp"
-      },
       "release": "Versão",
       "release_id": "id {id}",
       "about": "Sobre este mapa",
@@ -3925,7 +3920,23 @@
         "no_residue_ratio": "Esta cultura não tem razão de resíduo",
         "not_in_release": "Não está nesta versão"
       },
-      "unavailable_body": "Todos os {units} ficam cinza. Troque a fonte para ver os valores declarados."
+      "unavailable_body": "Todos os {units} ficam cinza. Troque a fonte para ver os valores declarados.",
+      "unit": "Unidade",
+      "plate_label": "Prancha",
+      "open": "Legenda",
+      "close": "Recolher a legenda",
+      "layers": "Camadas ativas",
+      "filter": "Mostrar ou ocultar cada classe no mapa",
+      "show_all": "Mostrar todas as classes",
+      "lines": "Estilos de linha",
+      "line_selected": "unidade selecionada",
+      "line_state": "divisa estadual",
+      "line_grid": "grade a cada 5°, não é limite de dado",
+      "classing_short": {
+        "fixed": "classes fixas",
+        "interim": "quantis, provisórios",
+        "quantile": "quantis, do bbp"
+      }
     },
     "states": {
       "loading": "Carregando",
@@ -3965,6 +3976,101 @@
       "rank": "Posição {rank} de {n} {units} com valor",
       "rank_none": "{n} {units} em {uf} têm valor; este não tem",
       "full_view": "Visão completa abaixo do mapa"
+    },
+    "label_keys": {
+      "observed": "observado",
+      "declared": "declarado",
+      "obs_area_x_yield": "área observada vezes produtividade declarada"
+    },
+    "plates": {
+      "brazil": "Brasil",
+      "over_time": {
+        "title": "Ao longo do tempo",
+        "caption": "{crop}, {metric}, {place}.",
+        "pick": "Escolha um município no mapa, ou busque pelo nome, para vê-lo aqui.",
+        "unavailable": {
+          "no_class": "{source} não tem classe para esta cultura; só a outra fonte aparece.",
+          "no_residue_ratio": "{source}: esta cultura não tem razão de resíduo.",
+          "not_in_release": "Os valores de {source} para esta escolha não estão nesta versão; só a outra fonte aparece."
+        },
+        "modelled_note": "A linha do MapBiomas é área observada vezes produtividade declarada. Mostra o efeito de uma área diferente sobre o total; não é uma segunda medição da produção."
+      },
+      "sources": {
+        "title": "Fontes por cultura",
+        "caption": "O que cada fonte publica para cada cultura nesta versão. Célula hachurada é lacuna, e o Monitor não mostra nada ali.",
+        "verify": "Confira você mesmo",
+        "fidelity": "Teste de fidelidade",
+        "fidelity_result": "{compared} valores comparados, {mismatches} divergências, maior diferença relativa {max}",
+        "fidelity_pending": "ainda não executado",
+        "files": "Arquivos da versão",
+        "files_pending": "ainda não publicados",
+        "api": "API",
+        "ogc": "OGC API Features",
+        "checks_link": "Verificações desta versão",
+        "table_caption": "Anos com valores na versão {release}.",
+        "columns": {
+          "mapbiomas_area": "Área MapBiomas",
+          "pam_planted": "Área plantada PAM",
+          "pam_harvested": "Área colhida PAM",
+          "pam_production": "Produção PAM",
+          "residue": "Resíduo"
+        },
+        "years": "{from}–{to}",
+        "modelled": "(modelado)",
+        "no_entry": "sem registro",
+        "notes": {
+          "no_class": "sem classe no MapBiomas",
+          "no_residue_ratio": "sem razão de resíduo",
+          "not_in_release": "não está nesta versão",
+          "modelled_obs_area_x_yield": "modelado: área observada vezes produtividade declarada",
+          "ends_2024_second_crop_raster": "mapas de segunda safra terminam em 2024"
+        }
+      },
+      "reach": {
+        "title": "Alcance",
+        "caption": "Área plantada por distância até a usina em operação mais próxima, em hectares.",
+        "key": "Faixas de distância",
+        "bands": {
+          "b0_30": "0–30 km",
+          "b30_50": "30–50 km",
+          "b50_100": "50–100 km",
+          "b100_150": "100–150 km",
+          "b150": "mais de 150 km"
+        },
+        "pending_title": "O alcance chega com o cadastro de usinas",
+        "pending_body": "Esta prancha depende das usinas que a próxima versão do bbp carrega. Até lá, nada é desenhado aqui."
+      },
+      "colophon": {
+        "label": "Colofão",
+        "title": "Verificações e versão",
+        "caption": "O que o bbp verificou antes de publicar esta versão. Erros impedem a publicação; avisos seguem com ela.",
+        "release": "Versão",
+        "loaded": "Carregada em",
+        "commit": "Commit do bbp",
+        "years": "Anos",
+        "years_value": "{from}–{to}",
+        "inputs": "Entradas",
+        "inputs_value": "{n, plural, one {# arquivo} other {# arquivos}}, SHA-256 no manifesto",
+        "group": "Grupo",
+        "stage": "Etapa",
+        "passed": "Aprovadas",
+        "warnings": "Avisos",
+        "errors": "Erros",
+        "findings": "Achados",
+        "severity": {
+          "warn": "Aviso em {stage}: {name}",
+          "error": "Erro em {stage}: {name}"
+        },
+        "no_findings": "Nenhum aviso ou erro nesta versão.",
+        "cite": "Como citar: PILAR-2b, Monitor de Biomassa, https://cp2b.unicamp.br/pilar2b/en/monitor, versão {release}."
+      },
+      "label": "Prancha"
+    },
+    "map": {
+      "ocean": "Oceano Atlântico",
+      "lat_s": "{v}° S",
+      "lat_n": "{v}° N",
+      "lon_w": "{v}° O"
     }
   }
 }

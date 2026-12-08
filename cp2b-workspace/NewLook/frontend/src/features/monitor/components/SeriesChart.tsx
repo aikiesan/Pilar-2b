@@ -5,7 +5,7 @@
  * observed ÷ declared ratio under them on a log scale centred on 1. One axis
  * per chart, never two. Preliminary years are hidden unless the view asks for
  * them; then they are hollow points on a grey band. Values are drawn as the
- * API sends them; the axis top is rounded up for drawing only.
+ * API sends them; the axis top is rounded-none up for drawing only.
  */
 import { useTranslations } from 'next-intl'
 import type { Point, RatioPoint, TimeseriesResponse } from '../api/types'
