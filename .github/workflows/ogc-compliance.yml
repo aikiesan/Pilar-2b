@@ -17,6 +17,13 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# One run per PR: a new push cancels the run on the commit it replaces, so
+# stale runs no longer hold the runners (8 piled up on 2026-12-08, each
+# 20-40 min). Pushes to main are never cancelled.
+concurrency:
+  group: ogc-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
   COMPOSE: cp2b-workspace/NewLook/tests/ogc/docker-compose.ogc.yml
   GS_URL: http://localhost:8080/geoserver
