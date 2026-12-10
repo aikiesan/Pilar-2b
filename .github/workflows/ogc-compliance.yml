@@ -27,6 +27,12 @@ concurrency:
 env:
   COMPOSE: cp2b-workspace/NewLook/tests/ogc/docker-compose.ogc.yml
   GS_URL: http://localhost:8080/geoserver
+  # Must match the geoserver service's image in $COMPOSE (a step checks it).
+  # docker.osgeo.org serves it at about 1 MB/s: the ~1 GB pull took 12-36 min
+  # of every run, so it is pulled once into the Actions cache and loaded from
+  # there (seconds) until the tag changes.
+  GEOSERVER_IMAGE: docker.osgeo.org/geoserver:3.0.0
+  GEOSERVER_IMAGE_TAR: /tmp/ogc-images/geoserver.tar
 # Credentials for the throwaway CI containers are generated per-run at runtime
 # (see the "Generate ephemeral test credentials" step) — never hard-coded.
 
@@ -34,6 +40,8 @@ jobs:
   ogc-assembly-acceptance:
     name: OGC – Assembly & Acceptance
     runs-on: ubuntu-latest
+    # A real hang fails here instead of holding a runner for GitHub's 6 h.
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
 
@@ -54,6 +62,30 @@ jobs:
           echo "POSTGRES_PASSWORD=$PW" >> "$GITHUB_ENV"
           echo "GEOSERVER_DB_PASSWORD=$PW" >> "$GITHUB_ENV"
           echo "GEOSERVER_ADMIN_PASSWORD=$ADMIN" >> "$GITHUB_ENV"
+
+      - name: Check the cached GeoServer image is the one compose runs
+        run: |
+          grep -qF "image: $GEOSERVER_IMAGE" "$COMPOSE" || {
+            echo "::error::GEOSERVER_IMAGE does not match $COMPOSE"; exit 1; }
+
+      - name: Restore the GeoServer image
+        id: geoserver-image
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.GEOSERVER_IMAGE_TAR }}
+          key: ogc-image-${{ env.GEOSERVER_IMAGE }}
+
+      - name: Load the GeoServer image from the cache
+        if: steps.geoserver-image.outputs.cache-hit == 'true'
+        run: docker load -i "$GEOSERVER_IMAGE_TAR"
+
+      - name: Pull the GeoServer image once, for the cache
+        if: steps.geoserver-image.outputs.cache-hit != 'true'
+        timeout-minutes: 50
+        run: |
+          docker pull "$GEOSERVER_IMAGE"
+          mkdir -p "$(dirname "$GEOSERVER_IMAGE_TAR")"
+          docker save "$GEOSERVER_IMAGE" -o "$GEOSERVER_IMAGE_TAR"
 
       - name: Start PostGIS + GeoServer (auto-seeded)
         run: docker compose -f "$COMPOSE" up -d --wait --wait-timeout 300
@@ -93,6 +125,7 @@ jobs:
   ogc-cite:
     name: OGC – CITE Conformance (TEAM Engine)
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     # run_cite.py now gates on a per-suite regression baseline rather than
     # demanding zero failures (full certification needs the OGC reference
     # dataset — see the script docstring), so this job is expected to be green.
@@ -119,6 +152,30 @@ jobs:
           echo "POSTGRES_PASSWORD=$PW" >> "$GITHUB_ENV"
           echo "GEOSERVER_DB_PASSWORD=$PW" >> "$GITHUB_ENV"
           echo "GEOSERVER_ADMIN_PASSWORD=$ADMIN" >> "$GITHUB_ENV"
+
+      - name: Check the cached GeoServer image is the one compose runs
+        run: |
+          grep -qF "image: $GEOSERVER_IMAGE" "$COMPOSE" || {
+            echo "::error::GEOSERVER_IMAGE does not match $COMPOSE"; exit 1; }
+
+      - name: Restore the GeoServer image
+        id: geoserver-image
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.GEOSERVER_IMAGE_TAR }}
+          key: ogc-image-${{ env.GEOSERVER_IMAGE }}
+
+      - name: Load the GeoServer image from the cache
+        if: steps.geoserver-image.outputs.cache-hit == 'true'
+        run: docker load -i "$GEOSERVER_IMAGE_TAR"
+
+      - name: Pull the GeoServer image once, for the cache
+        if: steps.geoserver-image.outputs.cache-hit != 'true'
+        timeout-minutes: 50
+        run: |
+          docker pull "$GEOSERVER_IMAGE"
+          mkdir -p "$(dirname "$GEOSERVER_IMAGE_TAR")"
+          docker save "$GEOSERVER_IMAGE" -o "$GEOSERVER_IMAGE_TAR"
 
       - name: Start PostGIS + GeoServer + TEAM Engine
         env:
