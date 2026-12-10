@@ -8,7 +8,6 @@ import { MapContainer } from 'react-leaflet';
 import MunicipalityLayer from './MunicipalityLayer';
 import type { MunicipalityCollection } from '@/types/geospatial';
 import { municipalityProps } from '@/test/fixtures/municipality';
-import { MG_DATA_STROKE } from '@/lib/mapScope';
 
 // react-leaflet and leaflet are mocked globally via jest.config moduleNameMapper
 // (src/test/mocks/*) so the component and test share one mock instance.
@@ -224,7 +223,9 @@ describe('MunicipalityLayer', () => {
   });
 
   describe('Color Scale', () => {
-    it('uses a neutral SP outline and the explicit blue MG pilot outline', () => {
+    // MG used a strong blue edge (#1d4ed8) to mark the pilot; Lucas asked for SP's subtle
+    // grey (2026-12-10). The pilot stays marked by its beta notice, legend and scope tag.
+    it('uses the same neutral grey outline for SP and the MG pilot', () => {
       const feature = (ibgeCode: string): MunicipalityCollection => ({
         type: 'FeatureCollection',
         features: [{
@@ -251,7 +252,7 @@ describe('MunicipalityLayer', () => {
           <MunicipalityLayer data={feature('3106200')} displayMetric="biomass_tons" paintBetaData />
         </MapContainer>
       );
-      expect(getByTestId('geojson-layer')).toHaveAttribute('data-style-color', MG_DATA_STROKE);
+      expect(getByTestId('geojson-layer')).toHaveAttribute('data-style-color', '#4b5563');
     });
 
     it('renders missing SP activity with no-data styling instead of a zero ramp value', () => {
