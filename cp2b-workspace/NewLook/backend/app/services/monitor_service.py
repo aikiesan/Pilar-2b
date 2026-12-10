@@ -2,12 +2,21 @@
 
 Contract: docs/monitor/api-contract.md. Every value is passed through from the
 bbp `v_*` views unchanged; nothing here computes a quantity. The Monitor shows
-biomass only (area, production, residue): methane and factor-envelope columns
-of `v_n1_municipal` are never selected.
+biomass only (area, production, residue) and never reads `v_n1_municipal`.
 
 Views hold the current release only. A request for another release reads
 `bbp.v_<table>_all` when bbp publishes it, and answers `not_in_release`
 otherwise.
+
+The Monitor tables (`biomass_by_unit`, `map_breaks`, `source_coverage`,
+`checks`, bbp PR #7) are read when the release has them (`_published`). A
+release loaded before them keeps the interim answers: `not_in_release` for
+residue, Brazil totals and upper-level production, API quantiles, coverage
+from the rows that exist and checks from the manifest.
+
+Residue is PAM residue only. MapBiomas residue (observed area x declared
+yield x residue ratio) is a modelled value, so it is neither mapped nor
+charted (decided 2026-12-09).
 """
 
 from __future__ import annotations
@@ -36,6 +45,9 @@ SECOND_CROP_RASTER = frozenset({"corn_2nd", "cotton"})
 LEVELS = ("brazil", "uf", "rgint", "municipality")
 METRICS = ("area", "production", "residue")
 STAGE_ORDER = ("ingest", "harmonise", "reconcile", "inventory", "reach", "publish", "monitor")
+# bbp's check groups in pipeline order (its `checks` table); stages such as
+# plants and scale belong to the reach group.
+GROUP_ORDER = ("ingest", "harmonise", "reconcile", "inventory", "reach", "monitor", "publish")
 SEARCH_LIMIT = 50
 
 TIMESERIES_CSV = (
@@ -54,6 +66,8 @@ TIMESERIES_CSV = (
     "max",
     "preliminary",
     "flag",
+    "aggregation",
+    "residue_basis",
 )
 
 
@@ -108,7 +122,41 @@ def resolve_release(cur, release: str | None) -> dict:
 
 # The bbp tables this service reads. `table` is formatted into SQL, so it is
 # checked here and never left to the caller.
-_ALLOWED_TABLES = frozenset({"crop_area", "municipality_attributes", "unit_ratios", "n1_municipal"})
+_ALLOWED_TABLES = frozenset(
+    {
+        "crop_area",
+        "municipality_attributes",
+        "unit_ratios",
+        "biomass_by_unit",
+        "map_breaks",
+        "source_coverage",
+        "checks",
+    }
+)
+
+
+def _published(cur, rel: dict, table: str) -> bool:
+    """True when this release has rows in the bbp table (its view exists and is not empty).
+
+    The Monitor tables arrived with bbp PR #7: a database or a release loaded
+    before them answers False, and the route keeps its interim answer.
+    """
+    if table not in _ALLOWED_TABLES:
+        raise ValueError(f"not a Monitor table: {table}")
+    name = f"bbp.v_{table}" if rel["is_current"] else f"bbp.v_{table}_all"
+    cur.execute("SELECT to_regclass(%s) AS v", (name,))
+    found = cur.fetchone()
+    if not (found and found["v"]):
+        return False
+    if rel["is_current"]:
+        cur.execute(f"SELECT EXISTS (SELECT 1 FROM {name}) AS e")
+    else:
+        cur.execute(
+            f"SELECT EXISTS (SELECT 1 FROM {name} WHERE release_id = %s) AS e",
+            (rel["release_id"],),
+        )
+    row = cur.fetchone()
+    return bool(row and row["e"])
 
 
 def _view(cur, rel: dict, table: str) -> tuple[str, bool]:
@@ -210,8 +258,80 @@ def _spans(cur, rel: dict) -> dict[str, dict[str, list[int] | None]]:
     return out
 
 
+SOURCE_KEYS = ("mapbiomas_area", "pam_planted", "pam_harvested", "pam_production", "residue")
+_PAM_KEYS = ("pam_planted", "pam_harvested", "pam_production")
+
+
+def _coverage_cells(cur, rel: dict) -> list[dict]:
+    """Coverage cells from bbp's `source_coverage` at municipality scale.
+
+    A cell is available when some year has a unit with a value; `years` is the
+    first and last such year. `modelled` and `note_key` are bbp's.
+    """
+    frm, params = _from(cur, rel, "source_coverage")
+    cur.execute(
+        "SELECT crop, source_key, "
+        "MIN(year) FILTER (WHERE units_with_value > 0)::int AS lo, "
+        "MAX(year) FILTER (WHERE units_with_value > 0)::int AS hi, "
+        "BOOL_OR(modelled) AS modelled, MAX(note_key) AS note_key "
+        f"{frm} AND scale = 'municipality' GROUP BY crop, source_key",
+        params,
+    )
+    found = {(r["crop"], r["source_key"]): r for r in cur.fetchall()}
+    cells = []
+    for crop in CROPS:
+        for key in SOURCE_KEYS:
+            r = found.get((crop, key))
+            if r is None:
+                continue
+            years = [r["lo"], r["hi"]] if r["lo"] is not None else None
+            cells.append(
+                {
+                    "crop": crop,
+                    "source_key": key,
+                    "available": years is not None,
+                    "years": years,
+                    "modelled": bool(r["modelled"]),
+                    "note_key": r["note_key"],
+                }
+            )
+    return cells
+
+
+def _span(cells: list[dict]) -> list[int] | None:
+    years = [y for c in cells if c["years"] for y in c["years"]]
+    return [min(years), max(years)] if years else None
+
+
+def _crops_from_coverage(cur, rel: dict) -> list[dict]:
+    by_crop: dict[str, dict[str, dict]] = {}
+    for c in _coverage_cells(cur, rel):
+        by_crop.setdefault(c["crop"], {})[c["source_key"]] = c
+    crops = []
+    for code in CROPS:
+        cells = by_crop.get(code)
+        if cells is None:
+            continue
+        obs, res = cells.get("mapbiomas_area"), cells.get("residue")
+        crops.append(
+            {
+                "code": code,
+                "has_observed": bool(obs and obs["available"]),
+                "has_residue": bool(res and res["available"]),
+                "years": {
+                    "mapbiomas": obs["years"] if obs else None,
+                    "pam": _span([cells[k] for k in _PAM_KEYS if k in cells]),
+                    "residue": res["years"] if res else None,
+                },
+            }
+        )
+    return crops
+
+
 def get_crops(cur, release: str | None) -> dict:
     rel = resolve_release(cur, release)
+    if _published(cur, rel, "source_coverage"):
+        return {**envelope(rel), "crops": _crops_from_coverage(cur, rel)}
     spans = _spans(cur, rel)
     crops = []
     for code in CROPS:
@@ -240,8 +360,10 @@ def get_crops(cur, release: str | None) -> dict:
 
 
 def get_coverage(cur, release: str | None) -> dict:
-    """Interim coverage: which rows exist in the release. No value is computed."""
+    """Coverage from bbp's `source_coverage`; interim (which rows exist) before it."""
     rel = resolve_release(cur, release)
+    if _published(cur, rel, "source_coverage"):
+        return {**envelope(rel), "cells": _coverage_cells(cur, rel)}
     spans = _spans(cur, rel)
     cells = []
     for crop in CROPS:
@@ -452,6 +574,97 @@ def _points(
     return pts
 
 
+# biomass_by_unit: the API's level names to bbp's scales, and the two sources
+# as fixed SQL text (the source is never formatted from the request).
+_BBU_SCALE = {"brazil": "nation", "uf": "uf", "rgint": "rgint", "municipality": "municipality"}
+_BBU_SOURCE_SQL = {"mapbiomas": "source = 'mapbiomas'", "pam": "source = 'pam'"}
+_BBU_METRIC_SQL = {
+    "area": "metric = 'area'",
+    "production": "metric = 'production'",
+    "residue": "metric = 'residue'",
+}
+
+
+def _bbu_rows(
+    cur,
+    rel: dict,
+    level: str,
+    crop: str,
+    metric: str,
+    source: str,
+    *,
+    code: str | None = None,
+    year: int | None = None,
+    extra: tuple[str, list] = ("", []),
+) -> list[dict]:
+    """Rows of `biomass_by_unit` for one unit (code) or one year, ordered by year."""
+    frm, params = _from(cur, rel, "biomass_by_unit")
+    sql = (
+        "SELECT year, unit AS code, value_ref, value_ref AS value, value_min, value_max, "
+        f"rule, aggregation, residue_basis {frm} AND scale = %s AND crop = %s "
+        f"AND {_BBU_METRIC_SQL[metric]} AND {_BBU_SOURCE_SQL[source]}"
+    )
+    params = params + [_BBU_SCALE[level], crop]
+    if code is not None:
+        sql += " AND unit = %s"
+        params.append(code)
+    if year is not None:
+        sql += " AND year = %s"
+        params.append(year)
+    sql += extra[0] + " ORDER BY year, unit"
+    cur.execute(sql, params + list(extra[1]))
+    return cur.fetchall()
+
+
+def _bbu_any(cur, rel: dict, crop: str, metric: str) -> dict | None:
+    """Any PAM row of this metric for the crop, at any scale, or None when bbp has none.
+
+    Residue has one basis per crop, so a unit or year without a row still
+    reads the crop's basis here.
+    """
+    frm, params = _from(cur, rel, "biomass_by_unit")
+    cur.execute(
+        f"SELECT residue_basis {frm} AND crop = %s AND {_BBU_METRIC_SQL[metric]} "
+        f"AND {_BBU_SOURCE_SQL['pam']} LIMIT 1",
+        params + [crop],
+    )
+    return cur.fetchone()
+
+
+def _bbu_series(
+    rows: list[dict],
+    source: str,
+    rule: str,
+    label_key: str,
+    prelim: set[int],
+    aggregation: str,
+    residue: bool,
+) -> dict:
+    """A series from biomass_by_unit rows; rule and aggregation are bbp's when it has rows."""
+    first = rows[0] if rows else {}
+    series = {
+        "source": source,
+        "rule": first.get("rule") or rule,
+        "label_key": label_key,
+        "aggregation": first.get("aggregation") or aggregation,
+        "points": [
+            {
+                "year": int(r["year"]),
+                "value": r["value_ref"],
+                "min": r["value_min"],
+                "max": r["value_max"],
+                "preliminary": source == "pam" and int(r["year"]) in prelim,
+                "flag": None,
+            }
+            for r in rows
+            if r["value_ref"] is not None
+        ],
+    }
+    if residue:
+        series["residue_basis"] = first.get("residue_basis")
+    return series
+
+
 def get_timeseries(
     cur,
     release: str | None,
@@ -475,12 +688,14 @@ def get_timeseries(
         raise MonitorError(400, "bad_param", "year_from is after year_to")
     code = _check_area(cur, rel, level, code)
 
-    if metric == "residue":
-        raise _not_in_release("residue")
-    if level == "brazil":
-        raise _not_in_release("Brazil totals")
-    if metric == "production" and level != "municipality":
-        raise _not_in_release(f"production at {level} level")
+    bbu = _published(cur, rel, "biomass_by_unit")
+    if not bbu:
+        if metric == "residue":
+            raise _not_in_release("residue")
+        if level == "brazil":
+            raise _not_in_release("Brazil totals")
+        if metric == "production" and level != "municipality":
+            raise _not_in_release(f"production at {level} level")
 
     prelim = set(_preliminary_years(cur, rel))
     yr_sql, yr_params = "", []
@@ -507,6 +722,25 @@ def get_timeseries(
         "harvested": None,
         "ratio": None,
     }
+    aggregation = "none" if level == "municipality" else "sum_of_municipal"
+
+    def bbu_series(source: str, rule: str, label_key: str) -> dict:
+        rows = _bbu_rows(
+            cur, rel, level, crop, metric, source, code=code, extra=(yr_sql, yr_params)
+        )
+        return _bbu_series(rows, source, rule, label_key, prelim, aggregation, metric == "residue")
+
+    if metric == "residue":
+        # PAM residue only: MapBiomas residue is a modelled value.
+        pam = bbu_series("pam", "production_x_residue_ratio", "declared")
+        if not pam["points"]:
+            any_row = _bbu_any(cur, rel, crop, "residue")
+            if any_row is None:
+                pam["unavailable"] = "no_residue_ratio"
+            else:
+                pam["residue_basis"] = any_row["residue_basis"]
+        out["series"] = [pam]
+        return out
 
     obs: dict[str, Any]
     if metric == "area" and level == "municipality":
@@ -521,12 +755,14 @@ def get_timeseries(
             "source": "mapbiomas",
             "rule": "mapbiomas_zonal_sum",
             "label_key": "observed",
+            "aggregation": "none",
             "points": _points(rows, "a_obs_ha", prelim, False),
         }
         dec = {
             "source": "pam",
             "rule": "pam_declared",
             "label_key": "declared",
+            "aggregation": "none",
             "points": _points(rows, "a_dec_ha", prelim, True, "dec_flag"),
         }
         out["harvested"] = {
@@ -534,7 +770,39 @@ def get_timeseries(
             "rule": "pam_declared",
             "points": _points(rows, "a_harv_ha", prelim, True, "harv_flag"),
         }
-    elif metric == "area":
+    elif metric == "production" and level == "municipality":
+        # PAM production keeps v_crop_area: bbp's compact biomass_by_unit
+        # drops zeros, and only v_crop_area carries the SIDRA flags.
+        cur.execute(
+            f"SELECT year, prod_t, {_FLAG_SQL} {frm} AND crop = %s AND geocode = %s"
+            f"{yr_sql} ORDER BY year",
+            params + [crop, int(code)] + yr_params,
+        )
+        dec = {
+            "source": "pam",
+            "rule": "pam_declared",
+            "label_key": "declared",
+            "aggregation": "none",
+            "points": _points(cur.fetchall(), "prod_t", prelim, True, "prod_flag"),
+        }
+        if bbu:
+            obs = bbu_series("mapbiomas", "obs_area_x_dec_yield", "obs_area_x_yield")
+        else:
+            # Before biomass_by_unit this came from v_n1_municipal, which the
+            # Monitor no longer reads.
+            obs = {
+                "source": "mapbiomas",
+                "rule": "obs_area_x_dec_yield",
+                "label_key": "obs_area_x_yield",
+                "points": [],
+                "unavailable": "not_in_release",
+            }
+    elif bbu:  # area or production at uf, rgint or brazil
+        obs_rule = "mapbiomas_zonal_sum" if metric == "area" else "obs_area_x_dec_yield"
+        obs_label = "observed" if metric == "area" else "obs_area_x_yield"
+        obs = bbu_series("mapbiomas", obs_rule, obs_label)
+        dec = bbu_series("pam", "pam_declared", "declared")
+    else:  # area at uf or rgint, release without biomass_by_unit
         ufrm, uparams = _from(cur, rel, "unit_ratios")
         cur.execute(
             f"SELECT year, a_obs_ha, a_dec_ha {ufrm} AND scale = %s AND unit = %s AND crop = %s"
@@ -554,41 +822,14 @@ def get_timeseries(
             "label_key": "declared",
             "points": _points(rows, "a_dec_ha", prelim, True),
         }
-    else:  # production, municipality
-        cur.execute(
-            f"SELECT year, prod_t, {_FLAG_SQL} {frm} AND crop = %s AND geocode = %s"
-            f"{yr_sql} ORDER BY year",
-            params + [crop, int(code)] + yr_params,
-        )
-        dec = {
-            "source": "pam",
-            "rule": "pam_declared",
-            "label_key": "declared",
-            "points": _points(cur.fetchall(), "prod_t", prelim, True, "prod_flag"),
-        }
-        nfrm, nparams = _from(cur, rel, "n1_municipal")
-        # One row per year: production repeats across feedstocks of a crop.
-        cur.execute(
-            f"SELECT DISTINCT ON (year) year, production_t {nfrm} AND crop = %s "
-            f"AND geocode = %s AND variant = 'obs'{yr_sql} ORDER BY year, feedstock",
-            nparams + [crop, int(code)] + yr_params,
-        )
-        obs_rows = cur.fetchall()
-        obs = {
-            "source": "mapbiomas",
-            "rule": "obs_area_x_dec_yield",
-            "label_key": "obs_area_x_yield",
-            "points": _points(obs_rows, "production_t", prelim, False) if has_observed else [],
-        }
-        if has_observed and not obs_rows:
-            obs["unavailable"] = "not_in_release"
 
     if not has_observed:
         obs["points"] = []
         obs["unavailable"] = "no_class"
     out["series"] = [obs, dec]
 
-    if metric == "area":
+    # bbp computes no ratio for Brazil as a whole, so it stays null there.
+    if metric == "area" and level != "brazil":
         ufrm, uparams = _from(cur, rel, "unit_ratios")
         cur.execute(
             f"SELECT year, ratio {ufrm} AND scale = %s AND unit = %s AND crop = %s"
@@ -618,17 +859,26 @@ def timeseries_csv(payload: dict) -> str:
     w.writerow(TIMESERIES_CSV)
     base = [payload["release_id"], payload["crop"], payload["level"], payload["code"]]
 
-    def emit(metric, source, rule, unit, points):
+    def emit(metric, source, rule, unit, points, aggregation=None, basis=None):
         for p in points:
             w.writerow(
                 base
                 + [metric, source, rule, payload["spatial_unit"], unit, p["year"]]
                 + [_cell(p["value"]), _cell(p.get("min")), _cell(p.get("max"))]
                 + [str(bool(p.get("preliminary"))).lower(), p.get("flag") or ""]
+                + [aggregation or "", basis or ""]
             )
 
     for s in payload["series"]:
-        emit(payload["metric"], s["source"], s["rule"], payload["unit"], s["points"])
+        emit(
+            payload["metric"],
+            s["source"],
+            s["rule"],
+            payload["unit"],
+            s["points"],
+            s.get("aggregation"),
+            s.get("residue_basis"),
+        )
     if payload.get("harvested"):
         h = payload["harvested"]
         emit("area_harvested", h["source"], h["rule"], payload["unit"], h["points"])
@@ -647,12 +897,59 @@ def _cell(v: Any) -> str:
 # ---------------------------------------------------------------------------
 
 
+def _checks_from_table(cur, rel: dict) -> tuple[list[dict], list[dict]]:
+    """Stages (one per stage and group) and findings (failed checks) from bbp's `checks`.
+
+    A row's `severity` is the level the check has when it fails, so a passing
+    check counts as a pass whatever its severity.
+    """
+    frm, params = _from(cur, rel, "checks")
+    cur.execute(
+        f'SELECT stage, "group", name, passed, severity, detail {frm} ORDER BY stage, name',
+        params,
+    )
+    counts: dict[tuple[str, str], dict] = {}
+    findings = []
+    for r in cur.fetchall():
+        c = counts.setdefault(
+            (r["stage"], r["group"]),
+            {"stage": r["stage"], "group": r["group"], "pass": 0, "warn": 0, "error": 0},
+        )
+        if r["passed"]:
+            c["pass"] += 1
+            continue
+        c["warn" if r["severity"] == "warn" else "error"] += 1
+        findings.append(
+            {
+                "stage": r["stage"],
+                "name": r["name"],
+                "severity": r["severity"],
+                "detail": r["detail"],
+            }
+        )
+    order = {g: i for i, g in enumerate(GROUP_ORDER)}
+    stages = sorted(
+        counts.values(),
+        key=lambda c: (order.get(c["group"], len(order)), c["stage"] != c["group"], c["stage"]),
+    )
+    rank = {c["stage"]: i for i, c in enumerate(stages)}
+    findings.sort(key=lambda f: (rank.get(f["stage"], len(rank)), f["name"]))
+    return stages, findings
+
+
 def get_checks(cur, release: str | None) -> dict:
     rel = resolve_release(cur, release)
     # The manifest is read here only: every other route skips the JSONB.
     cur.execute("SELECT manifest FROM bbp.release WHERE release_id = %s", (rel["release_id"],))
     row = cur.fetchone()
     manifest = (row or {}).get("manifest") or {}
+    inputs = [
+        {"path": path, "sha256": (meta or {}).get("sha256"), "bytes": (meta or {}).get("bytes")}
+        for path, meta in sorted((manifest.get("inputs") or {}).items())
+    ]
+    if _published(cur, rel, "checks"):
+        stages, findings = _checks_from_table(cur, rel)
+        return _checks_payload(rel, inputs, stages, findings)
     checks = manifest.get("checks") or {}
     order = {s: i for i, s in enumerate(STAGE_ORDER)}
     stages, findings = [], []
@@ -675,10 +972,10 @@ def get_checks(cur, release: str | None) -> dict:
         findings += [
             {"stage": stage, "name": n, "severity": "warn", "detail": None} for n in warnings
         ]
-    inputs = [
-        {"path": path, "sha256": (meta or {}).get("sha256"), "bytes": (meta or {}).get("bytes")}
-        for path, meta in sorted((manifest.get("inputs") or {}).items())
-    ]
+    return _checks_payload(rel, inputs, stages, findings)
+
+
+def _checks_payload(rel: dict, inputs: list, stages: list, findings: list) -> dict:
     return {
         **envelope(rel),
         "release": {
@@ -813,7 +1110,11 @@ def _map_codes(cur, rel: dict, level: str) -> list[str]:
 
 
 def _map_rows(cur, rel, crop, metric, source, level, y) -> tuple[str, list[dict]]:
-    """(rule, rows of {code, value}) for one map request."""
+    """(rule, rows of {code, value}) from v_crop_area and v_unit_ratios.
+
+    Used for area at municipality level and the ratio always, and for every
+    request of a release without biomass_by_unit.
+    """
     frm, params = _from(cur, rel, "crop_area")
     if metric == "area" and level == "municipality" and source != "ratio":
         col = "a_obs_ha" if source == "mapbiomas" else "a_dec_ha"
@@ -837,13 +1138,84 @@ def _map_rows(cur, rel, crop, metric, source, level, y) -> tuple[str, list[dict]
             params + [crop, y],
         )
         return "pam_declared", cur.fetchall()
-    nfrm, nparams = _from(cur, rel, "n1_municipal")  # production, mapbiomas, municipality
+    # MapBiomas production came from v_n1_municipal before biomass_by_unit;
+    # the Monitor no longer reads it, so an older release has none.
+    return "obs_area_x_dec_yield", []
+
+
+# source_coverage keys behind each map request. A request needs every key to
+# have a value in a year for that year to be its default. Counts come from
+# source_coverage only where one key is exactly the request.
+def _coverage_keys(metric: str, source: str) -> list[str]:
+    if metric == "area":
+        return {
+            "mapbiomas": ["mapbiomas_area"],
+            "pam": ["pam_planted"],
+            "ratio": ["mapbiomas_area", "pam_planted"],
+        }[source]
+    if metric == "production":
+        return ["pam_production"] if source == "pam" else ["mapbiomas_area", "pam_production"]
+    return ["residue"]  # PAM residue
+
+
+_COUNT_KEY = {
+    ("area", "mapbiomas"): "mapbiomas_area",
+    ("area", "pam"): "pam_planted",
+    ("production", "pam"): "pam_production",
+    ("residue", "pam"): "residue",
+}
+
+
+def _coverage_year(cur, rel, level, crop, keys, prelim) -> int | None:
+    """The last non-preliminary year in which every key has a unit with a value."""
+    frm, params = _from(cur, rel, "source_coverage")
     cur.execute(
-        f"SELECT DISTINCT ON (geocode) geocode::text AS code, production_t AS value {nfrm} "
-        "AND crop = %s AND year = %s AND variant = 'obs' ORDER BY geocode, feedstock",
-        nparams + [crop, y],
+        f"SELECT year::int AS year {frm} AND scale = %s AND crop = %s "
+        "AND source_key = ANY(%s) GROUP BY year "
+        "HAVING COUNT(*) FILTER (WHERE units_with_value > 0) = %s ORDER BY 1",
+        params + [level, crop, keys, len(keys)],
     )
-    return "obs_area_x_dec_yield", cur.fetchall()
+    years = [r["year"] for r in cur.fetchall() if r["year"] not in prelim]
+    return years[-1] if years else None
+
+
+def _coverage_counts(cur, rel, level, crop, key, y) -> dict | None:
+    frm, params = _from(cur, rel, "source_coverage")
+    cur.execute(
+        f"SELECT units_with_value, units_total {frm} AND scale = %s AND crop = %s "
+        "AND source_key = %s AND year = %s",
+        params + [level, crop, key, y],
+    )
+    row = cur.fetchone()
+    if row is None:
+        return None
+    return {"with_value": int(row["units_with_value"]), "total": int(row["units_total"])}
+
+
+def _bbp_breaks(cur, rel, level, crop, metric, source, y) -> tuple[list | None, str, str]:
+    """(breaks, classing, breaks_source) from bbp's map_breaks.
+
+    NULL edges mean bbp found fewer than 5 positive units: no classes, and the
+    API does not make its own.
+    """
+    frm, params = _from(cur, rel, "map_breaks")
+    cur.execute(
+        f"SELECT edge_1, edge_2, edge_3, edge_4, classing {frm} AND scale = %s AND year = %s "
+        "AND crop = %s AND metric = %s AND source = %s LIMIT 1",
+        params + [level, y, crop, metric, source],
+    )
+    row = cur.fetchone()
+    if row is None:
+        if source == "ratio":
+            return list(RATIO_BREAKS), "fixed", "fixed"
+        return None, "quantile", "bbp"
+    breaks = (
+        [row["edge_1"], row["edge_2"], row["edge_3"], row["edge_4"]]
+        if row["edge_1"] is not None
+        else None
+    )
+    classing = row["classing"]
+    return breaks, classing, "fixed" if classing == "fixed" else "bbp"
 
 
 def get_map(
@@ -868,16 +1240,26 @@ def get_map(
     y = _year(year, "year")
     if source == "ratio" and metric != "area":
         raise MonitorError(400, "bad_param", "source=ratio is defined for metric=area only")
-    if metric == "residue":
-        raise _not_in_release("residue")
-    if metric == "production" and level != "municipality":
-        raise _not_in_release(f"production at {level} level")
+    if metric == "residue" and source == "mapbiomas":
+        # MapBiomas residue is a modelled value: residue is mapped from PAM only.
+        raise MonitorError(400, "bad_param", "residue is mapped from PAM only (source=pam)")
+
+    bbu = _published(cur, rel, "biomass_by_unit")
+    if not bbu:
+        if metric == "residue":
+            raise _not_in_release("residue")
+        if metric == "production" and level != "municipality":
+            raise _not_in_release(f"production at {level} level")
 
     prelim = set(_preliminary_years(cur, rel))
     frm, params = _from(cur, rel, "crop_area")
     cur.execute(f"SELECT 1 {frm} AND crop = %s AND a_obs_ha IS NOT NULL LIMIT 1", params + [crop])
     has_observed = cur.fetchone() is not None
     needs_observed = source in ("mapbiomas", "ratio")
+    no_class = needs_observed and not has_observed
+    coverage = _published(cur, rel, "source_coverage")
+    if y is None and coverage and not no_class:
+        y = _coverage_year(cur, rel, level, crop, _coverage_keys(metric, source), prelim)
     if y is None:
         # The latest year this source has: the second-crop rasters stop at 2024
         # while PAM goes on, so a year that is all null for MapBiomas is skipped.
@@ -897,21 +1279,55 @@ def get_map(
         y = years[-1]
 
     unavailable = None
-    if needs_observed and not has_observed:
+    aggregation: str | None = None
+    residue_basis: str | None = None
+    # v_crop_area keeps the zeros bbp's compact biomass_by_unit drops: municipality area and
+    # PAM production stay on it, as in /timeseries, so a reported 0 is 0 on both.
+    from_crop_area = source == "ratio" or (
+        level == "municipality"
+        and (metric == "area" or (metric == "production" and source == "pam"))
+    )
+    if no_class:
         if source == "ratio":
             rule = "obs_over_dec"
         elif metric == "production":
             rule = "obs_area_x_dec_yield"
+        elif level == "municipality" or bbu:
+            rule = "mapbiomas_zonal_sum"
         else:
-            rule = "mapbiomas_zonal_sum" if level == "municipality" else "sum_of_amc"
+            rule = "sum_of_amc"
         rows, unavailable = [], "no_class"
+    elif bbu and not from_crop_area:
+        rows = _bbu_rows(cur, rel, level, crop, metric, source, year=y)
+        first = rows[0] if rows else {}
+        default_rule = {
+            ("area", "mapbiomas"): "mapbiomas_zonal_sum",
+            ("production", "mapbiomas"): "obs_area_x_dec_yield",
+            ("residue", "pam"): "production_x_residue_ratio",
+        }.get((metric, source), "pam_declared")
+        rule = first.get("rule") or default_rule
+        aggregation = first.get("aggregation") or (
+            "none" if level == "municipality" else "sum_of_municipal"
+        )
+        if metric == "residue":
+            residue_basis = first.get("residue_basis")
+            if not rows:
+                any_row = _bbu_any(cur, rel, crop, "residue")
+                if any_row is None:
+                    unavailable = "no_residue_ratio"
+                else:
+                    residue_basis = any_row["residue_basis"]
     else:
         rule, rows = _map_rows(cur, rel, crop, metric, source, level, y)
         if not rows and metric == "production" and source == "mapbiomas":
             unavailable = "not_in_release"
+    # Every map but the ratio says how its values were aggregated; the sum_of_amc
+    # fallback (upper levels of a release without biomass_by_unit) says it in its rule.
+    if aggregation is None and source != "ratio" and (bbu or level == "municipality"):
+        aggregation = "none" if level == "municipality" else "sum_of_municipal"
 
-    # bbp drops rows whose values are all zero or null, so a municipality with
-    # no row is null here ("zero or not reported"), never a made-up 0.
+    # bbp drops rows whose values are all zero or null, so a unit with no row
+    # is null here ("zero or not reported"), never a made-up 0.
     found = {r["code"]: r["value"] for r in rows}
     values = {code: found.get(code) for code in _map_codes(cur, rel, level)}
     vals = list(values.values())
@@ -919,8 +1335,24 @@ def get_map(
     # where the other source was not 0: counting it would make one source's
     # count depend on the other. Units with a positive value are counted; a
     # ratio counts whenever it is there (0 means nothing observed).
-    with_value = sum(v is not None and (source == "ratio" or v > 0) for v in vals)
-    if source == "ratio":
+    counts = None
+    count_key = _COUNT_KEY.get((metric, source))
+    if coverage and count_key and not unavailable:
+        counts = _coverage_counts(cur, rel, level, crop, count_key, y)
+    if counts is None:
+        counts = {
+            "with_value": sum(v is not None and (source == "ratio" or v > 0) for v in vals),
+            "total": len(vals),
+        }
+
+    if unavailable == "no_class" and source == "ratio":
+        breaks, classing, breaks_source = list(RATIO_BREAKS), "fixed", "fixed"
+    elif unavailable:
+        bbp_breaks = _published(cur, rel, "map_breaks")
+        breaks, classing, breaks_source = None, "quantile", "bbp" if bbp_breaks else "api_interim"
+    elif _published(cur, rel, "map_breaks"):
+        breaks, classing, breaks_source = _bbp_breaks(cur, rel, level, crop, metric, source, y)
+    elif source == "ratio":
         breaks, classing, breaks_source = list(RATIO_BREAKS), "fixed", "fixed"
     else:
         breaks, classing, breaks_source = _quantile_breaks(vals), "quantile", "api_interim"
@@ -931,16 +1363,22 @@ def get_map(
         "source": source,
         "year": y,
         "level": level,
-        "unit": "1" if source == "ratio" else {"area": "ha", "production": "t"}[metric],
+        "unit": (
+            "1" if source == "ratio" else {"area": "ha", "production": "t", "residue": "t"}[metric]
+        ),
         "rule": rule,
         "spatial_unit": level,
         "preliminary": source != "mapbiomas" and y in prelim,
         "values": values,
-        "counts": {"with_value": with_value, "total": len(vals)},
+        "counts": counts,
         "breaks": breaks,
         "classing": classing,
         "breaks_source": breaks_source,
     }
+    if aggregation:
+        out["aggregation"] = aggregation
+    if metric == "residue":
+        out["residue_basis"] = residue_basis
     if unavailable:
         out["unavailable"] = unavailable
     return out

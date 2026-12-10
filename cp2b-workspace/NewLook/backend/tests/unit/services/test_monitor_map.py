@@ -8,6 +8,12 @@ from app.services.monitor_service import MonitorError
 REL = {"release_id": 2, "label": "SYNTHETIC B", "is_current": True}
 
 
+@pytest.fixture(autouse=True)
+def _interim_release(monkeypatch):
+    """These tests cover a release without the bbp Monitor tables (the interim answers)."""
+    monkeypatch.setattr(svc, "_published", lambda cur, rel, table: False)
+
+
 def test_quantile_breaks_ignore_zero_and_null():
     values = [None, 0.0, 0.0] + [float(v) for v in range(1, 101)]
     breaks = svc._quantile_breaks(values)

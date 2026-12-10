@@ -1,9 +1,18 @@
-# Biomass Monitor API contract (v0.4)
+# Biomass Monitor API contract (v0.5)
 
-Status: **v0.4, 2026-12-07.** Implemented in `backend/app/api/v1/endpoints/monitor.py` and
+Status: **v0.5, 2026-12-09.** Implemented in `backend/app/api/v1/endpoints/monitor.py` and
 `backend/app/services/monitor_service.py`, behind `MONITOR_ENABLED` (every route answers 404 while it is off). The
 frontend builds against this file. A change here means a new version number, regenerated fixtures
 (`backend/scripts/monitor_capture_fixtures.py`) and a note in the frontend PR.
+
+Changes from v0.4: the API reads the bbp Monitor tables (bbp PR #7) when the release has them:
+`biomass_by_unit` (residue, production at every level, Brazil totals), `map_breaks` (`breaks_source: "bbp"`),
+`source_coverage` (`/coverage`, `/crops`, `/map` counts and default year) and `checks` (`/checks` with groups and
+detail). Series and maps gain `aggregation`, and residue gains `residue_basis`. The new rule is
+`production_x_residue_ratio`. **Residue is PAM only:** `/map?source=mapbiomas&metric=residue` is `400 bad_param`, and the
+residue time series has the PAM series only. uf and rgint area use bbp's sums of municipalities (`aggregation:
+sum_of_municipal`) instead of `sum_of_amc`. `v_n1_municipal` is no longer read. A release loaded before the tables
+keeps the v0.4 answers (see "Releases without the Monitor tables").
 
 Changes from v0.3: the page is map-first. New routes `/geometry` and `/map`; class breaks come from the server
 (`breaks`, `classing`, `breaks_source`); geometry is EPSG:4674; a municipality with no bbp row is `null`
@@ -13,9 +22,11 @@ Changes from v0.2: `note_key` gains `not_in_release`; CSV is offered on `/timese
 non-current release answers `not_in_release` until bbp publishes `v_<table>_all` views; `preliminary` marks PAM
 points only.
 
-Scope follows `MONITOR_PLAN.md` §0: **biomass only.** No route returns methane, N1 or factor-envelope values, even
-though `bbp.v_n1_municipal` holds them. From that view the Monitor reads only `production_t`, `variant` and
-`yield_source`. Plants: **name, coordinates, family and status only** (§0a).
+Scope follows `MONITOR_PLAN.md` §0: **biomass only.** No route returns methane, N1 or factor-envelope values, and
+the Monitor does not read `bbp.v_n1_municipal` at all. Plants: **name, coordinates, family and status only**
+(§0a), in a later version.
+**Residue is PAM residue only** (decided 2026-12-09). MapBiomas residue (observed area × declared yield × residue
+ratio) is a modelled value, so it is neither mapped nor charted.
 
 ## Conventions
 
@@ -34,7 +45,14 @@ though `bbp.v_n1_municipal` holds them. From that view the Monitor reads only `p
   from bbp **unchanged**: same number, same unit as bbp. The frontend may only format and convert units.
 - **Units as bbp gives them:** `ha`, `t`, `1` (a ratio). No scaling on the server.
 - **Rules** (one code each, never composite): `mapbiomas_zonal_sum`, `pam_declared`, `obs_area_x_dec_yield`,
-  `sum_of_amc`, `area_fraction`, `pixel_sum`, `obs_over_dec` (bbp's observed ÷ declared ratio). Session B labels them through i18n `monitor.rules.<rule>` and shows the raw code too.
+  `production_x_residue_ratio`, `sum_of_amc`, `area_fraction`, `pixel_sum`, `obs_over_dec` (bbp's observed ÷
+  declared ratio).
+- **Aggregation** (from `biomass_by_unit`): `none` at municipality level, `sum_of_municipal` at uf, rgint and Brazil.
+  The rule names what was summed (for example `pam_declared`), and `aggregation` says it was summed. These sums
+  include every municipality with a value in that source, so they can differ slightly from `sum_of_amc`, which sums
+  only matched comparable areas (the ratio's basis).
+- **`residue_basis`** on residue: `dry_matter | wet | as_received`, one per crop. Residue is never summed across
+  crops because the basis differs. Session B labels them through i18n `monitor.rules.<rule>` and shows the raw code too.
 - **Missing values:** `null`, never `0`. A zero from the source is `0`. bbp drops rows whose values are all zero
   or null, so a municipality with no row is `null` and reads as "zero or not reported", never as a made-up 0. `flag` passes through bbp's flag where it
   exists.
@@ -44,8 +62,8 @@ though `bbp.v_n1_municipal` holds them. From that view the Monitor reads only `p
 - **Errors:** JSON `{"code": str, "message": str}`.
   - `400 bad_param`: bad or missing parameter.
   - `404 unknown_area`, `unknown_crop`, `unknown_release`.
-  - `404 not_in_release`: the release has no table for this request yet (for example residue, or Brazil-level
-    totals before the bbp PR). The frontend shows "not in this release", never a number.
+  - `404 not_in_release`: the release has no table for this request (residue, Brazil totals and uf/rgint
+    production in a release without `biomass_by_unit`). The frontend shows "not in this release", never a number.
   - `200` with an empty list: the request is valid and there is simply nothing there.
 - **Caching:** server-side key = route + every param + resolved `release_id`. `ETag` and `Cache-Control: public,
   max-age=60`.
@@ -55,12 +73,15 @@ though `bbp.v_n1_municipal` holds them. From that view the Monitor reads only `p
 | Field | Values |
 |---|---|
 | `label_key` | `observed`, `declared`, `obs_area_x_yield` |
+| `aggregation` | `none`, `sum_of_municipal` |
+| `residue_basis` | `dry_matter`, `wet`, `as_received` |
 | `unavailable` | `no_class` (MapBiomas has no class for the crop), `no_residue_ratio`, `not_in_release` |
 | `note_key` (coverage) | `no_class`, `no_residue_ratio`, `not_in_release`, `modelled_obs_area_x_yield`, `ends_2024_second_crop_raster` |
 | `flag` | bbp's SIDRA flags: `ok`, `zero`, `not_available`, `not_applicable`, `suppressed`, or `null` where bbp has none |
 | `source_key` | `mapbiomas_area`, `pam_planted`, `pam_harvested`, `pam_production`, `residue` |
 | `severity` | `error`, `warn` |
-| `group` | `ingest`, `harmonise`, `reconcile`, `inventory`, `reach`, `publish`, `monitor` (equal to the stage until bbp loads groups) |
+| `group` | `ingest`, `harmonise`, `reconcile`, `inventory`, `reach`, `monitor`, `publish` (bbp's order). The stages `plants` and `scale` are in group `reach`. In a release without the `checks` table the group equals the stage |
+| `breaks_source` | `bbp`, `fixed`, `api_interim` (a release without `map_breaks`) |
 
 ## Routes
 
@@ -86,7 +107,10 @@ until the bbp
    "years": {"mapbiomas": [2008, 2024], "pam": [2008, 2025], "residue": null}}]}
 ```
 Order: soybean, sugarcane, corn_2nd, corn_1st, cotton, coffee, citrus, rice. Labels come from i18n
-`monitor.crops.<code>`. `has_residue` is `false` until bbp publishes residue (§4).
+`monitor.crops.<code>`. From `source_coverage` (municipality scale): `has_observed` = MapBiomas area available,
+`has_residue` = residue available (true for the 6 feedstock crops, false for cotton and rice), `years.pam` = the
+span of the three PAM keys. In a release without `source_coverage`, `has_residue` is `false` and `years.residue`
+is `null`.
 
 ### `GET /areas?release=&level=&q=&parent=`
 ```json
@@ -110,30 +134,32 @@ Order: soybean, sugarcane, corn_2nd, corn_1st, cotton, coffee, citrus, rice. Lab
  "ratio": {"unit": "1", "rule": "obs_over_dec",
    "points": [{"year": 2018, "value": 1.07, "preliminary": false}]}}
 ```
+Every series carries `aggregation` (`none` | `sum_of_municipal`), except the `sum_of_amc` fallback below.
 - **area:**
-  - Municipality: `v_crop_area` (`a_obs_ha`, `a_dec_ha`, `a_harv_ha`).
-  - uf and rgint: `v_unit_ratios` (`a_obs_ha`, `a_dec_ha`), rule `sum_of_amc`.
-  - Brazil: `404 not_in_release` until bbp publishes `biomass_by_unit`.
+  - Municipality: `v_crop_area` (`a_obs_ha`, `a_dec_ha`, `a_harv_ha`, SIDRA flags), `aggregation: none`.
+  - uf, rgint and Brazil: `v_biomass_by_unit` (`scale` uf/rgint/`nation`, Brazil's unit is `BR`), with the row's rule
+    (`mapbiomas_zonal_sum`, `pam_declared`) and `aggregation: sum_of_municipal`. `flag` is `null` at these levels.
   - `harvested` is present at municipality level only. The frontend shows it in the table and CSV, not as a chart
   line.
 - **production:**
-  - PAM: `v_crop_area.prod_t`.
-  - MapBiomas: `v_n1_municipal.production_t` where `variant='obs'`, rule `obs_area_x_dec_yield`,
-    `label_key: "obs_area_x_yield"`.
-  - Municipality only until `biomass_by_unit`.
-- **residue:** `404 not_in_release` until bbp publishes residue. When it does, `min`/`max` are filled from the
-  residue-ratio range.
+  - PAM at municipality level: `v_crop_area.prod_t` with its SIDRA flag. bbp's compact `biomass_by_unit` drops zeros
+    and has no flags, so `v_crop_area` stays the source here.
+  - MapBiomas at municipality level, and both sources at uf, rgint and Brazil: `v_biomass_by_unit`, rule
+    `obs_area_x_dec_yield` (`label_key: "obs_area_x_yield"`) or `pam_declared`.
+- **residue (PAM only):** `series` holds one entry, the `pam` series from `v_biomass_by_unit`, at every level. The rule
+  is `production_x_residue_ratio`, `min`/`max` come from bbp's residue-ratio range (`value_min`/`value_max`), and
+  `residue_basis` is given. Cotton and rice have no residue ratio, so their PAM series has `points: []` and
+  `"unavailable": "no_residue_ratio"`, never 0. `harvested` and `ratio` are `null`.
 - **ratio:** `v_unit_ratios.ratio` as bbp computed it. It is never divided in the API. Present for `metric=area`
-  only.
+  only. It is `null` at Brazil level (bbp has no nation ratio).
+- `min`/`max` are `null` for area and production (bbp gives no range).
 - Crops with no observed source (`corn_1st`) return the `mapbiomas` series with `points: []` and
   `"unavailable": "no_class"`.
-- A crop with observed area but no MapBiomas production row in bbp (cotton, rice) returns the production
-  `mapbiomas` series with `points: []` and `"unavailable": "not_in_release"`.
 - `preliminary` is true on PAM points and ratio points of a preliminary year, never on MapBiomas points.
 - `year_from` and `year_to` are optional and inclusive.
 
 CSV columns: `release_id, crop, level, code, metric, source, rule, spatial_unit, unit, year, value, min, max,
-preliminary, flag`. Harvested rows carry `metric=area_harvested`; ratio rows carry `metric=ratio` and an empty
+preliminary, flag, aggregation, residue_basis` (the last two added in v0.5, empty where the series has none). Harvested rows carry `metric=area_harvested`; ratio rows carry `metric=ratio` and an empty
 `source`.
 
 ### `GET /coverage?release=`
@@ -143,9 +169,11 @@ preliminary, flag`. Harvested rows carry `metric=area_harvested`; ratio rows car
    "modelled": false, "note_key": "no_class"}]}
 ```
 - `source_key = mapbiomas_area | pam_planted | pam_harvested | pam_production | residue`.
-- **Interim** (until bbp publishes `coverage`): `available` and `years` describe which rows exist in the release
-  (first and last year with a non-null value). No value is computed. The interim rule is written in the README.
-- The `residue` cell is `available: false` with `note_key` `no_residue_ratio` (cotton, rice) or `not_in_release`.
+- From `v_source_coverage` at municipality scale. Per cell: `available` = some year has a unit with a value, `years`
+  = the first and last such year, and `modelled` and `note_key` as bbp gives them (`no_class`,
+  `ends_2024_second_crop_raster`, `no_residue_ratio`). The `residue` key is PAM residue.
+- **A release without `source_coverage`:** `available` and `years` describe which rows exist in `v_crop_area`, and
+  the `residue` cell is `available: false` with `note_key` `no_residue_ratio` (cotton, rice) or `not_in_release`.
 - CSV columns: `release_id, crop, source_key, available, year_first, year_last, modelled, note_key`.
 
 ### `GET /checks?release=`
@@ -156,9 +184,12 @@ preliminary, flag`. Harvested rows carry `metric=area_harvested`; ratio rows car
  "stages": [{"stage": "reconcile", "group": "reconcile", "pass": 3, "warn": 2, "error": 0}],
  "findings": [{"stage": "reconcile", "name": "…", "severity": "warn", "detail": null}]}
 ```
-- Read from `bbp.release.manifest.checks`.
-- `group` equals `stage` until bbp loads its `checks` table with groups (§4.7).
-- `findings` lists the failed and warning checks by name. `detail` arrives with the checks table.
+- From `v_checks`: one `stages` row per (stage, group), in bbp's group order. `pass` counts passed checks; `warn` and
+  `error` count failed checks by their severity (a row's severity is the level it has when it fails).
+- `findings` lists the failed checks, with bbp's `detail` text.
+- `release.inputs` comes from `bbp.release.manifest`.
+- **A release without the `checks` table:** stages and findings come from `bbp.release.manifest.checks`, `group`
+  equals `stage`, and `detail` is `null`.
 
 ### `GET /geometry?level=&release=`
 `level = municipality | rgint | uf`. A GeoJSON FeatureCollection, fetched once per release and cached.
@@ -198,33 +229,44 @@ place the Dots view.
 ```
 - `values` has one key for every unit of the level (5,571 municipalities, 133 rgint, 27 uf), `null` where there is
   no value. The client joins on `/geometry` ids.
-- `year` defaults to the last non-preliminary year in which the requested source has values (MapBiomas for
-  `mapbiomas` and `ratio`, so second-crop crops default to 2024). `preliminary` is true only for `pam` and `ratio`
-  in a preliminary year.
-- `counts.with_value` counts units with a positive value (any value for `ratio`). A `0` stays `0` in `values`.
+- `year` defaults to the last non-preliminary year in which `v_source_coverage` (at the map's level) has a unit
+  with a value for every key the request needs. The keys are: `mapbiomas` area → `mapbiomas_area`; `pam` area →
+  `pam_planted`; `ratio` → `mapbiomas_area` and `pam_planted`; `pam` production → `pam_production`; `mapbiomas`
+  production → `mapbiomas_area` and `pam_production`; residue → `residue`. So second-crop crops default to 2024 on
+  MapBiomas. `preliminary` is true only for `pam` and `ratio` in a preliminary year.
+- `counts`: from `v_source_coverage` (`units_with_value`, `units_total`) when one key is exactly the request
+  (`mapbiomas` area, `pam` area, `pam` production, residue). For `mapbiomas` production and `ratio` they are counted
+  from `values`: units with a positive value, or any value for `ratio`. A `0` stays `0` in `values`.
+- `aggregation` (`none` | `sum_of_municipal`) is given on every map except `ratio` and the `sum_of_amc` fallback
+  (rgint/uf area in a release without `biomass_by_unit`). On residue, `residue_basis` is given (the crop's basis,
+  even for a year with no rows).
 - Sources and rules:
-  - Area, municipality: `v_crop_area` (`a_obs_ha` with `mapbiomas_zonal_sum`, `a_dec_ha` with `pam_declared`).
-  - Area, rgint/uf: `v_unit_ratios` (`sum_of_amc`).
+  - Municipality area and municipality PAM production: `v_crop_area` (`a_obs_ha` with `mapbiomas_zonal_sum`,
+    `a_dec_ha` and `prod_t` with `pam_declared`). It keeps the zeros that bbp's compact `biomass_by_unit` drops, so
+    a reported 0 is 0 here as in `/timeseries`.
+  - Area at rgint/uf, MapBiomas production, production at rgint/uf and residue: `v_biomass_by_unit`, with the row's
+    rule (`mapbiomas_zonal_sum`, `pam_declared`, `obs_area_x_dec_yield`, `production_x_residue_ratio`).
   - `source=ratio`: `v_unit_ratios.ratio` (`obs_over_dec`, unit `1`) at any level, for `metric=area` only
     (`400 bad_param` otherwise).
-  - Production, municipality only: `pam` is `prod_t` (`pam_declared`); `mapbiomas` is `v_n1_municipal.production_t`
-    with `variant='obs'` (`obs_area_x_dec_yield`). Other levels are `404 not_in_release`.
-  - Residue: `404 not_in_release`. `level=brazil`: `400 bad_param` (no map at that level).
-- `unavailable`: `no_class` when MapBiomas has no class for the crop (every value `null`; also for `source=ratio`),
-  `not_in_release` when a
-  crop has no MapBiomas production rows.
+  - **Residue is PAM only**, at municipality, rgint and uf. `source=mapbiomas&metric=residue` is `400 bad_param`.
+  - `level=brazil`: `400 bad_param` (no map at that level).
+- `unavailable`:
+  - `no_class` when MapBiomas has no class for the crop (every value `null`; also for `source=ratio`);
+  - `no_residue_ratio` for residue of cotton and rice (every value `null`, `200`);
+  - `not_in_release` for MapBiomas production in a release without `biomass_by_unit`.
 - **Breaks are computed on the server, never the client** (C1, R3):
   - `breaks` holds the 4 inner edges of 5 classes. 0 and `null` are left out and get their own legend swatches.
-  - `classing` is `quantile`, or `fixed` for the ratio (`[0.5, 0.8, 1.25, 2]`, symmetric on a log scale).
-  - `breaks_source` is `api_interim` while the API computes the quantiles (until bbp publishes breaks; then
-    `bbp`), and `fixed` for the ratio.
-  - `breaks` is `null` when fewer than 5 positive values exist.
+  - From `v_map_breaks` for (level, year, crop, metric, source): `classing` is `quantile`, or `fixed` for the ratio
+    (`[0.5, 0.8, 1.25, 2]`, symmetric on a log scale). `breaks_source` is `bbp`, or `fixed` for the ratio.
+  - `breaks` is `null` when bbp found fewer than 5 positive units (its edges are NULL). The API does not make its own
+    classes then.
+  - A release without `map_breaks`: the API computes the quantiles itself (`breaks_source: "api_interim"`).
 - About 105 KB raw / 37 KB gzip at municipality level.
 
-### Decided for M4
-- `/map?metric=residue`, once bbp publishes residue, is **PAM-based residue at municipality level**. A
-  MapBiomas-based residue would be observed area × declared yield × residue ratio, a modelled value, and is left
-  out of the map.
+### Decided for M4 (extended 2026-12-09)
+- `/map?metric=residue` is **PAM-based residue at municipality, rgint and uf level**. MapBiomas-based residue
+  (observed area × declared yield × residue ratio) is a modelled value and is left out of both the map and the time
+  series.
 - Plant shapes: square = sugarcane mill, triangle = maize ethanol, circle = biodiesel, **pentagon = biogas**
   (not a hexagon, which would clash with the H3 grid), diamond = biomethane. Status: filled = operating, hollow
   with a 2 px outline = not operating.
@@ -234,6 +276,18 @@ place the Dots view.
 ### Later milestones
 `/hexgrid`, `/reach`, `/facilities`. `/facilities` is a whitelist: `plant_id, name, lon, lat, family, subtype,
 status, operating`. Nothing financial, and nothing from Data_Biogas beyond name and coordinates.
+
+## Releases without the Monitor tables
+
+A table is used when its view exists and holds rows for the requested release (current: `v_<table>`; other releases:
+`v_<table>_all` filtered by `release_id`). Otherwise the route keeps its v0.4 answer:
+
+| Table missing | Answer |
+|---|---|
+| `biomass_by_unit` | residue, Brazil totals and uf/rgint production are `404 not_in_release`; uf/rgint area comes from `v_unit_ratios` (`sum_of_amc`, no `aggregation`); municipality MapBiomas production is `points: []` / `unavailable: not_in_release` (it came from `v_n1_municipal`, which is no longer read) |
+| `map_breaks` | API quantiles, `breaks_source: "api_interim"` |
+| `source_coverage` | coverage and crops from the rows in `v_crop_area`; default year and counts from the map's rows |
+| `checks` | stages and findings from the manifest, `detail: null` |
 
 ## Fixtures
 
@@ -249,7 +303,8 @@ labelled `SYNTHETIC A/B, Brazil (test data, not real)`.
   - every area level, search and parent filter;
   - a municipality (the largest soybean value in the 2024 PAM map) with its rgint and uf;
   - corn_1st (no class), cotton (no residue), a preliminary year (2025);
-  - `not_in_release` (Brazil, residue, uf production) and `unknown_area`;
+  - `not_in_release` (Brazil, residue, uf production) and `unknown_area`. These were captured from a release without the
+    Monitor tables (v0.4) and must be recaptured from a release that has them;
   - `/coverage` and `/checks`;
   - `/geometry` at all three levels;
   - `/map` for soybean 2024: mapbiomas, pam and ratio at municipality level, pam at rgint, mapbiomas at uf, the

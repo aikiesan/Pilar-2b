@@ -62,6 +62,8 @@ def test_ratio_uses_fixed_breaks(cur):
 
 
 def test_quantile_breaks_are_interim(cur):
+    if svc._published(cur, svc.resolve_release(cur, None), "map_breaks"):
+        pytest.skip("the release has map_breaks: see test_monitor_bbp_tables_db.py")
     out = _map(cur)
     assert out["breaks_source"] == "api_interim"
     assert out["breaks"] == sorted(out["breaks"])

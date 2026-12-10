@@ -27,6 +27,12 @@ REL = {
 OLD = {**REL, "release_id": 1, "is_current": False}
 
 
+@pytest.fixture(autouse=True)
+def _interim_release(monkeypatch):
+    """These tests cover a release without the bbp Monitor tables (the interim answers)."""
+    monkeypatch.setattr(svc, "_published", lambda cur, rel, table: False)
+
+
 class FakeCursor:
     """Answers each execute() with the next canned result."""
 
@@ -173,7 +179,8 @@ def test_timeseries_csv_matches_json_rows():
     lines = svc.timeseries_csv(payload).strip().split("\n")
     assert lines[0] == ",".join(svc.TIMESERIES_CSV)
     assert len(lines) == 5
-    assert lines[2].endswith(",2024,1.5,,,true,")
+    # v0.5 appends aggregation and residue_basis, empty where the series has none.
+    assert lines[2].endswith(",2024,1.5,,,true,,,")
     assert ",area_harvested,pam," in lines[3]
     assert ",ratio,,obs_over_dec,municipality,1,2024,0.9," in lines[4]
 
