@@ -1335,7 +1335,6 @@
     },
     "brazil": {
       "panel_title": "Biomassa · Brasil",
-      "controls": "Controles do mapa",
       "map_aria": "Mapa interativo da biomassa agrícola dos municípios do Brasil",
       "cp2b_only": "Só para o potencial de biometano de São Paulo e Minas Gerais",
       "layer_cp2b": "O mapa base do CP2B (SP e MG): veja-o em São Paulo ou Minas Gerais.",

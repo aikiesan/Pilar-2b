@@ -2674,8 +2674,10 @@ export default function MapComponent({
             so legends can never overlap each other regardless of which
             combination is visible (previously each overlay hardcoded its own
             bottom-offset and collided). pointer-events pass through the empty
-            container; children remain interactive. */}
-        <div className="absolute bottom-40 left-4 z-[500] flex flex-col-reverse items-start gap-2 pointer-events-none md:bottom-4 md:left-[var(--map-left-clear,1rem)] [&>*]:pointer-events-auto">
+            container; children remain interactive. From md up the stack starts
+            above Leaflet's zoom and scale, which sit in the same corner (about
+            95 px tall): it used to start at 1rem and cover them. */}
+        <div className="absolute bottom-40 left-4 z-[500] flex flex-col-reverse items-start gap-2 pointer-events-none md:bottom-[6.5rem] md:left-[var(--map-left-clear,1rem)] [&>*]:pointer-events-auto">
 
         {/* Typology / regime legend — BETA. Counts come from the rows actually
             painted, not from a hardcoded list and not from the whole table: the
