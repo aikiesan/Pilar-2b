@@ -37,6 +37,7 @@ import { useSelectionLabel } from '@/hooks/useSelectionLabel';
 import type { MapScenarioKey } from '@/data/scenarioFactors';
 import { escapeHtml } from '@/lib/html';
 import { crossFadePaneCanvas } from '@/lib/mapCrossFade';
+import { featureSetKey, scopeLayerFeatures } from './municipalityLayerScope';
 
 interface MunicipalityLayerProps {
   data: MunicipalityCollection;
@@ -127,15 +128,13 @@ export default function MunicipalityLayer({
   const [mapPalette] = useMapPalette();
 
   // Drop the beta features entirely when the layer is off — see the prop doc:
-  // hiding by style leaves the polygons hit-testable. Memoized so toggling any
-  // other control does not rebuild the 5,571-feature array.
-  const scopedData = useMemo(() => {
-    if (showNationalBeta) return data;
-    return {
-      ...data,
-      features: data.features.filter((f) => isSaoPaulo(f.properties?.ibge_code)),
-    } as MunicipalityCollection;
-  }, [data, showNationalBeta]);
+  // hiding by style leaves the polygons hit-testable. The MG scope keeps them
+  // (they are the scope). Memoized so toggling any other control does not
+  // rebuild the 5,571-feature array.
+  const scopedData = useMemo(
+    () => scopeLayerFeatures(data, { showNationalBeta, paintBetaData }),
+    [data, showNationalBeta, paintBetaData]
+  );
 
   // Opacity changes (the slider — the most frequent map interaction) restyle
   // the existing layer via react-leaflet's setStyle instead of remounting all
@@ -389,8 +388,10 @@ export default function MunicipalityLayer({
       // changes: tooltip/popup content (locale, biomassType, displayMetric,
       // colorMode, selectedResidues) or the data itself (mapScenario — react-leaflet only
       // reads `data` on mount). Opacity is intentionally absent: it flows
-      // through the memoized `style` -> setStyle without a remount.
-      key={`${locale}-${biomassType}-${displayMetric}-${colorMode}-${mapScenario}-${showNationalBeta}-${paintBetaData}-${selectedResidues.join(',')}`}
+      // through the memoized `style` -> setStyle without a remount. The
+      // feature set is in the key too: a scope switch with the beta layer on
+      // changes the features but none of the flags.
+      key={`${locale}-${biomassType}-${displayMetric}-${colorMode}-${mapScenario}-${showNationalBeta}-${paintBetaData}-${selectedResidues.join(',')}-${featureSetKey(scopedData)}`}
       data={scopedData as GeoJsonObject}
       style={style}
       onEachFeature={onEachFeature}
