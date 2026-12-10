@@ -7,12 +7,16 @@ import React from 'react'
 import { renderHook, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fetchMonitor } from '../api/client'
-import { useCrops, useMapValues } from '../api/queries'
+import { useAreas, useCrops, useGeometry, useMapValues, useTimeseries } from '../api/queries'
 
 jest.mock('../api/client', () => ({
   ...jest.requireActual('../api/client'),
-  fetchMonitor: jest.fn(async (route: string) =>
-    route === 'releases' ? { releases: [{ release_id: 4, is_current: true }, { release_id: 3, is_current: false }] } : {}
+  fetchMonitor: jest.fn(async (route: string, params: { level?: string } = {}) =>
+    route === 'releases'
+      ? { releases: [{ release_id: 4, is_current: true }, { release_id: 3, is_current: false }] }
+      : route === 'map'
+        ? { level: params.level }
+        : {}
   ),
 }))
 
@@ -36,5 +40,37 @@ describe('query hooks', () => {
     const { result } = renderHook(() => useMapValues(3, request), { wrapper })
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
     expect(callFor('map')?.[2]).toMatchObject({ currentReleaseId: 4 })
+  })
+
+  it('ask for nothing, not even /releases, while no release is given (SP and MG on /map)', async () => {
+    renderHook(
+      () => {
+        useCrops(null)
+        useGeometry(null, 'uf')
+        useAreas(null, 'rgint')
+        useMapValues(null, null)
+        useTimeseries(null, null)
+      },
+      { wrapper }
+    )
+    await new Promise(resolve => setTimeout(resolve, 20))
+    expect(fetchMonitor).not.toHaveBeenCalled()
+  })
+
+  it('keep the last map on screen for the same level, never for another level', async () => {
+    const base = { crop: 'soybean', metric: 'area', source: 'pam', year: 2024, level: 'uf' } as const
+    const { result, rerender } = renderHook(({ request }) => useMapValues(4, request), {
+      wrapper,
+      initialProps: { request: base as { crop: string; metric: 'area'; source: 'pam'; year: number; level: 'uf' | 'municipality' } },
+    })
+    await waitFor(() => expect(result.current.data?.level).toBe('uf'))
+
+    rerender({ request: { ...base, year: 2023 } })
+    expect(result.current.data?.level).toBe('uf')
+    await waitFor(() => expect(result.current.isPlaceholderData).toBe(false))
+
+    rerender({ request: { ...base, level: 'municipality' } })
+    expect(result.current.data).toBeUndefined()
+    await waitFor(() => expect(result.current.data?.level).toBe('municipality'))
   })
 })

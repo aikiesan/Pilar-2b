@@ -10,6 +10,10 @@
  *
  * Shown on phones too, as an icon. Who may USE a tool is not decided here: a
  * tool opens for everyone, and its window says what is needed.
+ *
+ * In the Brazil scope the tools have no data to work on (they read the CP2B
+ * collection of SP and MG): the button stays in the row, muted, labelled
+ * "SP e MG", and one click on it goes to São Paulo (`scopeLock`).
  */
 
 import { useEffect, useRef, useState, type ComponentType } from 'react';
@@ -32,11 +36,13 @@ interface MapToolsMenuProps {
   active: MapToolId | null;
   /** A tool to open, or null to close the open one. */
   onSelect: (tool: MapToolId | null) => void;
+  /** The scope has no tools: show this label, and jump to a scope that has them on click. */
+  scopeLock?: { label: string; action: string; onJump: () => void };
 }
 
 const focusRing = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-terra-600';
 
-export default function MapToolsMenu({ tools, active, onSelect }: MapToolsMenuProps) {
+export default function MapToolsMenu({ tools, active, onSelect, scopeLock }: MapToolsMenuProps) {
   const t = useTranslations('Map.mapTools');
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -78,6 +84,24 @@ export default function MapToolsMenu({ tools, active, onSelect }: MapToolsMenuPr
   }, [open]);
 
   if (tools.length === 0) return null;
+
+  if (scopeLock) {
+    return (
+      <div className="surface-light relative">
+        <button
+          type="button"
+          onClick={scopeLock.onJump}
+          title={scopeLock.action}
+          className={`flex min-h-11 min-w-11 items-center justify-center gap-1.5 border border-dashed border-ink bg-paper px-3 text-sm font-semibold transition-colors duration-100 hover:bg-paper-sunken active:bg-line/60 ${focusRing}`}
+        >
+          <MousePointerClick className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden />
+          <span className="hidden truncate text-ink-muted sm:inline">{t('menu')}</span>
+          <span className="bg-paper-sunken px-1.5 py-0.5 text-[10px] font-bold text-ink">{scopeLock.label}</span>
+          <span className="sr-only">{scopeLock.action}</span>
+        </button>
+      </div>
+    );
+  }
 
   const pressed = active !== null;
   const ActiveIcon = active ? TOOL_ICONS[active] : MousePointerClick;

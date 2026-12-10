@@ -29,7 +29,15 @@ const mockMap = {
   off: jest.fn(),
   getZoom: () => 4,
   fitBounds: jest.fn(),
+  // The hover and selection outlines get their own pane above the units' canvas.
+  getPane: (name: string) => mockPanes.get(name),
+  createPane: (name: string) => {
+    const pane = { style: {} as Record<string, string> }
+    mockPanes.set(name, pane)
+    return pane
+  },
 }
+const mockPanes = new Map<string, { style: Record<string, string> }>()
 
 jest.mock('react-leaflet', () => ({ useMap: () => mockMap }))
 jest.mock('../api/queries', () => ({ useMunicipalityPoints: () => ({ data: undefined, error: null }) }))
@@ -51,11 +59,13 @@ jest.mock('leaflet', () => {
       on: () => self,
       bindTooltip: () => self,
       setStyle: () => self,
+      bringToFront: () => self,
     }
     return self
   }
   const L = {
     canvas: () => ({ kind: 'renderer' }),
+    svg: () => ({ kind: 'renderer' }),
     latLng: (lat: number, lng: number) => ({ lat, lng }),
     layerGroup: () => layer('group'),
     circleMarker: (center: unknown) => layer('dot', { center }),

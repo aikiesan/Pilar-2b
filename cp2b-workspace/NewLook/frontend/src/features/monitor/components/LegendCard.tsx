@@ -184,7 +184,7 @@ export default function LegendCard({
           <LineKey kind='grid' label={t('legend.line_grid')} />
         </ul>
         <p className='border-t border-ink pt-2 text-sm'>
-          {t('legend.quality', {
+          {t(map.unit === '1' ? 'legend.quality_ratio' : 'legend.quality', {
             n: f.count(map.counts.with_value),
             total: f.count(map.counts.total),
             units: t(`levels_plural.${map.level}`),

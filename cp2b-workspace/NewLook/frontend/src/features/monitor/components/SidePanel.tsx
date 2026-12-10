@@ -6,6 +6,7 @@
  * map by hover. A side panel on desktop and a sheet under the map on a phone,
  * never a modal over the map.
  */
+import { useMemo } from 'react'
 import { ChevronsRight } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import type { AreaProps, MapResponse } from '../api/types'
@@ -46,9 +47,10 @@ export default function SidePanel({
   /**
    * Inside /map's place window: no frame of its own, the heading takes the id
    * the map focuses after a pick, a minimise button joins Close, and the link
-   * to the plates below the map goes (there are none on /map).
+   * to the plates below the map goes (there are none on /map). The phone
+   * sheet has nothing to minimise to, so it leaves `onMinimize` out.
    */
-  embedded?: { headingId: string; onMinimize: () => void; minimizeLabel: string }
+  embedded?: { headingId: string; onMinimize?: () => void; minimizeLabel?: string }
 }) {
   const t = useTranslations('monitor')
   const f = useMonitorFormat()
@@ -62,9 +64,14 @@ export default function SidePanel({
         ? t('panel.place_rgint_level', { uf: area.uf ?? '' })
         : t('panel.place_municipality', { uf: area.uf ?? '', rgint: rgintName ?? area.rgint ?? '' })
 
-  const ranked = map && !map.unavailable && state.level !== 'uf' && area.uf
-    ? rankWithin(map.values, code => unitsByCode.get(code)?.uf, area.uf)
-    : []
+  // Every unit of the map is ranked: done once per map, level and state, not on every hover.
+  const ranked = useMemo(
+    () =>
+      map && !map.unavailable && state.level !== 'uf' && area.uf
+        ? rankWithin(map.values, code => unitsByCode.get(code)?.uf, area.uf)
+        : [],
+    [map, state.level, area.uf, unitsByCode],
+  )
   const own = ranked.find(r => r.code === area.code)
   const max = ranked[0]?.value ?? 0
 
@@ -82,7 +89,7 @@ export default function SidePanel({
           {name}
         </h2>
         <span className='flex flex-none items-baseline gap-2'>
-          {embedded && (
+          {embedded?.onMinimize && (
             <button
               type='button'
               onClick={embedded.onMinimize}

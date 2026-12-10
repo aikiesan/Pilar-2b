@@ -72,8 +72,8 @@ export default function ControlFields({
           options={(['mapbiomas', 'pam', 'ratio'] as const).map(s => ({
             value: s,
             label: t(`sources.${s}`),
-            disabled: s === 'ratio' && state.qty !== 'area',
-            reason: t('controls.ratio_off'),
+            disabled: (s === 'ratio' && state.qty !== 'area') || (s === 'mapbiomas' && state.qty === 'residue'),
+            reason: s === 'mapbiomas' ? t('controls.mapbiomas_residue_off') : t('controls.ratio_off'),
           }))}
         />
       </div>
@@ -99,10 +99,6 @@ export default function ControlFields({
           options={(['municipality', 'rgint', 'uf'] as const).map(l => ({ value: l, label: t(`levels.${l}`) }))}
         />
       </div>
-      <label className='flex items-center gap-2 text-sm text-ink-muted'>
-        <input type='checkbox' disabled className='h-[18px] w-[18px] accent-terra-600' />
-        <span>{t('controls.plants_pending')}</span>
-      </label>
       {preliminaryYears.length > 0 && (
         <label className='flex cursor-pointer items-center gap-2 text-sm'>
           <input

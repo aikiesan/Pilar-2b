@@ -68,7 +68,6 @@ import {
 import { type ColorMode } from '@/types/geospatial';
 import type { InfrastructureLayerStatus, NationalLayer } from './InfrastructureLayer';
 import {
-  BRAZIL_STATES,
   SAO_PAULO_UF,
   SCOPE_BRAZIL,
   getState,
@@ -85,6 +84,15 @@ import { useMinWidth } from './useMinWidth';
 import MapInfoWindow, { PROFILE_TITLE_ID } from './MapInfoWindow';
 import { isPlantLayer } from '@/lib/plantLayers';
 import { matchesMunicipality, searchMunicipalities } from '@/lib/municipalitySearch';
+import { MONITOR_ENABLED } from '@/features/monitor/flags';
+import { MONITOR_PARAMS } from '@/features/monitor/lib/state';
+import { CLASS_COLOR } from '@/features/monitor/lib/classes';
+import { BBP_LAYER_CLASS } from '@/features/monitor/components/BbpBiomassLayer';
+import BbpLegend from '@/features/monitor/components/BbpLegend';
+import MunicipalitySearch from '@/features/monitor/components/MunicipalitySearch';
+import SidePanel from '@/features/monitor/components/SidePanel';
+import { CP2B_LINK_PARAMS, parseScopeParam, scopeParamValue } from './mapScopeParam';
+import { useBrazilView } from './useBrazilView';
 import 'leaflet/dist/leaflet.css';
 import '@/lib/leafletConfig';
 
@@ -284,20 +292,19 @@ const IntermediateRegionsMapLayer = dynamic(
   { ssr: false }
 );
 
-// The public rollout accepts only canonical SP and the MG pilot. Legacy
-// national/other-state URLs fall back to SP rather than widening the payload.
-function parseScopeParam(raw: string | null): MapScope {
-  if (!raw) return SAO_PAULO_UF;
-  const v = raw.trim().toLowerCase();
-  if (v === 'sp') return SAO_PAULO_UF;
-  if (v === 'mg') return '31';
-  if (v === '35' || v === '31') return v;
-  const bySigla = BRAZIL_STATES.find(
-    (state) => (state.code === '35' || state.code === '31') && state.sigla.toLowerCase() === v
-  );
-  if (bySigla) return bySigla.code;
-  return SAO_PAULO_UF;
-}
+// The Brazil scope: the bbp biomass layer (features/monitor) and its left window.
+const BbpBiomassLayer = dynamic(() => import('@/features/monitor/components/BbpBiomassLayer'), { ssr: false });
+const BrazilLeftPanel = dynamic(() => import('./BrazilLeftPanel'), { ssr: false });
+const BrazilControls = dynamic(() => import('./BrazilLeftPanel').then((m) => m.BrazilControls), { ssr: false });
+
+/** The share of a phone's map the place sheet covers (PHONE_SHEET_SHARE in MunicipalityHighlight, kept lazy there). */
+const BRAZIL_SHEET_SHARE = 0.55;
+
+/** The bbp ramp, for the phones' legend chip (the same five classes as the legend). */
+const BBP_RAMP = `linear-gradient(to right, ${[CLASS_COLOR.q1, CLASS_COLOR.q2, CLASS_COLOR.q3, CLASS_COLOR.q4, CLASS_COLOR.q5].join(',')})`;
+
+// Which scope the link opens in (SP, the MG pilot, or Brazil while the Monitor's
+// switch is on; old CP2B links keep opening SP): see mapScopeParam.ts.
 
 // National PostGIS layers and how each is filtered server-side.
 //
@@ -423,7 +430,6 @@ export default function MapComponent({
   const tCommon = useTranslations('common');
   const tAnalyses = useTranslations('Map.analyses');
   const viewLocale = useLocale() === 'en' ? 'en' : 'pt-BR';
-  const { data, loading, error } = useGeospatialData();
 
   // Backend typology/regime values are identifiers; show their catalog label.
   const typologyLabel = (isTypology: boolean, value: string): string => {
@@ -454,7 +460,7 @@ export default function MapComponent({
   const urlMunicipality = readURLParam('m');
   const urlQuery = readURLParam('q');
   const urlMetric = readURLParam('metric');
-  const urlScope = readURLParam('scope'); // 'brazil' → national view
+  const urlScope = readURLParam('scope'); // sp | mg | br (Brazil, while MONITOR_ENABLED is on)
   // Held back with MAP_ANALYSES_ENABLED: an old ?a= link opens the plain map,
   // unless it opens the Cruzar tool, which shows it to approved accounts.
   // A registry link (?a=r:<id>) is not held back: the API decides who sees it.
@@ -462,7 +468,25 @@ export default function MapComponent({
   const urlRegistryLink = rawUrlAnalysis?.startsWith('r:') ?? false;
   const urlAnalysis = MAP_ANALYSES_ENABLED || urlRegistryLink || readURLParam('tool') === 'cross' ? rawUrlAnalysis : null;
   const urlAnalysisRef = readAnalysisRef(urlAnalysis);
-  const initialScope = parseScopeParam(urlScope);
+  const initialScope = parseScopeParam(urlScope, new URLSearchParams(initialSearch), MONITOR_ENABLED);
+  const [scope, setScope] = useState<MapScope>(initialScope);
+  // Brazil draws the bbp biomass layer from the Monitor API; every CP2B request is off there.
+  const brazil = scope === SCOPE_BRAZIL;
+  // A map opened in Brazil stays on screen while SP's collection loads on the first switch.
+  const [openedInBrazil] = useState(initialScope === SCOPE_BRAZIL);
+  const { data, loading, error } = useGeospatialData(!brazil);
+  const bz = useBrazilView(brazil, initialSearch);
+  // An old link that opened SP or MG only through its CP2B parameters names its scope now: those parameters
+  // leave the URL later (closing a profile drops `m`, closing a tool drops `tool`), and a bare /map opens Brazil.
+  useEffect(() => {
+    if (!MONITOR_ENABLED || initialScope === SCOPE_BRAZIL || typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('scope')) return;
+    params.set('scope', scopeParamValue(initialScope));
+    window.history.replaceState(null, '', `${window.location.pathname}?${params.toString()}`);
+    // Once, on mount: the scope the link opened in.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // An analysis paints the choropleth, so ?a= wins over any other ?mode=.
   const initialMode: VisualizationMode =
@@ -475,14 +499,14 @@ export default function MapComponent({
   const { data: clusterData, loading: clusterLoading } = useCodigestionClusters({
     radiusKm: 30,
     minBiomass: 1000,
-    enabled: visualizationMode === 'clusters',
+    enabled: visualizationMode === 'clusters' && !brazil,
   });
-  const { data: cnMatrix } = useResidueCNMatrix();
+  const { data: cnMatrix } = useResidueCNMatrix(!brazil);
   // Separate state so we can pass it to the hook before visibleLayerIds is computed
   const [intermediateRegionsEnabled, setIntermediateRegionsEnabled] = useState(false);
   const { data: intermediateRegionsGeoJSON } = useIntermediateRegionsGeoJSON({
     enrich: true,
-    enabled: intermediateRegionsEnabled,
+    enabled: intermediateRegionsEnabled && !brazil,
   });
   const isMounted = useIsClient();
 
@@ -590,7 +614,7 @@ export default function MapComponent({
   const isTypologyMode = colorMode === 'tipologia' || colorMode === 'regime';
   const isCnMode = colorMode === 'cn_profile';
   const { typologyMap, isLoading: typologyLoading } =
-    useTypologyProfiles(hasBetaAccess && (isTypologyMode || isCnMode));
+    useTypologyProfiles(hasBetaAccess && (isTypologyMode || isCnMode) && !brazil);
 
   // SP only — MG rows carry a null cn_harm and are simply absent here, which the
   // layer paints as no-data rather than as a value.
@@ -610,7 +634,6 @@ export default function MapComponent({
     setHighlightClass(null);
   }, [colorMode]);
 
-  const [scope, setScope] = useState<MapScope>(initialScope);
   // The C:N modes exist only where cn_harm does, which is São Paulo. Switching
   // scope to Minas while one of them is active removed it from the selector but
   // left it selected: the map painted nothing and a stale legend stayed behind.
@@ -642,7 +665,11 @@ export default function MapComponent({
     parseMapToolParams(initialSearch),
   );
   const [activeTool, setActiveTool] = useState<MapToolId | null>(
-    isMapToolAvailable(initialTools.tool)
+    // Brazil has no tools (they read the CP2B collection): a scope=br link that names one opens without it,
+    // and the tool-URL effect then drops its parameters.
+    initialScope === SCOPE_BRAZIL
+      ? null
+      : isMapToolAvailable(initialTools.tool)
       ? initialTools.tool
       // A registry link opens Cruzar: its reading, or why there is none, lives there.
       : urlRegistryLink ? 'cross' : null,
@@ -655,7 +682,10 @@ export default function MapComponent({
   // state). Opening a tool clears the pick, so a tool window has the side.
   const [infoFolded, setInfoFolded] = useState(false);
   const [infoSawPick, setInfoSawPick] = useState<string | null>(null);
-  const pickedCode = selectedMunicipality?.properties?.ibge_code != null ? String(selectedMunicipality.properties.ibge_code) : null;
+  // In Brazil the pick is the Monitor's `area`; in SP and MG it is the CP2B feature (`m`).
+  const pickedCode = brazil
+    ? bz.selectedCode
+    : selectedMunicipality?.properties?.ibge_code != null ? String(selectedMunicipality.properties.ibge_code) : null;
   if (pickedCode !== infoSawPick) {
     setInfoSawPick(pickedCode);
     if (pickedCode !== null) setInfoFolded(false);
@@ -736,8 +766,8 @@ export default function MapComponent({
   const crossOn = activeTool === 'cross';
   const activeRegistryId = activeAnalysis && isRegistryRef(activeAnalysis) ? registryId(activeAnalysis) : null;
   // Asked for only where they can show: Cruzar, the panel (flag on), or a link.
-  const registryList = useRegistryAnalyses(crossOn || MAP_ANALYSES_ENABLED || activeRegistryId !== null);
-  const registryDetail = useRegistryAnalysis(activeRegistryId, activeRegistryId !== null);
+  const registryList = useRegistryAnalyses((crossOn || MAP_ANALYSES_ENABLED || activeRegistryId !== null) && !brazil);
+  const registryDetail = useRegistryAnalysis(activeRegistryId, activeRegistryId !== null && !brazil);
   // The API's 404 (or a list without it) reads the same as a malformed link.
   const registryHidden = activeRegistryId !== null && (
     (registryDetail.isSuccess && registryDetail.data === null)
@@ -866,6 +896,11 @@ export default function MapComponent({
 
   const handleScopeChange = useCallback((next: MapScope) => {
     const nextResidues = sanitizeResiduesForScope(next, selectedResidues);
+    // Brazil has no tools (they read the CP2B collection): the open one closes.
+    if (next === SCOPE_BRAZIL && activeTool) closeTool();
+    // The co-digestion cluster panel is SP data: it does not stay over the Brazil map.
+    if (next === SCOPE_BRAZIL) { setShowClusterPanel(false); setSelectedClusterId(null); }
+    pendingPick.current = null;
     setScope(next);
     setSelectedMunicipality(null);
     setHoveredMunicipality(null);
@@ -873,15 +908,32 @@ export default function MapComponent({
     setActivePresetId(null);
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
-      if (next === SAO_PAULO_UF) params.delete('scope');
-      else params.set('scope', next === SCOPE_BRAZIL ? 'brazil' : next);
-      params.delete('q');
+      // With Brazil on offer, a link without a scope opens Brazil, so SP is named too.
+      if (MONITOR_ENABLED) params.set('scope', scopeParamValue(next));
+      else if (next === SAO_PAULO_UF) params.delete('scope');
+      else params.set('scope', next);
+      // Each scope's view stays in memory for a way back, but only the shown scope's
+      // parameters stay in the link: a Brazil link carries no CP2B view (mode, r, type,
+      // metric, a, tool, q), and an SP or MG link no Monitor view, so the two never mix.
       params.delete('m');
-      if (nextResidues.length > 0) params.set('r', nextResidues.join(','));
-      else params.delete('r');
+      if (next === SCOPE_BRAZIL) {
+        CP2B_LINK_PARAMS.forEach((key) => params.delete(key));
+      } else {
+        MONITOR_PARAMS.forEach((key) => params.delete(key));
+        params.delete('q');
+        // Back from Brazil, the link lost the CP2B view on the way in: it is written again
+        // from memory. Between SP and MG the link still has it and keeps it.
+        if (scope === SCOPE_BRAZIL) {
+          params.set('mode', visualizationMode);
+          if (biomassType !== 'total') params.set('type', biomassType);
+          if (displayMetric !== 'biomass_tons') params.set('metric', displayMetric);
+        }
+        if (nextResidues.length > 0) params.set('r', nextResidues.join(','));
+        else params.delete('r');
+      }
       window.history.replaceState(null, '', `${window.location.pathname}?${params.toString()}`);
     }
-  }, [selectedResidues]);
+  }, [selectedResidues, activeTool, closeTool, setScope, scope, visualizationMode, biomassType, displayMetric]);
 
   const handleVisualizationModeChange = (mode: VisualizationMode) => {
     setVisualizationMode(mode);
@@ -956,7 +1008,7 @@ export default function MapComponent({
     selectMunicipality(feature, frame);
   }, [foldInfo, selectMunicipality]);
   useEffect(() => {
-    if (!revealProfile.current || !selectedMunicipality) return;
+    if (!revealProfile.current || !pickedCode) return;
     revealProfile.current = false;
     // The profile is loaded on demand, so its heading may take a few frames to appear.
     let tries = 0;
@@ -968,7 +1020,19 @@ export default function MapComponent({
     };
     frame = requestAnimationFrame(focusHeading);
     return () => cancelAnimationFrame(frame);
-  }, [selectedMunicipality]);
+  }, [selectedMunicipality, pickedCode]);
+
+  // Brazil: a pick by the reader (a click on a unit, the search, a row of the
+  // place window), with the same rules as SP's: the place window opens, focus
+  // goes to its heading, and the map's own click on the same DOM event is not
+  // "outside".
+  const updateBrazil = bz.update;
+  const pickBrazil = useCallback((code: string, domEvent?: Event, patch?: { level: 'municipality' }) => {
+    lastUnitEvent.current = domEvent ?? null;
+    revealProfile.current = true;
+    foldInfo(false);
+    updateBrazil({ ...patch, area: code });
+  }, [foldInfo, updateBrazil]);
 
   // With a tool open, a click on a municipality goes to the tool, never to the
   // profile.
@@ -1043,7 +1107,9 @@ export default function MapComponent({
       // closing a menu must not also drop the selected municipality.
       if (e.key === 'Escape') {
         if (e.defaultPrevented) return;
-        if (activeTool) closeTool(); else selectMunicipality(null);
+        if (activeTool) closeTool();
+        else if (brazil) updateBrazil({ area: null });
+        else selectMunicipality(null);
         return;
       }
       if (e.key === 'e' || e.key === 'E') {
@@ -1053,7 +1119,7 @@ export default function MapComponent({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [selectMunicipality, activeTool, closeTool]);
+  }, [selectMunicipality, activeTool, closeTool, brazil, updateBrazil]);
 
   // ── Layer state ─────────────────────────────────────────────────────────────
   // Names are copy (Map.layerNames.<id>) and are attached at render time, so
@@ -1311,7 +1377,7 @@ export default function MapComponent({
   const compareAllowed = compareOn && toolAccess === 'allowed';
   // Compare reads the pipelines and plants too (a public endpoint) and the land
   // cover (signed-in only).
-  const siting = useSitingIndicators(Boolean(analysisDef?.needsSiting) || compareAllowed);
+  const siting = useSitingIndicators((Boolean(analysisDef?.needsSiting) || compareAllowed) && !brazil);
   const compareLandCover = useMunicipalityLandCover(LATEST_LAND_COVER_YEAR, compareAllowed);
   const compareDistanceKm = useMemo(() => {
     if (comparePair.length < 2 || !data) return null;
@@ -1426,7 +1492,7 @@ export default function MapComponent({
   // The sites are public; the routes need an approved sign-in. The choropleth
   // stays, quieter, so the roads read over it.
   const truckAllowed = truckOn && toolAccess === 'allowed';
-  const truckSites = useTruckSites(truckOn);
+  const truckSites = useTruckSites(truckOn && !brazil);
   const truckReach = useTruckReach(truckSite, truckAllowed);
   const truckSiteList = truckSites.data?.available ? truckSites.data.sites : NO_TRUCK_SITES;
   const truckData = truckAllowed && isTruckReachData(truckReach.data) && truckReach.data.site.site_id === truckSite
@@ -1482,17 +1548,26 @@ export default function MapComponent({
     return (code: string) => (code.startsWith(prefix) ? CONTEXT_FILL : undefined);
   }, [scope]);
 
+  // Brazil's place window: while it slides out (MapPresence keeps it mounted),
+  // it shows the place it had, not an empty frame. The last picked area stays
+  // until the next pick.
+  // (React's "information from previous renders" pattern: set during render, guarded.)
+  const [lastBrazilArea, setLastBrazilArea] = useState(bz.selectedArea);
+  if (bz.selectedArea && bz.selectedArea !== lastBrazilArea) setLastBrazilArea(bz.selectedArea);
+
   // ── Guard states ────────────────────────────────────────────────────────────
   if (!isMounted) return <MapLoadingSkeleton />;
   // Only the first load: React Query keeps `data` during a background
   // refetch, so the map stays mounted (view, tools and selection intact).
-  if (loading) return <MapLoadingSkeleton />;
+  // A map opened in Brazil stays mounted when SP's collection loads for the
+  // first time (a status line says so instead).
+  if (loading && !openedInBrazil) return <MapLoadingSkeleton />;
 
   // Data problems no longer blank the whole page: the base map (OSM tiles,
   // independent of our backend) always renders, with an alert banner floating
   // over it. Graceful degradation — the user keeps a working, zoomable map,
   // sees exactly what failed, and can retry.
-  const noData = !error && (!data || data.features.length === 0);
+  const noData = !error && !loading && (!data || data.features.length === 0);
 
   const displayData: MunicipalityCollection =
     filteredData || scaledData || data
@@ -1543,6 +1618,35 @@ export default function MapComponent({
 
   const activeBasemap = BASEMAPS[basemap];
 
+  // Brazil: the place window's content (the Monitor's side panel, embedded) and
+  // the jump to São Paulo the scope's muted controls offer.
+  const brazilArea = bz.selectedArea;
+  const shownBrazilArea = brazilArea ?? lastBrazilArea;
+  const brazilPanel = (embedded: { onMinimize?: () => void }) =>
+    shownBrazilArea && bz.release !== null ? (
+      <SidePanel
+        embedded={{ headingId: PROFILE_TITLE_ID, minimizeLabel: t('info.fold'), ...embedded }}
+        release={bz.release}
+        state={bz.state}
+        area={shownBrazilArea}
+        rgintName={bz.rgintName.get(shownBrazilArea.rgint ?? '')}
+        map={bz.values.data}
+        unitsByCode={bz.unitsByCode}
+        preliminaryYears={bz.preliminaryYears}
+        hovered={bz.hovered}
+        onHover={bz.setHovered}
+        onSelect={(code) => pickBrazil(code)}
+        onClose={() => bz.update({ area: null })}
+      />
+    ) : null;
+  const toSaoPaulo = () => handleScopeChange(SAO_PAULO_UF);
+
+  // A thematic map is a CP2B map: picked in Brazil, it opens in São Paulo.
+  const applyPreset = (preset: ThematicPreset) => {
+    if (brazil) toSaoPaulo();
+    handleApplyPreset(preset);
+  };
+
   return (
     <div className="flex w-full h-full">
       {/* ── Map area: the whole width; the windows float over it ── */}
@@ -1560,8 +1664,12 @@ export default function MapComponent({
           ...(rightClear > 0 ? { '--map-right-clear': `${rightClear}px` } : {}),
         } as React.CSSProperties}
       >
-        {/* ── The left window (md up): floats over the map, folds to a strip. ── */}
-        {isMounted && (
+        {/* ── The left window (md up): floats over the map, folds to a strip.
+            Brazil: the Monitor's view controls in the same chrome. ── */}
+        {isMounted && brazil && desktop && (
+          <BrazilLeftPanel view={bz} collapsed={leftFolded} onCollapsedChange={setLeftFolded} />
+        )}
+        {isMounted && !brazil && (
           <DesktopLeftPanel
             selectedResidues={selectedResidues}
             onResiduesChange={handleResiduesChange}
@@ -1586,7 +1694,7 @@ export default function MapComponent({
             availableResidueCategories={availableResidueCategories}
             scopeUf={isMgScope ? 'MG' : 'SP'}
             scenario={mapScenario}
-            onApplyPreset={handleApplyPreset}
+            onApplyPreset={applyPreset}
             activePresetId={activePresetId}
             activeAnalysis={analysisShown}
             collapsed={leftFolded}
@@ -1594,8 +1702,16 @@ export default function MapComponent({
           />
         )}
 
-        {/* ── The place window (md up): the picked municipality's profile. ── */}
-        {isMounted && desktop && selectedMunicipality && (
+        {/* ── The place window (md up): the picked municipality's profile.
+            Brazil: the picked unit's bbp panel, with the same rules. ── */}
+        {isMounted && desktop && brazil && brazilArea && bz.release !== null && (
+          <MapInfoWindow
+            folded={infoFolded}
+            onFoldedChange={foldInfo}
+            municipality={brazilPanel({ onMinimize: () => setInfoFolded(true) })}
+          />
+        )}
+        {isMounted && desktop && !brazil && selectedMunicipality && (
           <MapInfoWindow
             folded={infoFolded}
             onFoldedChange={foldInfo}
@@ -1618,7 +1734,7 @@ export default function MapComponent({
         {/* Data-issue banner: floats over the (always-rendered) base map.
             Keeps the raw error message + reload affordance the old
             full-screen card had, without hiding the map. */}
-        {(error || noData) && (
+        {!brazil && (error || noData) && (
           <div
             role="alert"
             className="surface-light absolute top-16 left-1/2 z-[1001] w-[min(92%,560px)] -translate-x-1/2 border border-line border-l-2 border-l-terra-900 bg-paper-raised/95 p-4 shadow-xl backdrop-blur md:top-16"
@@ -1645,6 +1761,17 @@ export default function MapComponent({
           </div>
         )}
 
+        {/* SP's collection loading after a map opened in Brazil. */}
+        {!brazil && loading && (
+          <p
+            role="status"
+            className="surface-light absolute top-16 left-1/2 z-[1001] flex -translate-x-1/2 items-center gap-2 border border-ink bg-paper px-3 py-2 text-sm text-ink"
+          >
+            <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
+            {t('loading.title')}
+          </p>
+        )}
+
         {/* ── Thematic maps ribbon — phones only. Their chips are the
             navigation there. From md up the same maps live in one button in the
             top row (ThematicMapMenu below), so the map has one row of controls
@@ -1654,7 +1781,7 @@ export default function MapComponent({
           {isMounted && (
             <ThematicMapBar
               activePresetId={activePresetId}
-              onApplyPreset={handleApplyPreset}
+              onApplyPreset={applyPreset}
               disabledBiomassTypes={[]}
               disabledResidues={isMgScope ? ['aquaculture', 'rpo', 'sewage'] : []}
               collapsed={thematicBarCollapsed}
@@ -1672,6 +1799,10 @@ export default function MapComponent({
             overlapping the left. The compass is gone: this map never rotates. */}
         <div ref={topRowRef} className="pointer-events-none absolute top-14 left-2 right-2 z-[1000] flex flex-nowrap items-start justify-between gap-2 md:top-3 md:left-[var(--map-left-clear,0.75rem)] md:right-3 md:flex-wrap [&>*]:pointer-events-auto">
         <div className="flex min-w-0 flex-1 flex-wrap items-start gap-2 md:flex-none">
+          {/* Brazil: the Monitor's search over the bbp municipal names. */}
+          {brazil ? (
+            <MunicipalitySearch variant="row" areas={bz.searchAreas} onPick={(code) => pickBrazil(code, undefined, { level: 'municipality' })} />
+          ) : (
           <MapMunicipalitySearch
             features={searchFeatures}
             selected={highlighted}
@@ -1712,24 +1843,32 @@ export default function MapComponent({
             }}
             onClear={() => (crossOn ? setCrossPick(null) : selectMunicipality(null))}
           />
+          )}
           <div data-tour="map-scope">
             <ScopeSwitcher
               scope={scope}
               onScopeChange={handleScopeChange}
-              count={activeScopeCount}
+              count={brazil || loading ? undefined : activeScopeCount}
+              brazilEnabled={MONITOR_ENABLED}
             />
           </div>
-          {/* The click tools: each answers a click on the map in its own way. */}
+          {/* The click tools: each answers a click on the map in its own way.
+              Brazil: muted, labelled "SP e MG", one click goes to São Paulo. */}
           {isMounted && (
             <div data-tour="map-tools">
-              <MapToolsMenu tools={toolsOnOffer} active={activeTool} onSelect={selectTool} />
+              <MapToolsMenu
+                tools={toolsOnOffer}
+                active={activeTool}
+                onSelect={selectTool}
+                scopeLock={brazil ? { label: t('mapTools.scope_lock'), action: t('mapTools.scope_lock_action'), onJump: toSaoPaulo } : undefined}
+              />
             </div>
           )}
           {isMounted && (
             <div data-tour="map-themes" className="hidden md:block">
               <ThematicMapMenu
                 activePresetId={activePresetId}
-                onApplyPreset={handleApplyPreset}
+                onApplyPreset={applyPreset}
                 disabledBiomassTypes={[]}
                 disabledResidues={isMgScope ? ['aquaculture', 'rpo', 'sewage'] : []}
               />
@@ -1747,13 +1886,17 @@ export default function MapComponent({
                 key={key}
                 type="button"
                 onClick={() => setMapScenario(key)}
+                // The scenarios scale the CP2B potential: nothing to scale in Brazil.
+                disabled={brazil}
                 title={
-                  key === 'fronteira' || key === 'real' || key === 'ideal'
+                  brazil
+                    ? t('brazil.cp2b_only')
+                    : key === 'fronteira' || key === 'real' || key === 'ideal'
                     ? t(`scenario_${key}_tip`)
                     : undefined
                 }
                 aria-pressed={mapScenario === key}
-                className="group flex items-center px-0.5 focus:outline-none"
+                className="group flex items-center px-0.5 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <span
                   className={`px-3 py-1 text-[11px] font-medium transition-colors group-focus-visible:ring-2 group-focus-visible:ring-terra-600 ${
@@ -1770,10 +1913,12 @@ export default function MapComponent({
               type="button"
               onClick={toggleDaltonic}
               aria-pressed={daltonic}
+              // The bbp classes are already colour-blind safe; the toggle swaps the CP2B ramp only.
+              disabled={brazil}
               // Below 2xl only the eye shows; the name stays for screen readers.
               aria-label={t('daltonic.toggle')}
-              title={t('daltonic.title')}
-              className="group flex items-center px-0.5 focus:outline-none"
+              title={brazil ? t('brazil.cp2b_only') : t('daltonic.title')}
+              className="group flex items-center px-0.5 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
             >
               <span
                 className={`px-2.5 py-1 text-[11px] font-medium transition-colors group-focus-visible:ring-2 group-focus-visible:ring-terra-600 ${
@@ -1790,12 +1935,13 @@ export default function MapComponent({
             </div>
           )}
           {/* Opens Metaninho's guided tour at any time. */}
-          {isMounted && <MapTourButton />}
+          {/* The tour describes the CP2B map: it is not offered over the Brazil bbp layer. */}
+          {isMounted && !brazil && <MapTourButton />}
         </div>
         {/* Layer alerts (md up): a full-width line of the row, so they land
             under the controls on one line or two. Status only, no clicks: the
             line lets clicks through to the map. */}
-        {infrastructureAlerts.length > 0 && (
+        {!brazil && infrastructureAlerts.length > 0 && (
           <div className="hidden basis-full justify-end md:flex !pointer-events-none">
             <div className="max-w-sm space-y-2">{infraAlertCards}</div>
           </div>
@@ -1803,18 +1949,18 @@ export default function MapComponent({
         </div>{/* end top row */}
 
         {/* First visit: Metaninho offers the guided tour. */}
-        {isMounted && <MapTour />}
+        {isMounted && !brazil && <MapTour />}
 
         {/* Keyboard instructions for the interactive map (WCAG 2.1.1). */}
-        <p id="map-keyboard-help" className="sr-only">{t('map_keyboard_help')}</p>
+        <p id="map-keyboard-help" className="sr-only">{t(brazil ? 'map_keyboard_help_br' : 'map_keyboard_help')}</p>
 
         {/* ARIA attributes live on a wrapper div: react-leaflet's MapContainer
             forwards unknown props to Leaflet's options, not the DOM. */}
         <div
           role="application"
-          aria-label={t('map_aria_label', { state: activeStateName })}
+          aria-label={brazil ? t('brazil.map_aria') : t('map_aria_label', { state: activeStateName })}
           aria-describedby="map-keyboard-help"
-          className="pilar-primary-map md:[&_.leaflet-bottom.leaflet-left]:ml-[var(--map-left-clear,0px)] md:[&_.leaflet-bottom.leaflet-right]:mr-[var(--map-right-clear,0px)]"
+          className={`pilar-primary-map md:[&_.leaflet-bottom.leaflet-left]:ml-[var(--map-left-clear,0px)] md:[&_.leaflet-bottom.leaflet-right]:mr-[var(--map-right-clear,0px)] ${brazil ? BBP_LAYER_CLASS : ''}`}
           style={MAP_CONTAINER_STYLE}
         >
         <MapContainer
@@ -1863,14 +2009,38 @@ export default function MapComponent({
             onClick={(domEvent) => {
               // Outside any municipality: the place window steps aside. Tools read their own clicks.
               if (activeTool || (domEvent && domEvent === lastUnitEvent.current)) return;
-              if (selectedMunicipality) setInfoFolded(true);
+              if (pickedCode) setInfoFolded(true);
             }}
           />
           <MapResizeWatcher />
           <InfraPane />
 
+          {/* Brazil: the bbp biomass layer in place of every CP2B layer. The
+              basemap tiles stay; the layer draws no frame of its own. */}
+          {brazil && (
+            <BbpBiomassLayer
+              frame={false}
+              geometry={bz.geometry.data}
+              states={bz.states.data}
+              values={bz.values.data}
+              selected={bz.selectedCode}
+              hovered={bz.hovered}
+              display={bz.state.display}
+              hidden={bz.hidden}
+              // Clear of the windows (md up), or of the top rows and the place sheet on phones.
+              insets={desktop
+                ? { left: leftClear, right: rightClear, top: 64 }
+                : { left: 0, right: 0, top: 170, bottomShare: BRAZIL_SHEET_SHARE }}
+              label={t('brazil.map_aria')}
+              oceanLabel=""
+              gridLabel={bz.gridLabel}
+              tooltip={bz.tooltip}
+              onSelect={(code, domEvent) => pickBrazil(code, domEvent)}
+              onHover={bz.setHovered}
+            />
+          )}
 
-
+          {!brazil && (<>
           {/* Municipality Layer */}
           {showMunicipalityFill && displayData && (
             <>
@@ -2034,13 +2204,14 @@ export default function MapComponent({
               onPick={pickTruckSite}
             />
           )}
+          </>)}
         </MapContainer>
         </div>
 
         {/* Overlays — all absolute-positioned within the map area */}
         {/* Phones: under the top row. From md up the alerts ride inside the top
             row (below), so they sit under the controls however the row wraps. */}
-        {infrastructureAlerts.length > 0 && (
+        {!brazil && infrastructureAlerts.length > 0 && (
           <div className="absolute top-28 right-4 z-[450] max-w-sm space-y-2 md:hidden">
             {infraAlertCards}
           </div>
@@ -2062,7 +2233,21 @@ export default function MapComponent({
             (MapPresence keeps each one on screen for its exit). */}
         {/* Phones: the profile is its own sheet. From md up it is the
             place window (below). */}
-        {isMounted && !desktop && (
+        {/* Brazil on phones: the bbp panel in the same sheet chrome. */}
+        {isMounted && !desktop && brazil && (
+          <MapPresence show={brazilArea !== undefined}>
+            <aside
+              aria-label={t('info.label')}
+              className="surface-light absolute z-[1101] map-window flex flex-col overflow-y-auto border-t-[3px] border-ink bg-paper inset-x-0 bottom-[var(--map-bottom-bar,0px)] max-h-[55%]"
+            >
+              <div className="flex justify-center pt-2" aria-hidden="true">
+                <span className="h-1 w-10 bg-ink/40" />
+              </div>
+              {brazilPanel({})}
+            </aside>
+          </MapPresence>
+        )}
+        {isMounted && !desktop && !brazil && (
           <MapPresence show={selectedMunicipality !== null}>
             <MunicipalityProfilePanel
               municipality={selectedMunicipality}
@@ -2178,7 +2363,7 @@ export default function MapComponent({
           </MapPresence>
         )}
 
-        {isMounted && (
+        {isMounted && !brazil && (
           <CodigestionDetailPanel
             cluster={showClusterPanel && selectedClusterId
               ? (clusterData?.clusters?.find(c => c.cluster_id === selectedClusterId) ?? null)
@@ -2188,7 +2373,7 @@ export default function MapComponent({
           />
         )}
 
-        {isMounted && DATA_EXPORT_ENABLED && (
+        {isMounted && DATA_EXPORT_ENABLED && !brazil && (
           <ExportControl data={displayData} visible={showExport} onClose={() => setShowExport(false)} />
         )}
 
@@ -2207,7 +2392,7 @@ export default function MapComponent({
             the same disagreement one scope down — SP showed "Pecuário 599" over
             a map that is overwhelmingly sugarcane (SP's real split is 354
             cana / 77 pecuário). Click a class to isolate it. */}
-        {isTypologyMode && !fillHiddenByTool && Object.keys(typologyMap).length > 0 && (() => {
+        {!brazil && isTypologyMode && !fillHiddenByTool && Object.keys(typologyMap).length > 0 && (() => {
           const isTip = colorMode === 'tipologia';
           const order = isTip ? TIPOLOGIA_ORDER : REGIME_ORDER;
           const colors: Record<string, string> = isTip ? TIPOLOGIA_COLORS : REGIME_COLORS;
@@ -2263,7 +2448,7 @@ export default function MapComponent({
         })()}
 
         {/* C/N Profile legend — shown when cn_profile color mode is active */}
-        {colorMode === 'cn_profile' && (
+        {!brazil && colorMode === 'cn_profile' && (
           <div className="bg-white/95 backdrop-blur-sm px-3 py-2 shadow-lg border border-ink text-xs">
             <p className="font-semibold text-gray-700 mb-1.5">{t('cnLegend.title')}</p>
             {CN_LEGEND_ROWS.map(({ color, labelKey }) => (
@@ -2277,7 +2462,7 @@ export default function MapComponent({
           </div>
         )}
 
-        {isMounted && <BiomassLayerLegend layerIds={visiblePlantLayerIds} />}
+        {isMounted && !brazil && <BiomassLayerLegend layerIds={visiblePlantLayerIds} />}
 
         </div>{/* end bottom-left overlay stack */}
 
@@ -2300,7 +2485,57 @@ export default function MapComponent({
         {/* With Cruzar open to an approved account the reading sits in its
             window instead; anyone else sees the window's gate, so the map
             keeps its key here. */}
-        {showMunicipalityFill && analysisView && !(crossOn && (registryShown || toolAccess === 'allowed')) && visualizationMode === 'choropleth' && (
+        {/* Brazil: the bbp key, compact and floating like the others; a chip on phones. */}
+        {brazil && (
+          <>
+            {desktop && (
+              <div data-tour="map-legend">
+                <BbpLegend
+                  state={bz.state}
+                  map={bz.values.data}
+                  error={bz.values.error}
+                  hidden={bz.hidden}
+                  onToggleClass={bz.toggleClass}
+                  onShowAll={bz.showAllClasses}
+                />
+              </div>
+            )}
+            {!desktop && (
+              <div data-tour="map-legend" className="md:hidden">
+                {legendOpenMobile ? (
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setLegendOpenMobile(false)}
+                      aria-label={t('legend.collapse')}
+                      className="absolute -top-2 -right-2 z-10 flex h-11 w-11 items-center justify-center border border-ink bg-paper"
+                    >
+                      <span className="block text-base leading-none text-ink-muted">×</span>
+                    </button>
+                    <BbpLegend
+                      state={bz.state}
+                      map={bz.values.data}
+                      error={bz.values.error}
+                      hidden={bz.hidden}
+                      onToggleClass={bz.toggleClass}
+                      onShowAll={bz.showAllClasses}
+                    />
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setLegendOpenMobile(true)}
+                    className="surface-light flex min-h-11 items-center gap-1.5 px-3.5 py-2.5 border border-ink bg-paper text-xs font-semibold text-ink"
+                  >
+                    <span className="h-2.5 w-8" style={{ background: BBP_RAMP }} aria-hidden="true" />
+                    {t('legend.title')}
+                  </button>
+                )}
+              </div>
+            )}
+          </>
+        )}
+        {!brazil && showMunicipalityFill && analysisView && !(crossOn && (registryShown || toolAccess === 'allowed')) && visualizationMode === 'choropleth' && (
           <div data-tour="map-legend">
             <BivariateLegend
               view={analysisView}
@@ -2313,7 +2548,7 @@ export default function MapComponent({
             />
           </div>
         )}
-        {showMunicipalityFill && !analysisShown && visualizationMode !== 'clusters' && (
+        {!brazil && showMunicipalityFill && !analysisShown && visualizationMode !== 'clusters' && (
           visualizationMode === 'choropleth' ? (
             colorMode === 'biogas' ? (
               <>
@@ -2362,13 +2597,13 @@ export default function MapComponent({
           )
         )}
 
-        {visualizationMode === 'clusters' && clusterLoading && isMounted && (
+        {!brazil && visualizationMode === 'clusters' && clusterLoading && isMounted && (
           <div role="status" className="surface-light flex items-center gap-2 border border-line bg-paper-raised/95 px-3 py-2 text-xs text-ink shadow-md backdrop-blur-sm">
             <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> {t('clusters_loading')}
           </div>
         )}
 
-        {isMounted && <MapBiomasLegend visible={showMapBiomasLegend} />}
+        {isMounted && <MapBiomasLegend visible={showMapBiomasLegend && !brazil} />}
 
         </div>{/* end bottom-right overlay stack */}
       </div>
@@ -2400,6 +2635,7 @@ export default function MapComponent({
           onScenarioChange={setMapScenario}
           daltonic={daltonic}
           onToggleDaltonic={toggleDaltonic}
+          filters={brazil && !desktop ? <BrazilControls view={bz} /> : undefined}
         />
       )}
     </div>

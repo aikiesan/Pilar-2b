@@ -121,6 +121,14 @@ describe('view state in the URL', () => {
     expect(resolveState({ ...DEFAULT_STATE, crop: 'unknown' }, [soybean], []).crop).toBe('soybean')
     expect(resolveState({ ...DEFAULT_STATE, crop: 'corn_1st', source: 'mapbiomas' }, [soybean, maize], [2025]).year).toBe(2024)
   })
+
+  it('draws residue from PAM only, over the residue years (contract v0.5)', () => {
+    const cane: Crop = { code: 'sugarcane', has_observed: true, has_residue: true, years: { mapbiomas: [2008, 2024], pam: [2008, 2025], residue: [2010, 2023] } }
+    // MapBiomas residue is a modelled value the API answers 400 for: the view moves to PAM.
+    expect(resolveState({ ...DEFAULT_STATE, crop: 'sugarcane', qty: 'residue', source: 'mapbiomas' }, [cane], []).source).toBe('pam')
+    const years = yearsFor(cane, { ...DEFAULT_STATE, crop: 'sugarcane', qty: 'residue' }, [])
+    expect([years[0], years.at(-1)]).toEqual([2010, 2023])
+  })
 })
 
 describe('map styles', () => {

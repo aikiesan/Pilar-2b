@@ -44,6 +44,12 @@ interface MobileBottomSheetProps {
   onToggleDaltonic: () => void;
   /** Drives which beta colour modes exist — the C:N ones are SP-only. */
   scopeUf?: 'SP' | 'MG';
+  /**
+   * The Filters tab's content in place of the CP2B filters: the Brazil scope's
+   * view controls. With it the Layers tab goes too (the CP2B layers do not
+   * draw in Brazil).
+   */
+  filters?: React.ReactNode;
 }
 
 type ActiveSheet = 'filters' | 'layers' | null;
@@ -69,6 +75,7 @@ export default function MobileBottomSheet({
   residueBreakdownAvailable = true,
   availableResidueCategories,
   scenario, onScenarioChange, daltonic, onToggleDaltonic, scopeUf = 'SP',
+  filters,
 }: MobileBottomSheetProps) {
   const t = useTranslations('Map');
   const metricText = useMetricText();
@@ -78,7 +85,10 @@ export default function MobileBottomSheet({
   const [showBiomassTypes, setShowBiomassTypes] = useState(false);
   const [showResidues, setShowResidues] = useState(false);
 
-  const filterCount = selectedResidues.length;
+  const ownFilters = filters !== undefined;
+  // The Layers sheet has nothing to show when the scope brings its own filters.
+  const openSheet: ActiveSheet = ownFilters && activeSheet === 'layers' ? null : activeSheet;
+  const filterCount = ownFilters ? 0 : selectedResidues.length;
   const activeLayerCount = layers.filter(l => l.visible).length;
   const enabledCategories = availableResidueCategories ?? (
     residueBreakdownAvailable ? ['agricultural', 'livestock', 'urban'] : []
@@ -103,28 +113,29 @@ export default function MobileBottomSheet({
       {/* Content sheet — slides up when a tab is active */}
       <div
         className={`surface-light bg-paper overflow-y-auto ${
-          activeSheet ? 'h-[min(60vh,32rem)] border-t-[3px] border-ink' : 'h-0 overflow-hidden'
+          openSheet ? 'h-[min(60vh,32rem)] border-t-[3px] border-ink' : 'h-0 overflow-hidden'
         }`}
       >
-        {activeSheet && (
-          <div key={activeSheet} className="map-rise px-4 py-3 space-y-4">
+        {openSheet && (
+          <div key={openSheet} className="map-rise px-4 py-3 space-y-4">
             {/* Sheet header */}
             <div className="flex items-center justify-between">
               <span className="text-sm font-semibold text-ink">
-                {activeSheet === 'filters' ? t('panels.filters') : t('panels.layers')}
+                {openSheet === 'filters' ? t('panels.filters') : t('panels.layers')}
               </span>
               <button
                 type="button"
                 onClick={() => setActiveSheet(null)}
-                aria-label={activeSheet === 'filters' ? t('mobile.close_filters') : t('mobile.close_layers')}
+                aria-label={openSheet === 'filters' ? t('mobile.close_filters') : t('mobile.close_layers')}
                 className="flex h-11 w-11 items-center justify-center text-ink-muted hover:bg-paper-sunken"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
               </button>
             </div>
 
-            {/* FILTERS CONTENT */}
-            {activeSheet === 'filters' && (
+            {/* FILTERS CONTENT: the scope's own controls, or the CP2B filters */}
+            {openSheet === 'filters' && ownFilters && filters}
+            {openSheet === 'filters' && !ownFilters && (
               <>
                 {/* Metric toggle — biomass / biogas / biomethane / bioenergy */}
                 {onDisplayMetricChange && (
@@ -338,7 +349,7 @@ export default function MobileBottomSheet({
             )}
 
             {/* LAYERS CONTENT */}
-            {activeSheet === 'layers' && (
+            {openSheet === 'layers' && !ownFilters && (
               <>
                 {/* Municipality count bar */}
                 <div className="bg-gradient-to-r from-terra-50 to-terra-50 border border-terra-200 p-3">
@@ -410,7 +421,7 @@ export default function MobileBottomSheet({
         <button
           onClick={() => toggleSheet('filters')}
           className={`flex-1 flex flex-col items-center justify-center gap-0.5 transition-colors ${
-            activeSheet === 'filters' ? 'text-terra-700 bg-terra-50' : 'text-ink-muted hover:bg-paper-sunken'
+            openSheet === 'filters' ? 'text-terra-700 bg-terra-50' : 'text-ink-muted hover:bg-paper-sunken'
           }`}
         >
           <SlidersHorizontal className="w-5 h-5" />
@@ -421,10 +432,11 @@ export default function MobileBottomSheet({
         </button>
 
         {/* Camadas */}
+        {!ownFilters && (
         <button
           onClick={() => toggleSheet('layers')}
           className={`flex-1 flex flex-col items-center justify-center gap-0.5 transition-colors border-l border-line ${
-            activeSheet === 'layers' ? 'text-terra-700 bg-terra-50' : 'text-ink-muted hover:bg-paper-sunken'
+            openSheet === 'layers' ? 'text-terra-700 bg-terra-50' : 'text-ink-muted hover:bg-paper-sunken'
           }`}
         >
           <Layers className="w-5 h-5" />
@@ -433,6 +445,7 @@ export default function MobileBottomSheet({
             {activeLayerCount > 1 && <span className="ml-1 text-dusk-600">({activeLayerCount})</span>}
           </span>
         </button>
+        )}
 
       </div>
     </div>

@@ -8,9 +8,12 @@
  * API sends them; the axis top is rounded-none up for drawing only.
  */
 import { useTranslations } from 'next-intl'
-import type { Point, RatioPoint, TimeseriesResponse } from '../api/types'
+import type { Point, PointFlag, RatioPoint, TimeseriesResponse } from '../api/types'
 import { SOURCE_COLOR } from '../lib/classes'
 import { useMonitorFormat } from './useMonitorFormat'
+
+type FlagNote = Exclude<PointFlag, 'ok'>
+const FLAG_ORDER: readonly FlagNote[] = ['zero', 'not_available', 'not_applicable', 'suppressed']
 
 const niceTop = (v: number) => {
   if (v <= 0) return 1
@@ -82,6 +85,21 @@ export default function SeriesChart({
     to: years[years.length - 1],
   })
 
+  // bbp's SIDRA flags, as served: a year with a flag other than `ok` is named under the chart, so a
+  // gap in a line reads as "suppressed" or "not available" rather than as a missing request.
+  const flagged = new Map<FlagNote, number[]>()
+  data.series.forEach(s =>
+    s.points.filter(keep).forEach(p => {
+      if (p.flag === null || p.flag === 'ok') return
+      const years = flagged.get(p.flag) ?? []
+      if (!years.includes(p.year)) years.push(p.year)
+      flagged.set(p.flag, years)
+    })
+  )
+  const flagNotes = FLAG_ORDER.filter(flag => flagged.has(flag)).map(flag =>
+    t(`chart.flags.${flag}`, { years: (flagged.get(flag) as number[]).sort((a, b) => a - b).join(', ') })
+  )
+
   const RH = compact ? 80 : 120
   // The log axis spans 0.25–4 and widens when a value falls outside: nothing is clipped to the edge.
   const lo = Math.log(Math.min(0.25, ...ratio.map(p => p.value)))
@@ -138,6 +156,11 @@ export default function SeriesChart({
             </span>
           ))}
           <span className='text-ink-muted'>{t('chart.in_unit', { unit: t(`units.${data.unit}`) })}</span>
+        </p>
+      )}
+      {flagNotes.length > 0 && (
+        <p className='text-[0.8125rem] text-ink-muted'>
+          {t('chart.flags.lead')} {flagNotes.join('; ')}
         </p>
       )}
       {ratio.length > 0 && (

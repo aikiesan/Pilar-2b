@@ -6,8 +6,13 @@
  * problem). It searches the names already in the release's geometry, so it
  * needs no request of its own: accent- and case-insensitive, prefix matches
  * first, at most 8.
+ *
+ * `variant="row"` is the same search in /map's control row (Brazil scope):
+ * the label is for screen readers only and the box takes the row's ink frame
+ * and 44 px height, like the map's own municipality search beside it.
  */
 import { useId, useMemo, useState } from 'react'
+import { Search } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import type { AreaProps } from '../api/types'
 
@@ -25,9 +30,11 @@ export function searchAreas(areas: AreaProps[], query: string, limit = 8): AreaP
 export default function MunicipalitySearch({
   areas,
   onPick,
+  variant = 'card',
 }: {
   areas: AreaProps[]
   onPick: (code: string) => void
+  variant?: 'card' | 'row'
 }) {
   const t = useTranslations('monitor.controls')
   const id = useId()
@@ -45,49 +52,65 @@ export default function MunicipalitySearch({
     onPick(code)
   }
 
+  const row = variant === 'row'
+  const input = (
+    <input
+      id={`${id}-q`}
+      type='search'
+      role='combobox'
+      autoComplete='off'
+      aria-expanded={showList}
+      aria-controls={listId}
+      aria-autocomplete='list'
+      aria-activedescendant={showList && active >= 0 ? `${id}-opt-${active}` : undefined}
+      placeholder={row ? t('find_row_placeholder') : t('find_placeholder')}
+      value={query}
+      onChange={e => {
+        setQuery(e.target.value)
+        setOpen(true)
+        setActive(-1)
+      }}
+      onBlur={() => setOpen(false)}
+      onKeyDown={e => {
+        if (!showList || hits.length === 0) return
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault()
+          const step = e.key === 'ArrowDown' ? 1 : -1
+          setActive(a => (a + step + hits.length) % hits.length)
+        } else if (e.key === 'Enter' && active >= 0) {
+          e.preventDefault()
+          pick(hits[active].code)
+        } else if (e.key === 'Escape') {
+          setOpen(false)
+        }
+      }}
+      className={
+        row
+          ? 'min-h-11 w-full border-0 bg-transparent px-2.5 text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:ring-0'
+          : 'min-h-10 w-full border border-ink bg-paper px-3 text-[0.9375rem] text-ink placeholder:text-ink-muted focus-ring'
+      }
+    />
+  )
+
   return (
-    <div className='relative'>
-      <label htmlFor={`${id}-q`} className='mb-1 block text-[0.8125rem] text-ink-muted'>
+    <div className={row ? 'relative w-full sm:w-64 2xl:w-80' : 'relative'} data-tour={row ? 'map-search' : undefined}>
+      <label htmlFor={`${id}-q`} className={row ? 'sr-only' : 'mb-1 block text-[0.8125rem] text-ink-muted'}>
         {t('find')}
       </label>
-      <input
-        id={`${id}-q`}
-        type='search'
-        role='combobox'
-        autoComplete='off'
-        aria-expanded={showList}
-        aria-controls={listId}
-        aria-autocomplete='list'
-        aria-activedescendant={showList && active >= 0 ? `${id}-opt-${active}` : undefined}
-        placeholder={t('find_placeholder')}
-        value={query}
-        onChange={e => {
-          setQuery(e.target.value)
-          setOpen(true)
-          setActive(-1)
-        }}
-        onBlur={() => setOpen(false)}
-        onKeyDown={e => {
-          if (!showList || hits.length === 0) return
-          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-            e.preventDefault()
-            const step = e.key === 'ArrowDown' ? 1 : -1
-            setActive(a => (a + step + hits.length) % hits.length)
-          } else if (e.key === 'Enter' && active >= 0) {
-            e.preventDefault()
-            pick(hits[active].code)
-          } else if (e.key === 'Escape') {
-            setOpen(false)
-          }
-        }}
-        className='min-h-10 w-full border border-ink bg-paper px-3 text-[0.9375rem] text-ink placeholder:text-ink-muted focus-ring'
-      />
+      {row ? (
+        <div className='surface-light flex items-center border border-ink bg-paper focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-terra-600'>
+          <Search className='ml-3 h-4 w-4 shrink-0 text-ink-muted' aria-hidden='true' />
+          {input}
+        </div>
+      ) : (
+        input
+      )}
       {showList && (
         <ul
           id={listId}
           role='listbox'
           aria-label={t('find')}
-          className='absolute inset-x-0 top-full z-10 mt-1 max-h-72 overflow-auto border border-ink bg-paper p-1'
+          className={`absolute inset-x-0 top-full mt-1 max-h-72 overflow-auto border border-ink bg-paper p-1 ${row ? 'surface-light z-30' : 'z-10'}`}
         >
           {hits.length === 0 ? (
             <li role='option' aria-selected={false} aria-disabled='true' className='p-2 text-sm text-ink-muted'>

@@ -417,6 +417,7 @@
     "scenario_label": "Scenario",
     "map_aria_label": "Interactive map of biogas potential across {state} municipalities",
     "map_keyboard_help": "Interactive map. With the map focused, use the arrow keys to pan and the plus and minus keys to zoom in and out. The same data is also available as tables and rankings on the analysis pages.",
+    "map_keyboard_help_br": "Interactive map. With the map focused, use the arrow keys to pan and the plus and minus keys to zoom in and out. The values of the selected unit are in the panel that opens when you pick it.",
     "scenario_conservador": "Conservative",
     "scenario_baseline": "Mid-term",
     "scenario_fronteira": "Frontier",
@@ -887,7 +888,10 @@
       "toggle_title": "Switch between São Paulo and the Minas Gerais beta pilot",
       "sp_option": "São Paulo (canonical)",
       "mg_option": "Minas Gerais (beta pilot)",
-      "shown": "{count} municipalities shown"
+      "shown": "{count} municipalities shown",
+      "toggle_title_br": "Choose between Brazil, São Paulo and the Minas Gerais beta pilot",
+      "br_option": "Brazil (crop biomass)",
+      "br_name": "Brazil"
     },
     "magnitude": {
       "aria_dots": "Dot map legend",
@@ -1235,7 +1239,9 @@
         }
       },
       "pending_title": "Your access request is being reviewed",
-      "pending_body": "The map tools open as soon as your account is approved."
+      "pending_body": "The map tools open as soon as your account is approved.",
+      "scope_lock": "SP and MG",
+      "scope_lock_action": "The tools work in São Paulo and Minas Gerais. Go to São Paulo"
     },
     "compare": {
       "window_aria": "Compare two municipalities",
@@ -1405,6 +1411,12 @@
       "fold": "Fold the place window",
       "unfold": "Open the place window",
       "empty_municipality": "Pick a municipality on the map, or find it by name, to see its profile here."
+    },
+    "brazil": {
+      "panel_title": "Biomass · Brazil",
+      "controls": "Map controls",
+      "map_aria": "Interactive map of crop biomass across the municipalities of Brazil",
+      "cp2b_only": "Only for the biomethane potential of São Paulo and Minas Gerais"
     }
   },
   "metadata": {
@@ -3810,11 +3822,12 @@
       "summary": "{crop}, {metric}, {source}, {year}",
       "residue_off": "Residue is not in this release for this crop",
       "ratio_off": "The ratio exists for area only",
-      "plants_pending": "Plants (not loaded yet)",
+      "mapbiomas_residue_off": "MapBiomas residue is a modelled value and is not shown: residue comes from PAM",
       "prelim": "Show {years} (preliminary)",
       "display": "Display",
       "display_fill": "Fill",
-      "display_dots": "Dots"
+      "display_dots": "Dots",
+      "find_row_placeholder": "Find a municipality"
     },
     "metrics": {
       "area": "Area",
@@ -3866,6 +3879,11 @@
       "t": "tonnes",
       "1": "ratio"
     },
+    "residue_basis": {
+      "dry_matter": "dry matter",
+      "wet": "wet weight",
+      "as_received": "as received"
+    },
     "rules": {
       "mapbiomas_zonal_sum": "MapBiomas pixels summed per municipality",
       "pam_declared": "as declared to PAM",
@@ -3873,7 +3891,8 @@
       "sum_of_amc": "sum of comparable municipal areas",
       "area_fraction": "share of the unit’s area",
       "pixel_sum": "MapBiomas pixels summed per cell",
-      "obs_over_dec": "observed divided by declared, from bbp"
+      "obs_over_dec": "observed divided by declared, from bbp",
+      "production_x_residue_ratio": "declared production times the residue ratio"
     },
     "uf": {
       "AC": "Acre",
@@ -3914,7 +3933,7 @@
       "zero": "0",
       "novalue": "zero or not reported",
       "blank": "no ratio (a source is missing or zero)",
-      "quality": "{n} of {total} {units} with a value",
+      "quality": "{n} of {total} {units} with a value above zero",
       "preliminary": "(preliminary year)",
       "spatial_unit": "Spatial unit",
       "release": "Release",
@@ -3942,7 +3961,8 @@
         "fixed": "fixed classes",
         "interim": "quantiles, interim",
         "quantile": "quantiles, bbp"
-      }
+      },
+      "quality_ratio": "{n} of {total} {units} with a ratio"
     },
     "states": {
       "loading": "Loading",
@@ -3967,7 +3987,14 @@
       "in_unit": "in {unit}",
       "ratio_title": "Observed ÷ declared",
       "ratio_note": "(log scale, 1 means the sources agree)",
-      "ratio_aria": "Ratio of observed to declared area by year, log scale"
+      "ratio_aria": "Ratio of observed to declared area by year, log scale",
+      "flags": {
+        "lead": "SIDRA:",
+        "zero": "reported zero in {years}",
+        "not_available": "not available in {years}",
+        "not_applicable": "not applicable in {years}",
+        "suppressed": "withheld in {years}"
+      }
     },
     "panel": {
       "close": "Close",

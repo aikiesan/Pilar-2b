@@ -13,7 +13,7 @@ import { useTranslations } from 'next-intl'
 import type { MapResponse } from '../api/types'
 import type { MonitorState } from '../lib/state'
 import { CLASS_COLOR, DRAWN_EDGE, classKeys, type ClassKey } from '../lib/classes'
-import { cropKey } from '../lib/keys'
+import { viewTitle } from './LegendCard'
 import StateNote from './StateNote'
 import { useMonitorFormat } from './useMonitorFormat'
 
@@ -30,7 +30,6 @@ function Swatch({ color, edge, dashed }: { color: string; edge?: string; dashed?
 export default function BbpLegend({
   state,
   map,
-  loading,
   error,
   hidden,
   onToggleClass,
@@ -38,7 +37,6 @@ export default function BbpLegend({
 }: {
   state: MonitorState
   map: MapResponse | undefined
-  loading: boolean
   error: unknown
   hidden: ReadonlySet<ClassKey>
   onToggleClass: (key: ClassKey) => void
@@ -46,15 +44,13 @@ export default function BbpLegend({
 }) {
   const t = useTranslations('monitor')
   const f = useMonitorFormat()
-  const crop = t.has(`crops.${cropKey(state.crop)}`) ? t(`crops.${cropKey(state.crop)}`) : state.crop
-  const title =
-    state.source === 'ratio'
-      ? t('legend.title_ratio', { crop, year: state.year ?? '' })
-      : t('legend.title', { crop, metric: t(`metrics.${state.qty}`).toLowerCase(), year: state.year ?? '' })
+  // Named from the response on screen (PR #79): while the next view loads, the body still shows the last one.
+  const title = viewTitle(t, map ?? { crop: state.crop, metric: state.qty, source: state.source, year: state.year })
 
   let body: React.ReactNode
   if (error && !map) body = <StateNote error={error} />
-  else if (!map) body = <StateNote loading={loading} />
+  // No answer and no error yet: the request is on its way, or waits for /releases and /crops.
+  else if (!map) body = <StateNote loading />
   else if (map.unavailable) {
     body = (
       <p role='status' className='text-xs text-ink-muted'>
@@ -76,7 +72,8 @@ export default function BbpLegend({
     body = (
       <>
         <p className='text-[11px] leading-snug text-ink-muted'>
-          {ratio ? t('source_long.ratio') : t(`source_long.${map.source}`)}, {t(`units.${map.unit}`)},{' '}
+          {ratio ? t('source_long.ratio') : t(`source_long.${map.source}`)}, {t(`units.${map.unit}`)}
+          {map.residue_basis ? ` (${t(`residue_basis.${map.residue_basis}`)})` : ''},{' '}
           {t(`legend.classing_short.${classing}`)}
         </p>
         {b ? (
@@ -120,7 +117,7 @@ export default function BbpLegend({
           </li>
         </ul>
         <p className='border-t border-line pt-1.5 text-[11px] text-ink-muted'>
-          {t('legend.quality', {
+          {t(map.unit === '1' ? 'legend.quality_ratio' : 'legend.quality', {
             n: f.count(map.counts.with_value),
             total: f.count(map.counts.total),
             units: t(`levels_plural.${map.level}`),
@@ -133,9 +130,9 @@ export default function BbpLegend({
   return (
     <section
       aria-labelledby='bbp-legend-title'
-      className='surface-light flex w-56 flex-col gap-1.5 border border-ink bg-paper p-3 text-ink'
+      className='surface-light flex max-h-[calc(100dvh-11rem)] w-56 flex-col gap-1.5 overflow-y-auto border border-ink bg-paper p-3 text-ink'
     >
-      <h2 id='bbp-legend-title' aria-live='polite' className='text-sm font-bold leading-tight'>
+      <h2 id='bbp-legend-title' className='text-sm font-bold leading-tight'>
         {title}
       </h2>
       {body}
