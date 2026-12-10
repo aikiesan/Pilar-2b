@@ -60,7 +60,7 @@ ratio) is a modelled value, so it is neither mapped nor charted.
   field order given below. File name: `monitor_<route>_r<release_id>.csv`. Encoding UTF-8, separator `,`, decimal
   `.`, values unrounded. `format=csv` on any other route is `400 bad_param`.
 - **Errors:** JSON `{"code": str, "message": str}`.
-  - `400 bad_param`: bad or missing parameter.
+  - `400 bad_param`: bad or missing parameter. A year (`year`, `year_from`, `year_to`) outside 1900–2100 is one.
   - `404 unknown_area`, `unknown_crop`, `unknown_release`.
   - `404 not_in_release`: the release has no table for this request (residue, Brazil totals and uf/rgint
     production in a release without `biomass_by_unit`). The frontend shows "not in this release", never a number.

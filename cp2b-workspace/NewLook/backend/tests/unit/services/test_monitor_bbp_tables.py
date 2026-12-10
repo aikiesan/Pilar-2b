@@ -616,3 +616,16 @@ def test_timeseries_csv_carries_aggregation_and_basis():
     header, row = svc.timeseries_csv(payload).strip().split("\n")
     assert header.endswith(",flag,aggregation,residue_basis")
     assert row.endswith(",2024,2.0,1.0,3.0,false,,sum_of_municipal,dry_matter")
+
+
+@pytest.mark.parametrize("value", ["0", "-5", "20244", "1899"])
+def test_a_year_out_of_range_is_bad_param(value):
+    with pytest.raises(MonitorError) as e:
+        svc._year(value, "year")
+    assert (e.value.status, e.value.code) == (400, "bad_param")
+
+
+def test_years_in_range_pass_through():
+    assert svc._year("1985", "year") == 1985
+    assert svc._year("2025", "year_to") == 2025
+    assert svc._year(None, "year") is None

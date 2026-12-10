@@ -49,6 +49,7 @@ STAGE_ORDER = ("ingest", "harmonise", "reconcile", "inventory", "reach", "publis
 # plants and scale belong to the reach group.
 GROUP_ORDER = ("ingest", "harmonise", "reconcile", "inventory", "reach", "monitor", "publish")
 SEARCH_LIMIT = 50
+YEAR_MIN, YEAR_MAX = 1900, 2100
 
 TIMESERIES_CSV = (
     "release_id",
@@ -530,9 +531,13 @@ def _year(value: str | None, name: str) -> int | None:
     if value is None or value == "":
         return None
     try:
-        return int(value)
+        y = int(value)
     except ValueError:
         raise MonitorError(400, "bad_param", f"{name} must be a year")
+    # A year bbp could hold: a typo such as 0, -5 or 20244 is a bad request, never an empty answer.
+    if not YEAR_MIN <= y <= YEAR_MAX:
+        raise MonitorError(400, "bad_param", f"{name} must be a year from {YEAR_MIN} to {YEAR_MAX}")
+    return y
 
 
 # SIDRA flags the contract passes through; anything else bbp writes is null.
