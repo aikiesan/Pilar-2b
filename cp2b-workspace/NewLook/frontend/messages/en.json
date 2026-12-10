@@ -1337,7 +1337,9 @@
       "panel_title": "Biomass · Brazil",
       "controls": "Map controls",
       "map_aria": "Interactive map of crop biomass across the municipalities of Brazil",
-      "cp2b_only": "Only for the biomethane potential of São Paulo and Minas Gerais"
+      "cp2b_only": "Only for the biomethane potential of São Paulo and Minas Gerais",
+      "layer_cp2b": "CP2B's base map (SP and MG): see it in São Paulo or Minas Gerais.",
+      "layer_sp_only": "Loaded for São Paulo only: see it in the SP scope."
     }
   },
   "metadata": {

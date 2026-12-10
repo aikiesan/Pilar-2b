@@ -51,6 +51,8 @@ interface Layer {
   name: string;
   visible: boolean;
   icon: string;
+  /** Shown off and locked, with this line under it (Brasil: a layer loaded for São Paulo only). */
+  disabledReason?: string;
 }
 
 interface DesktopLeftPanelProps {
@@ -88,6 +90,12 @@ interface DesktopLeftPanelProps {
   /** Folded to its edge strip. Controlled by the map, which keeps its controls clear of the window. */
   collapsed?: boolean;
   onCollapsedChange?: (collapsed: boolean) => void;
+  /**
+   * Brasil: the same window, titled for the country. The CP2B strip, the
+   * analyses and the CP2B "O mapa mostra" go (they describe SP and MG's biogas
+   * map); the Monitor's view controls take that place, and Camadas stays.
+   */
+  brazil?: { title: string; controls: React.ReactNode };
 }
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -422,18 +430,21 @@ function LayersSection({
                 <ul id={panelId} className="pb-1 pl-5">
                   {group.items.map(layer => {
                     const isBeta = layer.id === MG_BETA_LAYER_ID;
+                    const locked = layer.disabledReason !== undefined;
                     return (
                       <li key={layer.id} className="py-0.5">
                         <div className="flex min-h-[26px] items-center justify-between gap-2">
-                          <span className={`truncate text-[11px] ${isBeta ? 'text-ink-muted' : 'text-ink'}`}>
+                          <span className={`truncate text-[11px] ${isBeta || locked ? 'text-ink-muted' : 'text-ink'}`}>
                             <span aria-hidden="true">{layer.icon}</span> {layer.name}
                           </span>
                           <button
                             role="switch"
                             aria-checked={layer.visible}
                             aria-label={layer.name}
+                            aria-describedby={locked ? `${layer.id}-locked` : undefined}
+                            disabled={locked}
                             onClick={() => onLayerToggle(layer.id, !layer.visible)}
-                            className={`relative h-[18px] w-8 shrink-0 border border-ink transition-colors ${
+                            className={`relative h-[18px] w-8 shrink-0 border border-ink transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
                               layer.visible ? (isBeta ? 'bg-amber-500' : 'bg-terra-800') : 'bg-paper'
                             }`}
                           >
@@ -443,7 +454,9 @@ function LayersSection({
                         {/* The caveat sits with the switch, not in a tooltip: this is
                             the one moment the user is deciding whether to trust the
                             layer, so it is the one place the disclosure must be free. */}
-                        {isBeta && (
+                        {locked ? (
+                          <p id={`${layer.id}-locked`} className="mt-0.5 pr-10 text-[9px] leading-snug text-ink-muted">{layer.disabledReason}</p>
+                        ) : isBeta && (
                           <p className="mt-0.5 pr-10 text-[9px] leading-snug text-amber-700">{t('beta.notice')}</p>
                         )}
                         {/* The source of what is on the map, once it is on the map. */}
@@ -609,6 +622,7 @@ export default function DesktopLeftPanel({
   scenario = DEFAULT_MAP_SCENARIO,
   activeAnalysis = null, onAnalysisChange, registryAnalyses = [],
   collapsed: collapsedProp, onCollapsedChange,
+  brazil,
 }: DesktopLeftPanelProps) {
   const t = useTranslations('Map');
   const [collapsedOwn, setCollapsedOwn] = useState(false);
@@ -630,13 +644,14 @@ export default function DesktopLeftPanel({
   };
 
   const rail: { id: SectionId; icon: React.ReactNode; label: string; badge?: number }[] = [
-    { id: 'map-panel-analyses', icon: <Grid3x3 className="h-4 w-4" aria-hidden="true" />, label: t('analyses.heading') },
+    ...(brazil ? [] : [{ id: 'map-panel-analyses' as SectionId, icon: <Grid3x3 className="h-4 w-4" aria-hidden="true" />, label: t('analyses.heading') }]),
     { id: 'map-panel-shows', icon: <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />, label: t('panel.shows') },
     { id: 'map-panel-layers', icon: <Layers className="h-4 w-4" aria-hidden="true" />, label: t('panels.layers'), badge: activeLayerCount > 1 ? activeLayerCount : undefined },
   ];
 
   return (
     <aside
+      aria-label={brazil?.title}
       className={`surface-light absolute left-3 top-3 z-[1000] hidden md:flex flex-col bg-paper border border-t-[3px] border-ink overflow-hidden ${
         collapsed ? 'w-11' : 'bottom-3 w-[320px]'
       }`}
@@ -648,9 +663,11 @@ export default function DesktopLeftPanel({
             {/* The platform's scope is São Paulo + the Minas Gerais pilot, not
                 the country — the title said "Brasil" while the map showed one
                 state, which read as a loading failure. */}
-            {t('panel.title', {
-              state: scopeUf === 'MG' ? 'Minas Gerais' : 'São Paulo', // i18n-exempt: proper nouns
-            })}
+            {brazil
+              ? brazil.title
+              : t('panel.title', {
+                  state: scopeUf === 'MG' ? 'Minas Gerais' : 'São Paulo', // i18n-exempt: proper nouns
+                })}
           </span>
         )}
         <button
@@ -689,18 +706,26 @@ export default function DesktopLeftPanel({
       {/* Expanded: one column */}
       {!collapsed && (
         <>
-          <StatStrip
-            municipalityCount={municipalityCount}
-            totalMunicipalities={totalMunicipalities}
-            filterCount={filterCount}
-            betaMunicipalityCount={betaMunicipalityCount}
-            scenario={scenario}
-            scopeUf={scopeUf}
-          />
+          {!brazil && (
+            <StatStrip
+              municipalityCount={municipalityCount}
+              totalMunicipalities={totalMunicipalities}
+              filterCount={filterCount}
+              betaMunicipalityCount={betaMunicipalityCount}
+              scenario={scenario}
+              scopeUf={scopeUf}
+            />
+          )}
           <div className="flex-1 min-h-0 space-y-4 overflow-y-auto px-3 py-3">
-            {onAnalysisChange && (
+            {!brazil && onAnalysisChange && (
               <AnalysesSection activeAnalysis={activeAnalysis} onAnalysisChange={onAnalysisChange} registry={registryAnalyses} />
             )}
+            {brazil ? (
+              <section id="map-panel-shows" aria-labelledby="map-panel-shows-h" className="space-y-1.5">
+                <h2 id="map-panel-shows-h" className="text-[0.8125rem] font-bold text-ink">{t('panel.shows')}</h2>
+                {brazil.controls}
+              </section>
+            ) : (
             <MapShowsSection
               visualizationMode={visualizationMode} onVisualizationModeChange={onVisualizationModeChange}
               displayMetric={displayMetric} onDisplayMetricChange={onDisplayMetricChange}
@@ -711,12 +736,14 @@ export default function DesktopLeftPanel({
               biomassType={biomassType} onBiomassTypeChange={onBiomassTypeChange}
               enabledCategories={availableResidueCategories ?? (residueBreakdownAvailable ? ['agricultural', 'livestock', 'urban'] : [])}
             />
+            )}
             <LayersSection
               opacity={opacity} onOpacityChange={onOpacityChange}
               layers={layers} onLayerToggle={onLayerToggle} t={t}
             />
           </div>
-          <PanelFooter onOpenExport={onOpenExport} t={t} />
+          {/* Compare and export read the CP2B map of SP and MG: Brasil has neither. */}
+          {!brazil && <PanelFooter onOpenExport={onOpenExport} t={t} />}
         </>
       )}
     </aside>

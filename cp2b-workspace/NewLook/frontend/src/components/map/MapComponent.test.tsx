@@ -311,13 +311,16 @@ jest.mock('./DesktopLeftPanel', () => ({
   __esModule: true,
   default: ({
     layers, onLayerToggle, municipalityCount, totalMunicipalities,
-    visualizationMode, onVisualizationModeChange, activeAnalysis, onAnalysisChange,
+    visualizationMode, onVisualizationModeChange, activeAnalysis, onAnalysisChange, brazil,
   }: any) => (
     <div
       data-testid="desktop-left-panel"
+      role={brazil ? 'complementary' : undefined}
+      aria-label={brazil?.title}
       data-has-analyses={String(Boolean(onAnalysisChange))}
       data-active-analysis={activeAnalysis ?? ''}
     >
+      {brazil?.controls}
       <div data-testid="municipality-count">{municipalityCount} / {totalMunicipalities}</div>
       <select
         data-testid="visualization-mode-select"
@@ -332,6 +335,7 @@ jest.mock('./DesktopLeftPanel', () => ({
         <button
           key={layer.id}
           data-testid={`layer-toggle-${layer.id}`}
+          disabled={layer.disabledReason !== undefined}
           onClick={() => onLayerToggle(layer.id, !layer.visible)}
         >
           {layer.name}: {layer.visible ? 'ON' : 'OFF'}
@@ -1679,31 +1683,36 @@ describe('MapComponent', () => {
         window.history.replaceState(null, '', '/map?scope=br');
       });
 
-      it('shows the Brazil left window with the controls and the legend card without a chip', async () => {
+      it('shows the same left window as SP, with the Monitor controls and the legend card without a chip', async () => {
         render(<MapComponent />);
         act(() => { jest.advanceTimersByTime(1500); });
 
         const panel = await screen.findByRole('complementary', { name: 'Biomassa · Brasil' });
-        expect(within(panel).getByLabelText('Cultura')).toBeInTheDocument();
+        expect(panel).toHaveAttribute('data-testid', 'desktop-left-panel');
+        expect(await within(panel).findByLabelText('Cultura')).toBeInTheDocument();
         // /map paints PAM, filled: no source or display switch in its window (the Monitor page keeps them).
         expect(within(panel).queryByRole('group', { name: 'Fonte' })).not.toBeInTheDocument();
         expect(within(panel).queryByRole('group', { name: 'Exibição' })).not.toBeInTheDocument();
-        expect(screen.queryByTestId('desktop-left-panel')).not.toBeInTheDocument();
+        // No analyses in Brasil: they read the CP2B map.
+        expect(panel).toHaveAttribute('data-has-analyses', 'false');
         // The key is SP's (CropLegend), on cana by default.
         expect(screen.getByRole('heading', { name: /Cana-de-açúcar · Área · 2024/ })).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Legenda' })).not.toBeInTheDocument();
       });
 
-      it('folds the window to a strip and, opened from the strip, puts the focus inside it', async () => {
+      it('draws the national layers over Brasil and locks the ones loaded for SP', async () => {
         render(<MapComponent />);
         act(() => { jest.advanceTimersByTime(1500); });
 
-        const panel = await screen.findByRole('complementary', { name: 'Biomassa · Brasil' });
-        fireEvent.click(within(panel).getByRole('button', { name: /Recolher|Collapse/ }));
-        expect(within(panel).queryByLabelText('Cultura')).not.toBeInTheDocument();
-        fireEvent.click(within(panel).getByRole('button', { name: 'Controles do mapa' }));
-        expect(await within(panel).findByLabelText('Cultura')).toBeInTheDocument();
-        await waitFor(() => expect(panel.contains(document.activeElement)).toBe(true));
+        await screen.findByRole('complementary', { name: 'Biomassa · Brasil' });
+        expect(screen.getByTestId('layer-toggle-gas_delivery_point')).toBeDisabled();
+        expect(screen.getByTestId('layer-toggle-highway_federal')).toBeDisabled();
+        expect(screen.getByTestId('layer-toggle-municipalities')).toHaveTextContent('OFF');
+        expect(screen.getByTestId('layer-toggle-municipalities')).toBeDisabled();
+        fireEvent.click(screen.getByTestId('layer-toggle-biogas_plant'));
+        expect(await screen.findByTestId('infrastructure-layer-biogas_plant')).toBeInTheDocument();
+        fireEvent.click(screen.getByTestId('layer-toggle-transmission_line'));
+        expect(await screen.findByTestId('infrastructure-layer-transmission_line')).toBeInTheDocument();
       });
 
       it('opens the place window on a bbp click', async () => {
