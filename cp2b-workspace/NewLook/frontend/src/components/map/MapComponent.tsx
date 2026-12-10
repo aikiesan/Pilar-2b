@@ -43,8 +43,10 @@ import type { CrossPicked } from './CrossWindow';
 import type { FilterCriteria, BiomassType, ResidueType, VisualizationMode } from '@/types/map';
 import type { MunicipalityCollection, MunicipalityFeature, DisplayMetric, CodigestionCluster } from '@/types/geospatial';
 import { MAP_SCENARIOS, DEFAULT_MAP_SCENARIO, SERVED_SOURCE_TIER, applyScenarioToProps, isServedScenario, type MapScenarioKey } from '@/data/scenarioFactors';
-import { DISPLAY_METRICS, getMetricSpec, computeAdaptiveBreaks, DEFAULT_MAP_PALETTE } from '@/lib/mapMetrics';
-import { setMapPalette } from '@/hooks/useMapPalette';
+import { DISPLAY_METRICS, getMetricSpec, computeAdaptiveBreaks } from '@/lib/mapMetrics';
+import { useMapPalette } from '@/hooks/useMapPalette';
+import { useCvdPalette } from '@/hooks/useCvdPalette';
+import { cropClassColors, cropFillFor } from '@/lib/cropClasses';
 import { CN_LEGEND_ROWS } from '@/lib/cnScale';
 import { useTypologyProfiles } from '@/hooks/useTypologyProfiles';
 import { useBetaAccess } from '@/lib/betaAccess';
@@ -55,7 +57,6 @@ import {
 import type { Messages } from '@/types/i18n';
 import { getBiomethaneScenarioValue, hasAnySelectedResidue } from '@/lib/mapValues';
 import { BASEMAPS, DEFAULT_BASEMAP, type BasemapId } from '@/data/basemaps';
-import type { ThematicPreset } from '@/data/thematicPresets';
 import { DATA_EXPORT_ENABLED, MAP_ANALYSES_ENABLED } from '@/lib/featureFlags';
 import {
   isSaoPaulo,
@@ -93,6 +94,10 @@ import MunicipalitySearch from '@/features/monitor/components/MunicipalitySearch
 import SidePanel from '@/features/monitor/components/SidePanel';
 import { CP2B_LINK_PARAMS, parseScopeParam, scopeParamValue } from './mapScopeParam';
 import { useBrazilView } from './useBrazilView';
+import { useCropMap, type CropPick } from './useCropMap';
+import BiomassMonitorBar from './BiomassMonitorBar';
+import CropLegend from './CropLegend';
+import { cropKey } from '@/features/monitor/lib/keys';
 import 'leaflet/dist/leaflet.css';
 import '@/lib/leafletConfig';
 
@@ -249,8 +254,6 @@ const DesktopLeftPanel = dynamic(() => import('./DesktopLeftPanel'), { ssr: fals
 
 // Map chrome overlays (basemap switcher + compass)
 const BasemapControl = dynamic(() => import('./BasemapControl'), { ssr: false });
-const ThematicMapBar = dynamic(() => import('./ThematicMapBar'), { ssr: false });
-const ThematicMapMenu = dynamic(() => import('./ThematicMapMenu'), { ssr: false });
 const MunicipalityHighlight = dynamic(() => import('./MunicipalityHighlight'), { ssr: false });
 const MapPresence = dynamic(() => import('./MapPresence'), { ssr: false });
 
@@ -476,6 +479,10 @@ export default function MapComponent({
   const [openedInBrazil] = useState(initialScope === SCOPE_BRAZIL);
   const { data, loading, error } = useGeospatialData(!brazil);
   const bz = useBrazilView(brazil, initialSearch);
+  // The Biomass Monitor bar in SP and MG: no crop (the biogas view) until one is picked; nothing
+  // is asked of the Monitor before that. Brasil binds the bar to its own view (bz).
+  const cropMap = useCropMap(MONITOR_ENABLED && !brazil, initialSearch);
+  const clearCrop = cropMap.clear;
   // An old link that opened SP or MG only through its CP2B parameters names its scope now: those parameters
   // leave the URL later (closing a profile drops `m`, closing a tool drops `tool`), and a bare /map opens Brazil.
   // A Brazil link that also carries CP2B parameters (scope=br&mode=…) drops them: they stay in memory
@@ -542,13 +549,10 @@ export default function MapComponent({
   const [showClusterPanel, setShowClusterPanel] = useState(false);
   const [colorMode, setColorMode] = useState<ColorMode>('biogas');
   const [mapScenario, setMapScenario] = useState<MapScenarioKey>(DEFAULT_MAP_SCENARIO);
-  // Basemap tile source (Mapa / Satélite / Terreno / Light) and the last-applied
-  // thematic preset (for highlighting; cleared the moment a filter is touched).
+  // Basemap tile source (Mapa / Satélite / Terreno / Light).
   const [basemap, setBasemap] = useState<BasemapId>(DEFAULT_BASEMAP);
-  const [activePresetId, setActivePresetId] = useState<string | null>(null);
-  // The on-map thematic ribbon starts visible (that's the point — it invites
-  // exploration); users can collapse it to reclaim the strip.
-  const [thematicBarCollapsed, setThematicBarCollapsed] = useState(false);
+  // The Biomass Monitor ribbon (phones) starts visible; users can collapse it to reclaim the strip.
+  const [monitorBarCollapsed, setMonitorBarCollapsed] = useState(false);
   // The left window (md up): open, or folded to its strip. The map's own controls, legends and
   // framing keep clear of it through `--map-left-clear` on the map area.
   const [leftFolded, setLeftFolded] = useState(false);
@@ -834,7 +838,8 @@ export default function MapComponent({
       setVisualizationMode('choropleth');
       setShowClusterPanel(false);
       setSelectedClusterId(null);
-      setActivePresetId(null);
+      // An analysis and a Biomass Monitor crop both paint the choropleth: one at a time.
+      clearCrop();
     }
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
@@ -846,7 +851,7 @@ export default function MapComponent({
       }
       window.history.replaceState(null, '', `${window.location.pathname}?${params.toString()}`);
     }
-  }, []);
+  }, [clearCrop]);
 
   const closeTool = useCallback(() => {
     // Closing Cruzar ends the analysis it painted.
@@ -912,7 +917,6 @@ export default function MapComponent({
     setSelectedMunicipality(null);
     setHoveredMunicipality(null);
     setSelectedResidues(nextResidues);
-    setActivePresetId(null);
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       // With Brazil on offer, a link without a scope opens Brazil, so SP is named too.
@@ -946,14 +950,14 @@ export default function MapComponent({
 
   const handleVisualizationModeChange = (mode: VisualizationMode) => {
     setVisualizationMode(mode);
-    setActivePresetId(null);
+    clearCrop(); // Touching "O mapa mostra" goes back to the biogas view.
     if (mode !== 'clusters') { setShowClusterPanel(false); setSelectedClusterId(null); }
     syncURL(mode, biomassType, selectedResidues, displayMetric);
   };
 
   const handleDisplayMetricChange = (metric: DisplayMetric) => {
     setDisplayMetric(metric);
-    setActivePresetId(null);
+    clearCrop(); // Touching "O mapa mostra" goes back to the biogas view.
     syncURL(visualizationMode, biomassType, selectedResidues, metric);
   };
 
@@ -973,7 +977,7 @@ export default function MapComponent({
     setBiomassType(type);
     setSelectedResidues(residues);
     setDisplayMetric(nextMetric);
-    setActivePresetId(null);
+    clearCrop(); // Touching "O mapa mostra" goes back to the biogas view.
     onBiomassTypeChange?.(type);
     syncURL(visualizationMode, type, residues, nextMetric);
   };
@@ -985,7 +989,7 @@ export default function MapComponent({
       : displayMetric;
     setSelectedResidues(scopedResidues);
     setDisplayMetric(nextMetric);
-    setActivePresetId(null);
+    clearCrop(); // Touching "O mapa mostra" goes back to the biogas view.
     syncURL(visualizationMode, biomassType, scopedResidues, nextMetric);
   };
 
@@ -1165,42 +1169,6 @@ export default function MapComponent({
     }
   };
 
-  // Apply a thematic preset: one click reconfigures the live map (mode, metric,
-  // sector/residue, scenario, palette, and any layers the theme needs). Reuses
-  // the same state the manual controls write, so nothing downstream is special-
-  // cased — the map cannot tell a preset from a hand-assembled combination.
-  // Declared below the layer state it touches (setLayers) so it references it
-  // after it exists. The plant legend follows visiblePlantLayerIds automatically
-  // (no manual toggle), so setting the layers is enough.
-  const handleApplyPreset = useCallback((preset: ThematicPreset) => {
-    const c = preset.config;
-    const nextMode = c.visualizationMode ?? visualizationMode;
-    const nextType = c.biomassType ?? biomassType;
-    const nextResidues = c.selectedResidues ?? selectedResidues;
-    const nextMetric = c.displayMetric ?? displayMetric;
-
-    setVisualizationMode(nextMode);
-    if (nextMode !== 'clusters') { setShowClusterPanel(false); setSelectedClusterId(null); }
-    setBiomassType(nextType);
-    onBiomassTypeChange?.(nextType);
-    setSelectedResidues(nextResidues);
-    setDisplayMetric(nextMetric);
-    if (c.colorMode) setColorMode(c.colorMode);
-    if (c.scenario) setMapScenario(c.scenario);
-    // Palette lives in its own store; a preset always sets one (falling back to
-    // the platform default) so switching themes never inherits a stale scale.
-    setMapPalette(c.palette ?? DEFAULT_MAP_PALETTE);
-    // Presets own the infrastructure layers EXCLUSIVELY: applying a theme turns
-    // ON exactly its layers and turns OFF every other infra layer, so switching
-    // maps never leaves a pile of overlapping layers stacked from earlier themes.
-    // Base/context layers (the choropleth itself, the national beta layer, IBGE
-    // regions, MapBiomas) are never touched by a preset.
-    const presetLayers = new Set(c.layers ?? []);
-    const KEEP = new Set<string>(['municipalities', MG_BETA_LAYER_ID, 'intermediate-regions', 'mapbiomas']);
-    setLayers(prev => prev.map(l => (KEEP.has(l.id) ? l : { ...l, visible: presetLayers.has(l.id) })));
-    setActivePresetId(preset.id);
-    syncURL(nextMode, nextType, nextResidues, nextMetric);
-  }, [visualizationMode, biomassType, selectedResidues, displayMetric, onBiomassTypeChange, syncURL]);
 
   // An analysis brings its infrastructure as context (plants for the gap,
   // pipelines for siting) and takes it away when it ends. Only the layers the
@@ -1423,6 +1391,44 @@ export default function MapComponent({
       return row ? analysisFill(row.cell, palette) : undefined;
     };
   }, [analysisResult, daltonic]);
+  // ── Biomass Monitor: SP's colours in every scope ─────────────────────────────
+  // The classes are the Monitor's national breaks as served (lib/cropClasses); the colours the
+  // reader's palette ("Escala de cores"), or the colour-vision-safe one when daltonic is on.
+  const [mapPaletteId] = useMapPalette();
+  const [cvdPaletteId] = useCvdPalette();
+  const cropColors = useMemo(
+    () => cropClassColors({ daltonic, mapPalette: mapPaletteId, cvdPalette: cvdPaletteId }),
+    [daltonic, mapPaletteId, cvdPaletteId],
+  );
+  // SP and MG: a picked crop paints the scope's municipalities, over the biogas view.
+  const cropFill = useMemo(() => {
+    if (brazil || !cropMap.active) return null;
+    const fill = cropFillFor(cropMap.values.data, cropColors);
+    if (!fill) return null;
+    const prefix = scope === '31' ? '31' : '35';
+    return (code: string) => (code.startsWith(prefix) ? fill(code) : undefined);
+  }, [brazil, cropMap.active, cropMap.values.data, cropColors, scope]);
+  // Brasil: the bbp layer painted with the same colours.
+  const brazilFill = useMemo(
+    () => (brazil ? cropFillFor(bz.values.data, cropColors) ?? undefined : undefined),
+    [brazil, bz.values.data, cropColors],
+  );
+  const tMonitor = useTranslations('monitor');
+  const cropTitle = (pick: CropPick) =>
+    pick.crop
+      ? [
+          tMonitor.has(`crops.${cropKey(pick.crop)}`) ? tMonitor(`crops.${cropKey(pick.crop)}`) : pick.crop,
+          tMonitor(`metrics.${pick.qty}`),
+          pick.year ?? '',
+        ].filter(Boolean).join(' · ')
+      : '';
+  // A crop and an analysis both paint the choropleth: picking a crop ends the analysis.
+  const pickCrop = (patch: Partial<CropPick>) => {
+    if (activeAnalysis) handleAnalysisChange(null);
+    if (visualizationMode !== 'choropleth') setVisualizationMode('choropleth');
+    cropMap.update(patch);
+  };
+
   // The municipality Cruzar marks, outlined on the map in place of the profile's.
   const crossPickFeature = useMemo(
     () => (crossOn && crossPick && data
@@ -1650,11 +1656,62 @@ export default function MapComponent({
     ) : null;
   const toSaoPaulo = () => handleScopeChange(SAO_PAULO_UF);
 
-  // A thematic map is a CP2B map: picked in Brazil, it opens in São Paulo.
-  const applyPreset = (preset: ThematicPreset) => {
-    if (brazil) toSaoPaulo();
-    handleApplyPreset(preset);
-  };
+  // The Biomass Monitor bar, bound to the scope's view: Brasil's (bz, always a crop) or SP/MG's
+  // (cropMap, a crop or none).
+  const barBinding = brazil
+    ? {
+        crops: bz.crops.data?.crops ?? [],
+        pick: { crop: bz.state.crop, qty: bz.state.qty, year: bz.state.year } as CropPick,
+        years: bz.years,
+        preliminaryYears: bz.preliminaryYears,
+        allowNone: false,
+        loading: !bz.crops.data,
+        onOpen: () => undefined,
+        onChange: (patch: Partial<CropPick>) =>
+          bz.update({
+            ...(patch.crop ? { crop: patch.crop } : {}),
+            ...(patch.qty ? { qty: patch.qty } : {}),
+            ...(patch.year !== undefined && patch.year !== null ? { year: patch.year } : {}),
+          }),
+        onClear: () => undefined,
+      }
+    : {
+        crops: cropMap.crops,
+        pick: cropMap.pick,
+        years: cropMap.years,
+        preliminaryYears: cropMap.preliminaryYears,
+        allowNone: true,
+        loading: cropMap.cropsLoading,
+        onOpen: cropMap.open,
+        onChange: pickCrop,
+        onClear: cropMap.clear,
+      };
+
+  // The Biomass Monitor's key in MapLegend's look, in every scope. Brasil keeps the bbp key only
+  // while there is nothing to classify yet (loading, error, a view the release cannot serve).
+  const brazilLegend =
+    bz.values.data && !bz.values.data.unavailable ? (
+      <CropLegend
+        map={bz.values.data}
+        colors={cropColors}
+        title={cropTitle({ crop: bz.state.crop, qty: bz.state.qty, year: bz.state.year })}
+        scopeLabel={tMonitor('levels_long.brazil')}
+      />
+    ) : (
+      <BbpLegend
+        state={bz.state}
+        map={bz.values.data}
+        error={bz.values.error}
+        hidden={bz.hidden}
+        onToggleClass={bz.toggleClass}
+        onShowAll={bz.showAllClasses}
+      />
+    );
+  const spCropLegend =
+    cropFill && cropMap.values.data ? (
+      <CropLegend map={cropMap.values.data} colors={cropColors} title={cropTitle(cropMap.pick)} scopeLabel={activeStateName} />
+    ) : null;
+
 
   return (
     <div className="flex w-full h-full">
@@ -1703,8 +1760,6 @@ export default function MapComponent({
             availableResidueCategories={availableResidueCategories}
             scopeUf={isMgScope ? 'MG' : 'SP'}
             scenario={mapScenario}
-            onApplyPreset={applyPreset}
-            activePresetId={activePresetId}
             activeAnalysis={analysisShown}
             collapsed={leftFolded}
             onCollapsedChange={setLeftFolded}
@@ -1781,27 +1836,24 @@ export default function MapComponent({
           </p>
         )}
 
-        {/* ── Thematic maps ribbon — phones only. Their chips are the
-            navigation there. From md up the same maps live in one button in the
-            top row (ThematicMapMenu below), so the map has one row of controls
-            over it instead of two. Both carry the tour's "map-themes" anchor;
-            the tour points at whichever is on screen. ── */}
+        {/* ── Biomass Monitor ribbon — phones only. From md up the same bar is
+            one pill in the top row, so the map has one row of controls over it
+            instead of two. Both carry the tour's "map-themes" anchor; the tour
+            points at whichever is on screen. ── */}
         <div data-tour="map-themes" className="absolute top-0 inset-x-0 z-[1002] md:hidden">
-          {isMounted && (
-            <ThematicMapBar
-              activePresetId={activePresetId}
-              onApplyPreset={applyPreset}
-              disabledBiomassTypes={[]}
-              disabledResidues={isMgScope ? ['aquaculture', 'rpo', 'sewage'] : []}
-              collapsed={thematicBarCollapsed}
-              onToggleCollapsed={() => setThematicBarCollapsed((c) => !c)}
+          {isMounted && MONITOR_ENABLED && (
+            <BiomassMonitorBar
+              variant="ribbon"
+              {...barBinding}
+              collapsed={monitorBarCollapsed}
+              onToggleCollapsed={() => setMonitorBarCollapsed((c) => !c)}
             />
           )}
         </div>
 
         {/* ── The top row: one row of controls over the map.
-            Left: search, state (SP or the MG pilot) and, from md up, the
-            thematic maps. Right: scenario (md up; on phones it lives in the
+            Left: search, state (SP, the MG pilot or Brasil) and, from md up, the
+            Biomass Monitor pill. Right: scenario (md up; on phones it lives in the
             bottom sheet) and basemap. On phones the row sits under the ribbon
             and the basemap keeps its corner; on a desktop too narrow for both
             groups the right one wraps under, aligned right, instead of
@@ -1873,14 +1925,9 @@ export default function MapComponent({
               />
             </div>
           )}
-          {isMounted && (
+          {isMounted && MONITOR_ENABLED && (
             <div data-tour="map-themes" className="hidden md:block">
-              <ThematicMapMenu
-                activePresetId={activePresetId}
-                onApplyPreset={applyPreset}
-                disabledBiomassTypes={[]}
-                disabledResidues={isMgScope ? ['aquaculture', 'rpo', 'sewage'] : []}
-              />
+              <BiomassMonitorBar variant="row" {...barBinding} />
             </div>
           )}
         </div>
@@ -2046,6 +2093,7 @@ export default function MapComponent({
               tooltip={bz.tooltip}
               onSelect={(code, domEvent) => pickBrazil(code, domEvent)}
               onHover={bz.setHovered}
+              fillFor={brazilFill}
             />
           )}
 
@@ -2066,7 +2114,7 @@ export default function MapComponent({
                   scaleBreaks={scaleBreaks}
                   showNationalBeta={showNationalBeta}
                   paintBetaData={isMgScope || showNationalBeta}
-                  fillOverride={visualizationMode === 'choropleth' ? analysisFillFor : null}
+                  fillOverride={cropFill ?? (visualizationMode === 'choropleth' ? analysisFillFor : null)}
                   onMunicipalityClick={visualizationMode === 'clusters' ? undefined : handleMunicipalityClick}
                   onMunicipalityHover={visualizationMode === 'clusters' ? undefined : handleMunicipalityHover}
                 />
@@ -2084,7 +2132,7 @@ export default function MapComponent({
                     scaleBreaks={scaleBreaks}
                     showNationalBeta={showNationalBeta}
                     paintBetaData={isMgScope || showNationalBeta}
-                    fillOverride={contextFill}
+                    fillOverride={cropFill ?? contextFill}
                     onMunicipalityClick={handleMunicipalityClick}
                     onMunicipalityHover={handleMunicipalityHover}
                   />
@@ -2499,14 +2547,7 @@ export default function MapComponent({
           <>
             {desktop && (
               <div data-tour="map-legend">
-                <BbpLegend
-                  state={bz.state}
-                  map={bz.values.data}
-                  error={bz.values.error}
-                  hidden={bz.hidden}
-                  onToggleClass={bz.toggleClass}
-                  onShowAll={bz.showAllClasses}
-                />
+                {brazilLegend}
               </div>
             )}
             {!desktop && (
@@ -2521,14 +2562,7 @@ export default function MapComponent({
                     >
                       <span className="block text-base leading-none text-ink-muted">×</span>
                     </button>
-                    <BbpLegend
-                      state={bz.state}
-                      map={bz.values.data}
-                      error={bz.values.error}
-                      hidden={bz.hidden}
-                      onToggleClass={bz.toggleClass}
-                      onShowAll={bz.showAllClasses}
-                    />
+                    {brazilLegend}
                   </div>
                 ) : (
                   <button
@@ -2563,7 +2597,7 @@ export default function MapComponent({
               <>
                 {/* Desktop — always expanded */}
                 <div data-tour="map-legend" className="hidden md:block">
-                  <MapLegend displayMetric={displayMetric} daltonic={daltonic} showNationalBeta={showNationalBeta} scenario={mapScenario} scaleBreaks={scaleBreaks} scopeLabel={activeStateName} betaScope={isMgScope} />
+                  {spCropLegend ?? (<MapLegend displayMetric={displayMetric} daltonic={daltonic} showNationalBeta={showNationalBeta} scenario={mapScenario} scaleBreaks={scaleBreaks} scopeLabel={activeStateName} betaScope={isMgScope} />)}
                 </div>
                 {/* Mobile — chip + expandable legend */}
                 <div data-tour="map-legend" className="md:hidden">
@@ -2577,7 +2611,7 @@ export default function MapComponent({
                       >
                         <span className="block text-base leading-none text-gray-500">×</span>
                       </button>
-                      <MapLegend displayMetric={displayMetric} daltonic={daltonic} showNationalBeta={showNationalBeta} scenario={mapScenario} scaleBreaks={scaleBreaks} scopeLabel={activeStateName} betaScope={isMgScope} />
+                      {spCropLegend ?? (<MapLegend displayMetric={displayMetric} daltonic={daltonic} showNationalBeta={showNationalBeta} scenario={mapScenario} scaleBreaks={scaleBreaks} scopeLabel={activeStateName} betaScope={isMgScope} />)}
                     </div>
                   ) : (
                     <button

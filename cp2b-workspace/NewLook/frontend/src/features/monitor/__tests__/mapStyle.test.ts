@@ -23,6 +23,18 @@ describe('polygonStyle edges', () => {
     expect(style).toMatchObject(UNIT_EDGE)
   })
 
+  it('paints with the caller fill (SP colours on /map) and keeps the grey edge', () => {
+    const fillFor = (code: string) => (code === 'a' ? '#spramp' : '#nodata')
+    expect(polygonStyle(map('ha', { a: 35 }), 'a', { ...fill, fillFor })).toMatchObject({
+      fillColor: '#spramp',
+      ...UNIT_EDGE,
+    })
+    // A unit the fill paints as no data keeps the grey edge too.
+    expect(polygonStyle(map('ha', {}), 'missing', { ...fill, fillFor })).toMatchObject({ fillColor: '#nodata', ...UNIT_EDGE })
+    // Dots and hidden classes are untouched by it.
+    expect(polygonStyle(map('ha', { a: 35 }), 'a', { ...fill, display: 'dots', fillFor }).fillColor).toBe(PAPER)
+  })
+
   it('keeps the quiet edge for hidden classes and for dots', () => {
     expect(polygonStyle(map('ha', { a: 35 }), 'a', { ...fill, hidden: new Set(['q4'] as const) }).color).toBe(QUIET_EDGE)
     expect(polygonStyle(map('ha', { a: 35 }), 'a', { ...fill, display: 'dots' }).color).toBe(QUIET_EDGE)

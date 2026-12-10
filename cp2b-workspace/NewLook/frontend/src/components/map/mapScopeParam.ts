@@ -5,8 +5,10 @@
  *   map. `?scope=sp`, `?scope=mg`, the UF codes and the siglas name them.
  * - Brazil (SCOPE_BRAZIL) carries the national bbp biomass map. It exists only
  *   while NEXT_PUBLIC_MONITOR_ENABLED is on (features/monitor/flags.ts);
- *   `?scope=br` and `?scope=brasil` name it. With the switch on it is also the
- *   scope of a link that names none (Lucas, 2026-12-08).
+ *   `?scope=br` and `?scope=brasil` name it. A link that names no scope opens
+ *   São Paulo, the project's main view (Lucas, 2026-12-10; it opened Brazil
+ *   from 2026-12-08), unless it points at a unit outside SP and MG, which only
+ *   Brazil can show.
  * - A link made before Brazil existed still opens where it was made: one that
  *   names no scope but carries a CP2B parameter (the view, the residues, the
  *   sector, the metric, an analysis, a tool, the old search, or a São Paulo or
@@ -28,6 +30,12 @@ export function isCp2bLink(search: URLSearchParams): boolean {
   return CP2B_UFS.has(m.slice(0, 2));
 }
 
+/** True when the link names a unit (?area= or ?m=) that is not in SP or MG. */
+function pointsOutsideCp2b(search: URLSearchParams): boolean {
+  const code = (search.get('area') ?? search.get('m') ?? '').trim();
+  return code.length >= 2 && !CP2B_UFS.has(code.slice(0, 2));
+}
+
 /** What the URL writes for a scope: `br`, `sp` or `mg`. */
 export function scopeParamValue(scope: MapScope): string {
   if (scope === SCOPE_BRAZIL) return 'br';
@@ -40,9 +48,11 @@ export function parseScopeParam(
   brazilEnabled = false,
 ): MapScope {
   if (!raw || !raw.trim()) {
-    if (brazilEnabled && !isCp2bLink(search)) return SCOPE_BRAZIL;
     // An old link to a Minas Gerais municipality opens the MG pilot, where its pick can be found.
-    return search.get('m')?.trim().startsWith('31') ? '31' : SAO_PAULO_UF;
+    if (search.get('m')?.trim().startsWith('31')) return '31';
+    // A unit outside SP and MG (the Monitor's ?area= or ?m=) exists only in Brazil.
+    if (brazilEnabled && !isCp2bLink(search) && pointsOutsideCp2b(search)) return SCOPE_BRAZIL;
+    return SAO_PAULO_UF;
   }
   const v = raw.trim().toLowerCase();
   if (v === 'br' || v === 'brasil') return brazilEnabled ? SCOPE_BRAZIL : SAO_PAULO_UF;

@@ -55,16 +55,25 @@ describe('useBrazilView', () => {
     expect(mockCrops).toHaveBeenCalledWith(4);
     // The default year is the crop's last year that is not preliminary (2025 is, in release 4).
     expect(result.current.state.year).toBe(2024);
+    // Brasil on /map opens on cana, área, the latest full year (spec 2026-12-10).
     expect(mockMapValues).toHaveBeenLastCalledWith(4, {
-      crop: 'soybean', metric: 'area', source: 'pam', year: 2024, level: 'municipality',
+      crop: 'sugarcane', metric: 'area', source: 'pam', year: 2024, level: 'municipality',
     });
     const params = new URLSearchParams(window.location.search);
     expect(params.get('scope')).toBe('br');
     expect(params.get('mode')).toBe('choropleth');
-    expect(params.get('crop')).toBe('soybean');
+    expect(params.get('crop')).toBe('sugarcane');
     expect(params.get('qty')).toBe('area');
     expect(params.get('year')).toBe('2024');
     expect(result.current.synthetic).toBe(true);
+  });
+
+  it('paints PAM, filled, on /map even when the link asks for MapBiomas, the ratio or dots', () => {
+    // The Biomass Monitor bar shows PAM only for now; the Monitor page keeps every source.
+    for (const query of ['source=mapbiomas', 'source=ratio', 'display=dots']) {
+      const { result } = renderHook(() => useBrazilView(true, `scope=br&crop=soybean&${query}`));
+      expect(result.current.state).toMatchObject({ source: 'pam', display: 'fill' });
+    }
   });
 
   it('reads the view from the link it opened with', () => {

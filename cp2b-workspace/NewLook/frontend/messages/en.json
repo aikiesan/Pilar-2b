@@ -428,150 +428,18 @@
     "scenario_real_tip": "Real Scenario (CP2b N4, accessible potential): the mobilisable potential (N3) after storage losses and the spatial logistic factor computed on the road network (hubs that reach a viable scale). The full factor cascade of the CP2b v5.1 method, reference scenario. SP: 16.4 Mm³/day of CH₄ (min–max scenario envelope 5.2–42.7, not a probability interval). 11 of 17 substrates still carry provisional parameters.",
     "scenario_ideal_tip": "Ideal Scenario (CP2b N3, mobilisable potential): technical potential minus uses that exclude digestion and the methane operating plants already recover, before storage losses and logistics. The CP2b v5.1 headline figure, reference scenario. SP: 19.2 Mm³/day of CH₄ (min–max scenario envelope 7.7–45.0); sugarcane includes surplus bagasse. 11 of 17 substrates still carry provisional parameters.",
     "scenario_served_note": "Real and Ideal scenarios (CP2b method) are available for São Paulo only.",
-    "thematic": {
-      "groups": {
-        "setorial": "Sector",
-        "residuo": "Residue",
-        "energia": "Energy",
-        "logistica": "Logistics",
-        "analise": "Analyses"
-      },
-      "show": "Show thematic maps",
-      "hide": "Hide thematic maps",
-      "title": "Thematic maps",
-      "validating_tooltip": "{description} Under validation for MG.",
-      "validating_badge": "VALIDATING",
-      "short_title": "Themes",
-      "presets": {
-        "total": {
-          "label": "Total potential",
-          "description": "Total biomass by municipality, all sectors combined."
-        },
-        "agricola": {
-          "label": "Agricultural",
-          "description": "Agricultural residues — sugarcane, soybean, corn, coffee, citrus."
-        },
-        "pecuaria": {
-          "label": "Livestock",
-          "description": "Cattle, swine, poultry and aquaculture manure."
-        },
-        "urbano": {
-          "label": "Urban",
-          "description": "OFMSW, urban pruning and WWTP sludge in the selected scenario."
-        },
-        "cana": {
-          "label": "Sugarcane",
-          "description": "Sugarcane straw and bagasse — the state's largest stream."
-        },
-        "soja": {
-          "label": "Soybean",
-          "description": "Soybean straw by municipality."
-        },
-        "milho": {
-          "label": "Corn",
-          "description": "Corn straw and cobs."
-        },
-        "cafe": {
-          "label": "Coffee",
-          "description": "Coffee husk and pulp."
-        },
-        "citrus": {
-          "label": "Citrus",
-          "description": "Citrus pulp (orange)."
-        },
-        "bovinos": {
-          "label": "Cattle",
-          "description": "Cattle manure by municipality."
-        },
-        "suinos": {
-          "label": "Swine",
-          "description": "Swine manure — a high yield per head."
-        },
-        "aves": {
-          "label": "Poultry",
-          "description": "Poultry litter and manure."
-        },
-        "rsu": {
-          "label": "OFMSW",
-          "description": "Organic fraction of municipal solid waste."
-        },
-        "biometano": {
-          "label": "Biomethane",
-          "description": "Biomethane potential (Nm³/day) in the Real scenario."
-        },
-        "bioenergia": {
-          "label": "Bioenergy",
-          "description": "Energy potential (MWh/year) from methane."
-        },
-        "escoamento": {
-          "label": "Gas offtake & pipelines",
-          "description": "Total potential over the gas pipeline network and biogas plants — where there is infrastructure to move the gas."
-        },
-        "aquicultura": {
-          "label": "Aquaculture",
-          "description": "Fish-farming effluent and sludge."
-        },
-        "rpo": {
-          "label": "Urban pruning",
-          "description": "Urban pruning and weeding residues."
-        },
-        "sewage": {
-          "label": "WWTP sludge",
-          "description": "CH₄ potential of sludge from wastewater treatment plants."
-        },
-        "biogas": {
-          "label": "Raw biogas",
-          "description": "Raw biogas (Nm³/day) — methane plus the CO₂ that comes with it."
-        },
-        "rede_eletrica": {
-          "label": "Power grid (SIN)",
-          "description": "Bioenergy over substations and transmission lines — where electricity can be fed in."
-        },
-        "usinas": {
-          "label": "Existing plants",
-          "description": "Theoretical potential vs. plants already in operation (biogas, ethanol, biomass power)."
-        },
-        "restricoes": {
-          "label": "Environmental constraints",
-          "description": "Protected areas, Indigenous lands and settlements — where licensing is not possible."
-        },
-        "rodovias": {
-          "label": "Highways & offtake",
-          "description": "Road network and gas gathering pipelines over the potential."
-        },
-        "clusters": {
-          "label": "Typologies (K4)",
-          "description": "K-means clustering of municipalities by biomass profile (2023)."
-        },
-        "pontos": {
-          "label": "Dot map",
-          "description": "Each dot is a fixed amount of potential, in the colour of the residue’s origin."
-        },
-        "simbolos": {
-          "label": "Circles by origin",
-          "description": "One circle per municipality, its area the size of the potential, its ring split by origin."
-        },
-        "per_capita": {
-          "label": "Per capita potential",
-          "description": "Biomethane per inhabitant (Nm³/inhabitant·year) — potential normalized by resident population (2022 Census)."
-        }
-      },
-      "group_labels": {
-        "setorial": "Sectors",
-        "residuo": "By residue",
-        "energia": "Energy",
-        "logistica": "Logistics",
-        "analise": "Analyses"
-      },
-      "group_titles": {
-        "setorial": "Sectors",
-        "residuo": "By residue",
-        "energia": "Energy",
-        "logistica": "Logistics & infrastructure",
-        "analise": "Advanced analyses"
-      },
-      "panel_intro": "Ready-made thematic maps — one click sets the live map's metric, colors, residue and scenario.",
-      "mg_note": "In the MG pilot, the agricultural themes are active. Livestock and urban are awaiting publication and validation."
+    "monitor_bar": {
+      "title": "Biomass Monitor",
+      "crop": "Crop",
+      "none": "None (biogas map)",
+      "quantity": "Quantity",
+      "source": "PAM (IBGE)",
+      "source_label": "Source",
+      "residue_off": "This crop has no residue in this release",
+      "clear": "Back to the biogas map",
+      "loading": "Loading crops…",
+      "show": "Show the Biomass Monitor",
+      "hide": "Collapse the Biomass Monitor"
     },
     "profilePanel": {
       "detail_aria": "Details for the municipality of {name}",
@@ -1065,8 +933,8 @@
           "body": "Each municipality is colored by the biogas potential of its waste: the stronger the color, the higher the potential. Next, each part of the map in a few steps."
         },
         "themes": {
-          "title": "Ready-made maps",
-          "body": "This strip holds ready-made thematic maps: total potential, agriculture, livestock, urban, sugarcane and more. One click applies the theme to the map."
+          "title": "Biomass Monitor",
+          "body": "Pick a crop, the year and the quantity (area, production or residue) from IBGE's PAM: the map paints every municipality in São Paulo's colour scale. With no crop, it goes back to the biogas map."
         },
         "search": {
           "title": "Find your city",
@@ -1117,7 +985,7 @@
     "analyses": {
       "heading": "Ready analyses",
       "heading_note": "two datasets crossed",
-      "themes_hint": "Maps by sector and residue are in the Themes menu above the map.",
+      "themes_hint": "Crops (PAM) and the colour scale are in the Biomass Monitor, above the map.",
       "close": "Close analysis",
       "loading": "Computing infrastructure per municipality…",
       "failed": "Could not load plants and pipelines. Try again in a moment.",

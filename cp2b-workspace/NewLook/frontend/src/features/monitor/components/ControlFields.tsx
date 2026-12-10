@@ -19,12 +19,15 @@ export default function ControlFields({
   years,
   preliminaryYears,
   onChange,
+  hide = [],
 }: {
   state: MonitorState
   crops: Crop[]
   years: number[]
   preliminaryYears: number[]
   onChange: (patch: Partial<MonitorState>) => void
+  /** Controls a host leaves out: /map paints PAM, filled, so it hides the source and display. */
+  hide?: ReadonlyArray<'source' | 'display'>
 }) {
   const t = useTranslations('monitor')
   const crop = crops.find(c => c.code === state.crop)
@@ -63,6 +66,7 @@ export default function ControlFields({
           }))}
         />
       </div>
+      {!hide.includes('source') && (
       <div>
         <span className='mb-1 block text-[0.8125rem] text-ink-muted'>{t('controls.source')}</span>
         <Segmented<MapSource>
@@ -77,7 +81,9 @@ export default function ControlFields({
           }))}
         />
       </div>
+      )}
       <YearStepper years={years} value={state.year} preliminary={preliminaryYears} onChange={year => onChange({ year })} />
+      {!hide.includes('display') && (
       <div>
         <span className='mb-1 block text-[0.8125rem] text-ink-muted'>{t('controls.display')}</span>
         <Segmented<Display>
@@ -90,6 +96,7 @@ export default function ControlFields({
           ]}
         />
       </div>
+      )}
       <div>
         <span className='mb-1 block text-[0.8125rem] text-ink-muted'>{t('controls.level')}</span>
         <Segmented<MapLevel>

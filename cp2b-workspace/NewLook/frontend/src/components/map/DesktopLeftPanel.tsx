@@ -30,7 +30,6 @@ import { DISPLAY_METRICS, METRIC_SPECS } from '@/lib/mapMetrics';
 import { MiniMatrix } from './BivariateLegend';
 import { ANALYSIS_IDS } from '@/lib/mapAnalyses';
 import { builtInView, type AnalysisView, type MapAnalysisRef } from '@/lib/analysisRegistry';
-import type { ThematicPreset } from '@/data/thematicPresets';
 import { DATA_EXPORT_ENABLED } from '@/lib/featureFlags';
 import { MG_BETA_LAYER_ID } from '@/lib/mapScope';
 import { RESIDUE_META } from '@/lib/residueMeta';
@@ -81,10 +80,6 @@ interface DesktopLeftPanelProps {
   scopeUf?: 'SP' | 'MG';
   /** Active map scenario — the headline strip follows it. */
   scenario?: MapScenarioKey;
-  /** Apply a thematic preset (one-click reconfigure of the map). */
-  onApplyPreset?: (preset: ThematicPreset) => void;
-  /** Id of the last-applied preset, for highlighting; null once edited by hand. */
-  activePresetId?: string | null;
   /** The bivariate analysis painting the map, if any. */
   activeAnalysis?: MapAnalysisRef | null;
   onAnalysisChange?: (ref: MapAnalysisRef | null) => void;
@@ -185,8 +180,8 @@ function AnalysesSection({
   );
 }
 
-// What the choropleth paints and how. The sector and residue filters live in
-// the thematic maps (the Temas menu over the map), the colour scale too.
+// What the choropleth paints and how. Crops (PAM) are painted from the Biomass
+// Monitor over the map, which also holds the colour scale.
 function MapShowsSection({
   visualizationMode, onVisualizationModeChange,
   displayMetric = 'biomass_tons', onDisplayMetricChange, analysisActive, t,
@@ -572,8 +567,8 @@ type SectionId = 'map-panel-analyses' | 'map-panel-shows' | 'map-panel-layers';
  *   the map    which metric the choropleth paints, and how;
  *   layers     every overlay, grouped, with its source when on;
  *   footer     compare, copy the link, the data catalogue.
- * The thematic maps (sector and residue presets) and the colour scale are in
- * the Temas menu over the map; this panel no longer repeats them.
+ * The Biomass Monitor over the map paints crops (PAM) and holds the colour
+ * scale; this panel does not repeat them.
  */
 export default function DesktopLeftPanel({
   selectedResidues, onResiduesChange,
