@@ -21,7 +21,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { ChevronDown, ChevronRight, Sprout, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, Palette, Sprout, X } from 'lucide-react';
 import type { Metric } from '@/features/monitor/api/types';
 import Segmented from '@/features/monitor/components/Segmented';
 import YearStepper from '@/features/monitor/components/YearStepper';
@@ -42,6 +42,12 @@ export interface BiomassMonitorBarProps {
   onOpen: () => void;
   onChange: (patch: Partial<CropPick>) => void;
   onClear: () => void;
+  /**
+   * Off while the Monitor is switched off (production today): the pill keeps
+   * only the colour scale, which used to live in the thematic menu, so the
+   * map does not lose its palette picker; no crop, no request.
+   */
+  monitor?: boolean;
   /** Phones: the ribbon folds to its title. */
   collapsed?: boolean;
   onToggleCollapsed?: () => void;
@@ -107,21 +113,27 @@ export default function BiomassMonitorBar({
   onOpen,
   onChange,
   onClear,
+  monitor = true,
   collapsed = false,
   onToggleCollapsed,
 }: BiomassMonitorBarProps) {
   const t = useTranslations('Map.monitor_bar');
   const tm = useTranslations('monitor');
+  const tPalettes = useTranslations('Map.palettes');
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
   const cropLabel = (code: string) => (tm.has(`crops.${cropKey(code)}`) ? tm(`crops.${cropKey(code)}`) : code);
   const current = crops.find((c) => c.code === pick.crop);
-  const painted = pick.crop !== null;
+  const painted = monitor && pick.crop !== null;
+  const title = monitor ? t('title') : tPalettes('heading');
   const summary = painted
     ? [cropLabel(pick.crop as string), tm(`metrics.${pick.qty}`), pick.year ?? ''].filter(Boolean).join(' · ')
-    : t('title');
+    : title;
+  // Below xl the map's top row is too narrow for the whole summary: the pill
+  // names the crop alone, and the full summary stays in its title.
+  const short = painted ? cropLabel(pick.crop as string) : title;
 
   // Click-away and Escape close the popover; focus goes back to the pill.
   useEffect(() => {
@@ -144,7 +156,7 @@ export default function BiomassMonitorBar({
   }, [open]);
 
   const toggle = () => {
-    if (!open) onOpen();
+    if (!open && monitor) onOpen();
     setOpen((o) => !o);
   };
 
@@ -156,12 +168,18 @@ export default function BiomassMonitorBar({
         onClick={toggle}
         aria-expanded={open}
         aria-haspopup="dialog"
+        title={summary}
         className={`flex min-h-11 max-w-[16rem] items-center gap-2 border border-ink px-3 text-sm font-semibold transition-colors duration-100 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-terra-600 ${
           open ? 'bg-paper-sunken text-ink' : 'bg-paper text-ink hover:bg-paper-sunken'
         }`}
       >
-        <Sprout className="h-4 w-4 shrink-0 text-terra-800" aria-hidden="true" />
-        <span className="truncate">{summary}</span>
+        {monitor ? (
+          <Sprout className="h-4 w-4 shrink-0 text-terra-800" aria-hidden="true" />
+        ) : (
+          <Palette className="h-4 w-4 shrink-0 text-terra-800" aria-hidden="true" />
+        )}
+        <span className="truncate xl:hidden">{short}</span>
+        <span className="hidden truncate xl:inline">{summary}</span>
         <ChevronDown aria-hidden="true" className={`h-3.5 w-3.5 shrink-0 text-ink-muted transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       {painted && allowNone && (
@@ -182,9 +200,14 @@ export default function BiomassMonitorBar({
       {open && (
         <div
           role="dialog"
-          aria-label={t('title')}
-          className="map-pop absolute left-0 top-full z-20 mt-1 max-h-[70vh] w-80 max-w-[calc(100vw-1rem)] space-y-3 overflow-y-auto border border-ink bg-paper p-3"
+          aria-label={title}
+          // Anchored to the pill's right edge from md up: the pill sits at the
+          // right end of the row's left group, so a popover opening rightwards
+          // ran off the screen. Phones keep the left edge (the ribbon's start).
+          className="map-pop absolute left-0 top-full z-20 mt-1 max-h-[70vh] w-80 max-w-[calc(100vw-1rem)] space-y-3 overflow-y-auto border border-ink bg-paper p-3 md:left-auto md:right-0"
         >
+          {monitor && (
+          <>
           <div>
             <label htmlFor="monitor-bar-crop" className="mb-1 block text-[0.8125rem] text-ink-muted">
               {t('crop')}
@@ -238,6 +261,8 @@ export default function BiomassMonitorBar({
           <p className="text-[0.8125rem] text-ink-muted">
             {t('source_label')}: <span className="font-semibold text-ink">{t('source')}</span>
           </p>
+          </>
+          )}
           <PaletteRadios />
         </div>
       )}

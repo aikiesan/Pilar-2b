@@ -1,5 +1,5 @@
 /**
- * useMapPalette — the currently-selected thematic choropleth palette.
+ * useMapPalette — the currently-selected choropleth palette.
  *
  * Same tiny module-level store pattern as useCvdPalette: any component can read
  * or set the palette without a React context wrapping the map, so the palette

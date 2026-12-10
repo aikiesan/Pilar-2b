@@ -439,7 +439,8 @@
       "clear": "Voltar ao mapa de biogás",
       "loading": "Carregando culturas…",
       "show": "Mostrar o Biomass Monitor",
-      "hide": "Recolher o Biomass Monitor"
+      "hide": "Recolher o Biomass Monitor",
+      "biogas_profile": "Ver o perfil de biogás"
     },
     "profilePanel": {
       "detail_aria": "Detalhes do município de {name}",
@@ -820,7 +821,8 @@
       "layers_on": "{count, plural, one {# ligada} other {# ligadas}}",
       "copy_link": "Copiar link",
       "copied": "Copiado",
-      "sections_aria": "Seções do painel"
+      "sections_aria": "Seções do painel",
+      "sector_total": "Total"
     },
     "mobile": {
       "close_filters": "Fechar filtros",

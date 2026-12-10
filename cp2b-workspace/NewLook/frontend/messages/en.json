@@ -439,7 +439,8 @@
       "clear": "Back to the biogas map",
       "loading": "Loading crops…",
       "show": "Show the Biomass Monitor",
-      "hide": "Collapse the Biomass Monitor"
+      "hide": "Collapse the Biomass Monitor",
+      "biogas_profile": "See the biogas profile"
     },
     "profilePanel": {
       "detail_aria": "Details for the municipality of {name}",
@@ -820,7 +821,8 @@
       "layers_on": "{count} on",
       "copy_link": "Copy link",
       "copied": "Copied",
-      "sections_aria": "Panel sections"
+      "sections_aria": "Panel sections",
+      "sector_total": "Total"
     },
     "mobile": {
       "close_filters": "Close filters",

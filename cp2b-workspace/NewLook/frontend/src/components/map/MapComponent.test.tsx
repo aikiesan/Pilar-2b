@@ -1317,6 +1317,13 @@ describe('MapComponent', () => {
       expect(await screen.findByTestId('desktop-left-panel')).toBeInTheDocument();
       expect(screen.queryByTestId('bbp-layer')).not.toBeInTheDocument();
       expect(mockUseReleases).not.toHaveBeenCalledWith(true);
+      // The top row keeps the colour scale, the part of the old thematic menu
+      // that styles any map; no crop, and opening it asks the Monitor nothing.
+      const row = within(document.querySelector('.md\\:block[data-tour="map-themes"]') as HTMLElement);
+      fireEvent.click(row.getByRole('button', { name: /Escala de cores/ }));
+      expect(row.getByRole('radiogroup')).toBeInTheDocument();
+      expect(row.queryByLabelText('Cultura')).not.toBeInTheDocument();
+      expect(mockUseReleases).not.toHaveBeenCalledWith(true);
       fireEvent.click(screen.getByRole('button', { name: /São Paulo/ }));
       expect(screen.queryByRole('option', { name: /Brasil/ })).not.toBeInTheDocument();
     });
@@ -1357,6 +1364,56 @@ describe('MapComponent', () => {
       fireEvent.click(row.getByRole('button', { name: 'Voltar ao mapa de biogás' }));
       expect(await screen.findByTestId('map-legend')).toBeInTheDocument();
       expect(new URLSearchParams(window.location.search).has('crop')).toBe(false);
+    });
+
+    it('shows the crop of a municipality clicked in SP, with a way back to its biogas profile', async () => {
+      mockMonitorEnabled = true;
+      mockDesktop = true;
+      mockUseGeospatialData.mockReturnValue({
+        data: createMunicipalityCollection([createMunicipalityFeature({ name: 'Santos', ibge_code: '3548500' })]),
+        loading: false,
+        error: null,
+      });
+      window.history.replaceState(null, '', '/map?scope=sp&crop=sugarcane');
+      render(<MapComponent />);
+      act(() => { jest.advanceTimersByTime(1500); });
+
+      await screen.findByRole('heading', { name: /Cana-de-açúcar · Área · 2024/ });
+      fireEvent.click(await screen.findByRole('button', { name: 'municipality click' }));
+      // The Monitor's panel in the place window: the value and the PAM series.
+      const back = await screen.findByRole('button', { name: 'Ver o perfil de biogás' });
+      expect(screen.getByRole('heading', { name: 'Ao longo do tempo' })).toBeInTheDocument();
+      const picked = new URLSearchParams(window.location.search).get('m');
+      expect(picked).not.toBeNull();
+
+      // Back to biogas: the crop goes, the municipality stays, its profile opens.
+      fireEvent.click(back);
+      await waitFor(() => expect(new URLSearchParams(window.location.search).has('crop')).toBe(false));
+      expect(new URLSearchParams(window.location.search).get('m')).toBe(picked);
+      expect(screen.queryByRole('button', { name: 'Ver o perfil de biogás' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Ao longo do tempo' })).not.toBeInTheDocument();
+    });
+
+    it('carries the picked municipality from SP into Brasil, at municipality level', async () => {
+      mockMonitorEnabled = true;
+      mockUseGeospatialData.mockReturnValue({
+        data: createMunicipalityCollection([createMunicipalityFeature({ name: 'Santos', ibge_code: '3548500' })]),
+        loading: false,
+        error: null,
+      });
+      window.history.replaceState(null, '', '/map?scope=sp&m=3548500');
+      render(<MapComponent />);
+      act(() => { jest.advanceTimersByTime(1500); });
+      await waitFor(() => expect(screen.getByTestId('municipality-highlight')).toHaveAttribute('data-ibge', '3548500'));
+
+      fireEvent.click(await screen.findByRole('button', { name: /São Paulo/ }));
+      fireEvent.click(screen.getByRole('option', { name: /Brasil/ }));
+      expect(await screen.findByTestId('bbp-layer')).toBeInTheDocument();
+      await waitFor(() => {
+        const br = new URLSearchParams(window.location.search);
+        expect(br.get('area')).toBe('3548500');
+        expect(br.get('level')).toBe('municipality');
+      });
     });
 
     it('opens in Brazil with scope=br: the bbp layer, no CP2B layer or request', async () => {

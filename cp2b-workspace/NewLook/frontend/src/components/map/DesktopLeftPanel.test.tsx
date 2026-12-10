@@ -3,7 +3,7 @@
  * real icons are), so an icon-only button needs a name of its own.
  */
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { axe } from 'jest-axe';
 import DesktopLeftPanel from './DesktopLeftPanel';
 
@@ -50,6 +50,22 @@ describe('DesktopLeftPanel', () => {
     expect(screen.getByRole('button', { name: /Potencial sem planta/ })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: /Potencial sem planta/ }));
     expect(onAnalysisChange).toHaveBeenLastCalledWith(null);
+  });
+
+  it('offers the four sectors in "O mapa mostra", off where the state has no data', () => {
+    const onBiomassTypeChange = jest.fn();
+    render(
+      <DesktopLeftPanel
+        {...baseProps}
+        onBiomassTypeChange={onBiomassTypeChange}
+        availableResidueCategories={['agricultural', 'urban']}
+      />,
+    );
+    const sectors = screen.getByRole('group', { name: 'Tipo de Biomassa' });
+    expect(within(sectors).getByRole('button', { name: 'Total' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(within(sectors).getByRole('button', { name: 'Agrícola' }));
+    expect(onBiomassTypeChange).toHaveBeenCalledWith('agricultural');
+    expect(within(sectors).getByRole('button', { name: 'Pecuária' })).toBeDisabled();
   });
 
   it('folds to its edge strip under the map’s control, keeping one button per section', () => {

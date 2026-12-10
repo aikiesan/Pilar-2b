@@ -76,6 +76,31 @@ describe('BiomassMonitorBar', () => {
     expect(within(crop).queryByRole('option', { name: /Nenhuma/ })).not.toBeInTheDocument();
   });
 
+  it('keeps only the colour scale while the Monitor is off, with no request', () => {
+    const { onOpen } = renderBar({ monitor: false, crops: [] });
+    fireEvent.click(screen.getByRole('button', { name: /Escala de cores/ }));
+    expect(onOpen).not.toHaveBeenCalled();
+    const dialog = screen.getByRole('dialog', { name: 'Escala de cores' });
+    expect(within(dialog).getByRole('radiogroup')).toBeInTheDocument();
+    expect(within(dialog).queryByLabelText('Cultura')).not.toBeInTheDocument();
+    expect(within(dialog).queryByText('PAM (IBGE)')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Voltar ao mapa de biogás' })).not.toBeInTheDocument();
+  });
+
+  it('names the crop alone below xl and the whole view from xl up', () => {
+    renderBar({ pick: { crop: 'sugarcane', qty: 'area', year: 2024 }, years: [2024] });
+    const pill = screen.getByRole('button', { name: /Cana-de-açúcar · Área · 2024/ });
+    expect(pill).toHaveAttribute('title', 'Cana-de-açúcar · Área · 2024');
+    expect(within(pill).getByText('Cana-de-açúcar')).toHaveClass('xl:hidden');
+    expect(within(pill).getByText('Cana-de-açúcar · Área · 2024')).toHaveClass('hidden xl:inline');
+  });
+
+  it('opens the popover from the pill\'s right edge on desktops, so it stays on screen', () => {
+    renderBar();
+    fireEvent.click(screen.getByRole('button', { name: /Biomass Monitor/ }));
+    expect(screen.getByRole('dialog')).toHaveClass('md:right-0 md:left-auto max-w-[calc(100vw-1rem)]');
+  });
+
   it('disables Resíduo for a crop without residue', () => {
     renderBar({ pick: { crop: 'sugarcane', qty: 'area', year: 2024 }, years: [2024] });
     fireEvent.click(screen.getByRole('button', { name: /Cana-de-açúcar/ }));

@@ -94,7 +94,8 @@ import MunicipalitySearch from '@/features/monitor/components/MunicipalitySearch
 import SidePanel from '@/features/monitor/components/SidePanel';
 import { CP2B_LINK_PARAMS, parseScopeParam, scopeParamValue } from './mapScopeParam';
 import { useBrazilView } from './useBrazilView';
-import { useCropMap, type CropPick } from './useCropMap';
+import { cropState, useCropMap, type CropPick } from './useCropMap';
+import type { AreaProps } from '@/features/monitor/api/types';
 import BiomassMonitorBar from './BiomassMonitorBar';
 import CropLegend from './CropLegend';
 import { cropKey } from '@/features/monitor/lib/keys';
@@ -912,7 +913,16 @@ export default function MapComponent({
     if (next === SCOPE_BRAZIL && activeTool) closeTool();
     // The co-digestion cluster panel is SP data: it does not stay over the Brazil map.
     if (next === SCOPE_BRAZIL) { setShowClusterPanel(false); setSelectedClusterId(null); }
-    pendingPick.current = null;
+    // The picked municipality goes along when it exists where the reader goes:
+    // SP or MG into Brasil (Brasil switches to municipalities, as a search pick
+    // does), and Brasil back into the state that holds it. SP and MG hold none
+    // of each other's, so between them the pick ends.
+    const carried =
+      scope === SCOPE_BRAZIL
+        ? bz.selectedArea?.level === 'municipality' ? bz.selectedArea.code : null
+        : selectedMunicipality?.properties?.ibge_code != null ? String(selectedMunicipality.properties.ibge_code) : null;
+    pendingPick.current = next !== SCOPE_BRAZIL && carried?.startsWith(next) ? carried : null;
+    if (next === SCOPE_BRAZIL && carried) bz.update({ level: 'municipality', area: carried });
     setScope(next);
     setSelectedMunicipality(null);
     setHoveredMunicipality(null);
@@ -946,7 +956,7 @@ export default function MapComponent({
       }
       window.history.replaceState(null, '', `${window.location.pathname}?${params.toString()}`);
     }
-  }, [selectedResidues, activeTool, closeTool, setScope, scope, visualizationMode, biomassType, displayMetric, activeAnalysis]);
+  }, [selectedResidues, activeTool, closeTool, setScope, scope, visualizationMode, biomassType, displayMetric, activeAnalysis, bz, selectedMunicipality]);
 
   const handleVisualizationModeChange = (mode: VisualizationMode) => {
     setVisualizationMode(mode);
@@ -1656,6 +1666,61 @@ export default function MapComponent({
     ) : null;
   const toSaoPaulo = () => handleScopeChange(SAO_PAULO_UF);
 
+  // SP and MG with a crop painted: a click shows the crop's data for the
+  // municipality (value, PAM series, rank in its state), the Monitor's side
+  // panel inside the same window, and a way back to its biogas profile that
+  // keeps the municipality. The rank runs over the scope's own municipalities.
+  // Built only while a crop is painted and a municipality picked (no hook here:
+  // this part of the render runs after the loading returns).
+  const cropUnits = new Map<string, AreaProps>();
+  if (!brazil && cropMap.active && pickedCode) {
+    (data?.features ?? []).forEach((feature) => {
+      const code = feature.properties?.ibge_code;
+      if (code == null || code === '') return;
+      const key = String(code);
+      cropUnits.set(key, {
+        level: 'municipality',
+        code: key,
+        name: feature.properties.name,
+        uf: key.startsWith('31') ? 'MG' : 'SP', // i18n-exempt: UF abbreviations
+        rgint: feature.properties.intermediate_region,
+      });
+    });
+  }
+  const cropArea = pickedCode && !brazil && cropMap.active ? cropUnits.get(pickedCode) : undefined;
+  const pickCropUnit = (code: string) => {
+    const feature = data?.features.find((f) => String(f.properties?.ibge_code) === code);
+    if (feature) pickByReader(feature as MunicipalityFeature, true);
+  };
+  const cropPanel = (embedded: { onMinimize?: () => void }) =>
+    cropArea && cropMap.release !== null ? (
+      <div>
+        <SidePanel
+          embedded={{ headingId: PROFILE_TITLE_ID, minimizeLabel: t('info.fold'), ...embedded }}
+          release={cropMap.release}
+          state={cropState(cropMap.pick)}
+          area={cropArea}
+          rgintName={cropArea.rgint}
+          map={cropMap.values.data}
+          unitsByCode={cropUnits}
+          preliminaryYears={cropMap.preliminaryYears}
+          hovered={null}
+          onHover={() => undefined}
+          onSelect={pickCropUnit}
+          onClose={() => selectMunicipality(null)}
+        />
+        <div className="border-t border-line px-4 py-3">
+          <button
+            type="button"
+            onClick={clearCrop}
+            className="min-h-11 text-sm text-terra-600 underline underline-offset-2 focus-ring"
+          >
+            {t('monitor_bar.biogas_profile')}
+          </button>
+        </div>
+      </div>
+    ) : null;
+
   // The Biomass Monitor bar, bound to the scope's view: Brasil's (bz, always a crop) or SP/MG's
   // (cropMap, a crop or none).
   const barBinding = brazil
@@ -1779,7 +1844,7 @@ export default function MapComponent({
           <MapInfoWindow
             folded={infoFolded}
             onFoldedChange={foldInfo}
-            municipality={(
+            municipality={cropPanel({ onMinimize: () => setInfoFolded(true) }) ?? (
               <MunicipalityProfilePanel
                 embedded
                 onMinimize={() => setInfoFolded(true)}
@@ -1859,7 +1924,11 @@ export default function MapComponent({
             groups the right one wraps under, aligned right, instead of
             overlapping the left. The compass is gone: this map never rotates. */}
         <div ref={topRowRef} className="pointer-events-none absolute top-14 left-2 right-2 z-[1000] flex flex-nowrap items-start justify-between gap-2 md:top-3 md:left-[var(--map-left-clear,0.75rem)] md:right-3 md:flex-wrap [&>*]:pointer-events-auto">
-        <div className="flex min-w-0 flex-1 flex-wrap items-start gap-2 md:flex-none">
+        {/* The left group shrinks to the row and wraps its own controls (md
+            up): between 768 and 1280 px, with the left window open, search,
+            state, tools and the Monitor do not fit one line, and a group that
+            kept its full width pushed the Monitor off the screen. */}
+        <div className="flex min-w-0 flex-1 flex-wrap items-start gap-2 md:flex-initial">
           {/* Brazil: the Monitor's search over the bbp municipal names. */}
           {brazil ? (
             <MunicipalitySearch variant="row" areas={bz.searchAreas} onPick={(code) => pickBrazil(code, undefined, { level: 'municipality' })} />
@@ -1925,9 +1994,11 @@ export default function MapComponent({
               />
             </div>
           )}
-          {isMounted && MONITOR_ENABLED && (
+          {/* With the Monitor off (production today) the pill keeps only the
+              colour scale, the part of the old thematic menu that styles any map. */}
+          {isMounted && (
             <div data-tour="map-themes" className="hidden md:block">
-              <BiomassMonitorBar variant="row" {...barBinding} />
+              <BiomassMonitorBar variant="row" {...barBinding} monitor={MONITOR_ENABLED} />
             </div>
           )}
         </div>
@@ -2304,7 +2375,22 @@ export default function MapComponent({
             </aside>
           </MapPresence>
         )}
-        {isMounted && !desktop && !brazil && (
+        {/* SP and MG on phones with a crop painted: the crop's panel in the
+            same sheet chrome as Brasil's. */}
+        {isMounted && !desktop && !brazil && cropArea && (
+          <MapPresence show>
+            <aside
+              aria-label={t('info.label')}
+              className="surface-light absolute z-[1101] map-window flex flex-col overflow-y-auto border-t-[3px] border-ink bg-paper inset-x-0 bottom-[var(--map-bottom-bar,0px)] max-h-[55%]"
+            >
+              <div className="flex justify-center pt-2" aria-hidden="true">
+                <span className="h-1 w-10 bg-ink/40" />
+              </div>
+              {cropPanel({})}
+            </aside>
+          </MapPresence>
+        )}
+        {isMounted && !desktop && !brazil && !cropArea && (
           <MapPresence show={selectedMunicipality !== null}>
             <MunicipalityProfilePanel
               municipality={selectedMunicipality}

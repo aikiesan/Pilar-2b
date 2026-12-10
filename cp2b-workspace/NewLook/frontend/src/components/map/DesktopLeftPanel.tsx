@@ -187,6 +187,7 @@ function MapShowsSection({
   displayMetric = 'biomass_tons', onDisplayMetricChange, analysisActive, t,
   colorMode, onColorModeChange, scopeUf,
   selectedResidues, onResiduesChange, enabledCategories,
+  biomassType, onBiomassTypeChange,
 }: {
   visualizationMode: VisualizationMode;
   onVisualizationModeChange: (m: VisualizationMode) => void;
@@ -200,6 +201,8 @@ function MapShowsSection({
   selectedResidues: ResidueType[];
   onResiduesChange: (r: ResidueType[]) => void;
   enabledCategories: readonly ('agricultural' | 'livestock' | 'urban')[];
+  biomassType: BiomassType;
+  onBiomassTypeChange: (type: BiomassType) => void;
 }) {
   const [residuesOpen, setResiduesOpen] = useState(selectedResidues.length > 0);
   const toggleResidue = (r: ResidueType) =>
@@ -248,6 +251,28 @@ function MapShowsSection({
           return (
             <button key={opt.value} type="button" aria-pressed={active} onClick={() => onVisualizationModeChange(opt.value)} className={segment(active)}>
               {opt.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* The sector the map counts: every residue, or one sector's. Presets
+          were the only way to it on a desktop; it is one row here now. A
+          sector the state has no data for (MG) is shown but off. */}
+      <div data-tour="map-sector" role="group" aria-label={t('biomassTypes.label')} className="grid grid-cols-4 border border-ink">
+        {(['total', 'agricultural', 'livestock', 'urban'] as const).map((type) => {
+          const available = type === 'total' || enabledCategories.includes(type);
+          const active = !analysisActive && biomassType === type;
+          return (
+            <button
+              key={type}
+              type="button"
+              aria-pressed={active}
+              disabled={!available}
+              onClick={() => onBiomassTypeChange(type)}
+              className={`${segment(active)} truncate disabled:cursor-not-allowed disabled:opacity-40`}
+            >
+              {type === 'total' ? t('panel.sector_total') : t(`categories.${type}`)}
             </button>
           );
         })}
@@ -572,6 +597,7 @@ type SectionId = 'map-panel-analyses' | 'map-panel-shows' | 'map-panel-layers';
  */
 export default function DesktopLeftPanel({
   selectedResidues, onResiduesChange,
+  biomassType, onBiomassTypeChange,
   colorMode, onColorModeChange,
   residueBreakdownAvailable = true, availableResidueCategories,
   visualizationMode, onVisualizationModeChange,
@@ -682,6 +708,7 @@ export default function DesktopLeftPanel({
               t={t}
               colorMode={colorMode} onColorModeChange={onColorModeChange} scopeUf={scopeUf}
               selectedResidues={selectedResidues} onResiduesChange={onResiduesChange}
+              biomassType={biomassType} onBiomassTypeChange={onBiomassTypeChange}
               enabledCategories={availableResidueCategories ?? (residueBreakdownAvailable ? ['agricultural', 'livestock', 'urban'] : [])}
             />
             <LayersSection

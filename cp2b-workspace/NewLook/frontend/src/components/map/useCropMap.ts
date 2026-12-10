@@ -59,7 +59,7 @@ function writePickUrl(pick: CropPick): void {
 }
 
 /** The Monitor view the pick stands for: PAM, municipality level, filled. */
-const asState = (pick: CropPick): MonitorState => ({
+export const cropState = (pick: CropPick): MonitorState => ({
   ...DEFAULT_STATE,
   crop: pick.crop ?? DEFAULT_STATE.crop,
   qty: pick.qty,
@@ -84,13 +84,13 @@ export function useCropMap(enabled: boolean, initialSearch: string) {
   // Fit the pick to the release (a year the crop has, no residue where it has none).
   const pick: CropPick = useMemo(() => {
     if (!raw.crop || cropList.length === 0) return raw;
-    const fitted = resolveState(asState(raw), cropList, preliminaryYears);
+    const fitted = resolveState(cropState(raw), cropList, preliminaryYears);
     return { crop: fitted.crop, qty: fitted.qty, year: fitted.year };
   }, [raw, cropList, preliminaryYears]);
   const active = enabled && pick.crop !== null;
 
   const cropInfo = cropList.find((c) => c.code === pick.crop);
-  const years = pick.crop ? yearsFor(cropInfo, asState(pick), preliminaryYears) : [];
+  const years = pick.crop ? yearsFor(cropInfo, cropState(pick), preliminaryYears) : [];
 
   const values = useMapValues(
     release,
