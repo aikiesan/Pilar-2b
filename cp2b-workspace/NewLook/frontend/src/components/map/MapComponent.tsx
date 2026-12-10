@@ -478,11 +478,18 @@ export default function MapComponent({
   const bz = useBrazilView(brazil, initialSearch);
   // An old link that opened SP or MG only through its CP2B parameters names its scope now: those parameters
   // leave the URL later (closing a profile drops `m`, closing a tool drops `tool`), and a bare /map opens Brazil.
+  // A Brazil link that also carries CP2B parameters (scope=br&mode=…) drops them: they stay in memory
+  // for the way back to SP, as after a switch, but a Brazil link carries no CP2B view.
   useEffect(() => {
-    if (!MONITOR_ENABLED || initialScope === SCOPE_BRAZIL || typeof window === 'undefined') return;
+    if (!MONITOR_ENABLED || typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
-    if (params.get('scope')) return;
-    params.set('scope', scopeParamValue(initialScope));
+    if (initialScope === SCOPE_BRAZIL) {
+      if (!CP2B_LINK_PARAMS.some((key) => params.has(key))) return;
+      CP2B_LINK_PARAMS.forEach((key) => params.delete(key));
+    } else {
+      if (params.get('scope')) return;
+      params.set('scope', scopeParamValue(initialScope));
+    }
     window.history.replaceState(null, '', `${window.location.pathname}?${params.toString()}`);
     // Once, on mount: the scope the link opened in.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -927,13 +934,15 @@ export default function MapComponent({
           params.set('mode', visualizationMode);
           if (biomassType !== 'total') params.set('type', biomassType);
           if (displayMetric !== 'biomass_tons') params.set('metric', displayMetric);
+          // The analysis still paints the SP map, so its link comes back with it.
+          if (activeAnalysis) params.set('a', activeAnalysis);
         }
         if (nextResidues.length > 0) params.set('r', nextResidues.join(','));
         else params.delete('r');
       }
       window.history.replaceState(null, '', `${window.location.pathname}?${params.toString()}`);
     }
-  }, [selectedResidues, activeTool, closeTool, setScope, scope, visualizationMode, biomassType, displayMetric]);
+  }, [selectedResidues, activeTool, closeTool, setScope, scope, visualizationMode, biomassType, displayMetric, activeAnalysis]);
 
   const handleVisualizationModeChange = (mode: VisualizationMode) => {
     setVisualizationMode(mode);

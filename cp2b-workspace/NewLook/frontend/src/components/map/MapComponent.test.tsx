@@ -1412,6 +1412,38 @@ describe('MapComponent', () => {
       expect(sp.has('crop')).toBe(false);
     });
 
+    it('drops CP2B parameters from a Brazil link on open', async () => {
+      mockMonitorEnabled = true;
+      window.history.replaceState(null, '', '/map?scope=br&mode=choropleth&r=sugarcane');
+      render(<MapComponent />);
+      act(() => { jest.advanceTimersByTime(1500); });
+
+      expect(await screen.findByTestId('bbp-layer')).toBeInTheDocument();
+      await waitFor(() => expect(new URLSearchParams(window.location.search).has('mode')).toBe(false));
+      const br = new URLSearchParams(window.location.search);
+      expect(br.has('r')).toBe(false);
+      expect(br.get('scope')).toBe('br');
+    });
+
+    it('brings ?a= back with the analysis on the way back from Brazil', async () => {
+      mockMonitorEnabled = true;
+      mockAnalysesEnabled = true;
+      window.history.replaceState(null, '', '/map?scope=sp&a=lacuna');
+      render(<MapComponent />);
+      act(() => { jest.advanceTimersByTime(1500); });
+
+      fireEvent.click(await screen.findByRole('button', { name: /São Paulo/ }));
+      fireEvent.click(screen.getByRole('option', { name: /Brasil/ }));
+      expect(await screen.findByTestId('bbp-layer')).toBeInTheDocument();
+      expect(new URLSearchParams(window.location.search).has('a')).toBe(false);
+
+      fireEvent.click(await screen.findByRole('button', { name: /Brasil/ }));
+      fireEvent.click(screen.getByRole('option', { name: /São Paulo/ }));
+      await waitFor(() => expect(new URLSearchParams(window.location.search).get('a')).toBe('lacuna'));
+      expect(await screen.findByTestId('desktop-left-panel')).toHaveAttribute('data-active-analysis', 'lacuna');
+      mockAnalysesEnabled = false;
+    });
+
     it('writes scope=sp for an old SP link, so dropping its pick later does not reopen Brazil', async () => {
       mockMonitorEnabled = true;
       window.history.replaceState(null, '', '/map?m=3550308');

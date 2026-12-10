@@ -3,8 +3,11 @@
  * host map must come off again: on unmount, and when the level changes under
  * it (the dots of the old level must not stay over the new outlines).
  *
- * Leaflet is replaced by a small fake that only records which layers sit on
- * the map, so the test reads what a host map would be left holding.
+ * Leaflet is replaced by a small fake that records which layers sit on the
+ * map (renderers included: a path drawn with a renderer adds it to the map, as
+ * Leaflet does), the options each GeoJSON layer was built with, and the order
+ * of bringToFront calls, so the test reads what a host map would be left
+ * holding and where each layer draws.
  */
 import React from 'react'
 import { render } from '@testing-library/react'
@@ -20,11 +23,12 @@ interface FakeLayer {
   [key: string]: unknown
 }
 
-const mockOnMap = new Set<FakeLayer>()
+const mockOnMap = new Set<unknown>()
+const mockFront: string[] = []
 const mockMap = {
-  addLayer: (l: FakeLayer) => mockOnMap.add(l),
-  removeLayer: (l: FakeLayer) => mockOnMap.delete(l),
-  hasLayer: (l: FakeLayer) => mockOnMap.has(l),
+  addLayer: (l: unknown) => mockOnMap.add(l),
+  removeLayer: (l: unknown) => mockOnMap.delete(l),
+  hasLayer: (l: unknown) => mockOnMap.has(l),
   on: jest.fn(),
   off: jest.fn(),
   getZoom: () => 4,
@@ -50,6 +54,9 @@ jest.mock('leaflet', () => {
       addTo(target: unknown) {
         if (target === mockMap) mockOnMap.add(self)
         else (target as FakeLayer).children.push(self)
+        // Leaflet adds a path's renderer to the map the first time the path draws, and never removes it.
+        const renderer = (self.options as { renderer?: unknown } | undefined)?.renderer
+        if (renderer) mockOnMap.add(renderer)
         return self
       },
       remove() {
@@ -59,25 +66,30 @@ jest.mock('leaflet', () => {
       on: () => self,
       bindTooltip: () => self,
       setStyle: () => self,
-      bringToFront: () => self,
+      bringToFront: () => {
+        mockFront.push(self.kind)
+        return self
+      },
     }
     return self
   }
   const L = {
-    canvas: () => ({ kind: 'renderer' }),
-    svg: () => ({ kind: 'renderer' }),
+    canvas: (options: unknown) => ({ kind: 'canvas', options }),
+    svg: (options: unknown) => ({ kind: 'svg', options }),
     latLng: (lat: number, lng: number) => ({ lat, lng }),
     layerGroup: () => layer('group'),
-    circleMarker: (center: unknown) => layer('dot', { center }),
+    circleMarker: (center: unknown, options: unknown) => layer('dot', { center, options }),
     marker: () => layer('marker'),
-    polyline: () => layer('line'),
+    polyline: (_: unknown, options: unknown) => layer('line', { options }),
     divIcon: () => ({}),
     control: { zoom: () => layer('zoom') },
-    geoJSON: (data: { features?: { properties: { code: string } }[] }) => {
+    geoJSON: (data: { features?: { properties: { code: string; level?: string } }[] }, options: unknown) => {
       const units = (data.features ?? []).map(f =>
         layer('unit', { feature: f, code: f.properties.code, getCenter: () => ({ lat: 0, lng: 0 }) })
       )
       return layer('geojson', {
+        options,
+        level: data.features?.[0]?.properties.level,
         eachLayer: (fn: (l: FakeLayer) => void) => units.forEach(fn),
         getBounds: () => ({}),
       })
@@ -130,13 +142,20 @@ const props = (over: Partial<BbpBiomassLayerProps> = {}): BbpBiomassLayerProps =
 })
 
 const dotsOnMap = () =>
-  [...mockOnMap].filter(l => l.kind === 'group').flatMap(g => g.children.filter(c => c.kind === 'dot'))
+  ([...mockOnMap] as FakeLayer[]).filter(l => l.kind === 'group').flatMap(g => g.children.filter(c => c.kind === 'dot'))
 
 beforeAll(() => {
   // jsdom has no User Timing marks; the layer only records timings with them.
   Object.assign(performance, { mark: jest.fn(), measure: jest.fn() })
 })
-beforeEach(() => mockOnMap.clear())
+beforeEach(() => {
+  mockOnMap.clear()
+  mockPanes.clear()
+  mockFront.length = 0
+})
+
+const layersOnMap = () => [...mockOnMap] as FakeLayer[]
+const optionsOf = (l: FakeLayer) => l.options as { renderer?: { kind: string }; pane?: string }
 
 describe('BbpBiomassLayer', () => {
   it('draws one dot per unit with a value', () => {
@@ -150,13 +169,41 @@ describe('BbpBiomassLayer', () => {
     )
     expect(mockOnMap.size).toBeGreaterThan(0)
     unmount()
-    expect([...mockOnMap].map(l => l.kind)).toEqual([])
+    expect(([...mockOnMap] as FakeLayer[]).map(l => l.kind)).toEqual([])
   })
 
   it('redraws the dots for the new level when the geometry changes', () => {
     const { rerender } = render(<BbpBiomassLayer {...props()} />)
     rerender(<BbpBiomassLayer {...props({ geometry: geometry('uf', ['RO', 'AC', 'AM']) })} />)
     expect(dotsOnMap()).toHaveLength(3)
-    expect([...mockOnMap].filter(l => l.kind === 'group')).toHaveLength(1)
+    expect(([...mockOnMap] as FakeLayer[]).filter(l => l.kind === 'group')).toHaveLength(1)
+  })
+
+  it('draws the units on the canvas and the hover and selection outlines on their own SVG pane', () => {
+    render(<BbpBiomassLayer {...props({ display: 'fill', selected: '1101', hovered: '1102' })} />)
+    const units = layersOnMap().find(l => l.kind === 'geojson' && l.level === 'rgint')
+    expect(optionsOf(units!).renderer?.kind).toBe('canvas')
+    // The hover outline sits on the map; the selection's sits in its group, with the centre node.
+    const everything = layersOnMap().flatMap(l => [l, ...(l.children ?? [])])
+    const outlines = everything.filter(l => l.kind === 'geojson' && optionsOf(l)?.pane === 'bbpOutline')
+    expect(outlines).toHaveLength(2)
+    for (const o of outlines) expect(optionsOf(o).renderer?.kind).toBe('svg')
+    expect(mockPanes.get('bbpOutline')?.style).toMatchObject({ zIndex: '450', pointerEvents: 'none' })
+  })
+
+  it('puts the state lines back on top when the level changes', () => {
+    const states = geometry('uf', ['RO'])
+    const { rerender } = render(<BbpBiomassLayer {...props({ display: 'fill', states })} />)
+    mockFront.length = 0
+    rerender(<BbpBiomassLayer {...props({ display: 'fill', states, geometry: geometry('uf', ['RO', 'AC', 'AM']) })} />)
+    expect(mockFront).toEqual(['geojson'])
+  })
+
+  it('takes its own renderers off the host map when it unmounts', () => {
+    const { unmount } = render(<BbpBiomassLayer {...props({ display: 'fill', hovered: '1102' })} />)
+    expect([...mockOnMap].some(l => (l as { kind: string }).kind === 'svg')).toBe(true)
+    expect([...mockOnMap].some(l => (l as { kind: string }).kind === 'canvas')).toBe(true)
+    unmount()
+    expect([...mockOnMap]).toEqual([])
   })
 })
