@@ -9,6 +9,7 @@ import type {
   ChecksResponse,
   CoverageResponse,
   CropsResponse,
+  FeedstockMapResponse,
   GeometryResponse,
   MapLevel,
   MapResponse,
@@ -150,3 +151,22 @@ export interface AreasResponse {
 /** Names of one level's areas (the panel names a municipality's intermediate region). */
 export const useAreas = (release: number | null, level: 'brazil' | 'uf' | 'rgint') =>
   useReleaseQuery<AreasResponse>('areas', release, { level })
+
+/** The API caches a feedstock answer for 15 min; the page keeps it as long. */
+export const FEEDSTOCK_STALE_MS = 15 * 60 * 1000
+
+/**
+ * One feedstock variable (PR #84). `year` omitted asks for the last non-preliminary year; the answer
+ * carries every year the variable has. `null` asks nothing.
+ */
+export function useFeedstockMap(request: { variable: string; year?: number | null } | null) {
+  return useQuery({
+    queryKey: monitorKeys.route('feedstock-map', null, { variable: request?.variable, year: request?.year ?? undefined }),
+    queryFn: ({ signal }) =>
+      fetchMonitor<FeedstockMapResponse>('feedstock-map', { variable: request?.variable, year: request?.year }, { signal }),
+    ...stable,
+    staleTime: FEEDSTOCK_STALE_MS,
+    enabled: request !== null,
+    placeholderData: (prev) => (prev !== undefined && prev.variable === request?.variable ? keepPreviousData(prev) : undefined),
+  })
+}

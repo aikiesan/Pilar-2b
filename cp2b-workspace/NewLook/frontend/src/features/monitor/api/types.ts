@@ -199,3 +199,29 @@ export interface ApiErrorBody {
   code: ErrorCode | string
   message: string
 }
+
+/**
+ * `/feedstock-map` (PR #84): one PPM or SNIS variable for every municipality, in the shape of `/map` but
+ * outside bbp, so with no release. Values are IBGE's and SNIS's as published, in their own unit: a source
+ * zero is 0, a municipality without a row (no answer, "..", "...", "X") is `null`.
+ */
+export type FeedstockUnit = 'head' | 'kg' | 'mil_m3' | 't'
+export interface FeedstockMapResponse {
+  variable: string
+  source: 'ibge_ppm' | 'snis'
+  source_label: string
+  year: number
+  /** Every year the table holds for this variable, ascending. */
+  years: number[]
+  level: 'municipality'
+  unit: FeedstockUnit
+  rule: string
+  spatial_unit: 'municipality'
+  preliminary: boolean
+  values: Record<string, number | null>
+  counts: { with_value: number; total: number }
+  /** Four inner edges of five quantile classes over the national positive values; `null` with fewer than 5. */
+  breaks: [number, number, number, number] | null
+  classing: 'quantile'
+  breaks_source: 'api_interim'
+}

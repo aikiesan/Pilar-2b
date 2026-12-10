@@ -14,7 +14,7 @@
  * the whole ramp (0, 2, 4, 5, 7): taking the first five would lose its dark end.
  * A source zero and "no value" stay off the ramp and apart from each other.
  */
-import type { MapResponse } from '@/features/monitor/api/types';
+import type { MapResponse, Unit } from '@/features/monitor/api/types';
 import { classFor, classKeys } from '@/features/monitor/lib/classes';
 import {
   getCvdRamp,
@@ -26,6 +26,21 @@ import {
 } from '@/lib/mapMetrics';
 
 export const CROP_CLASS_COUNT = 5;
+
+/**
+ * What the bar paints: a /map answer (a PAM crop) or a /feedstock-map answer
+ * (herds, aquaculture, urban waste). Both carry values by IBGE code, the served
+ * breaks and a unit; only a ratio map (unit "1") classes differently.
+ */
+export interface PaintMap {
+  values: Record<string, number | null>;
+  breaks: readonly number[] | null;
+  unit: string;
+  unavailable?: MapResponse['unavailable'];
+}
+
+/** classFor only asks whether the map is a ratio; every other unit is a magnitude. */
+const classUnit = (unit: string): Unit => (unit === '1' ? '1' : 't');
 
 /** `n` stops spread over the whole ramp, first and last included. */
 export function spreadStops(ramp: readonly string[], n = CROP_CLASS_COUNT): string[] {
@@ -49,13 +64,13 @@ export function cropClassColors(opts: {
  * "no value": bbp drops all-zero rows, so it cannot be read as a zero.
  */
 export function cropFillFor(
-  map: MapResponse | undefined,
+  map: PaintMap | undefined,
   colors: readonly string[],
 ): ((code: string) => string) | null {
   if (!map || map.unavailable) return null;
-  const keys = classKeys(map.unit);
+  const keys = classKeys(classUnit(map.unit));
   return (code: string) => {
-    const cls = classFor(map.values[code], map.breaks, map.unit);
+    const cls = classFor(map.values[code], map.breaks, classUnit(map.unit));
     if (cls === 'zero') return ZERO_FILL;
     const index = keys.indexOf(cls);
     return index === -1 ? NO_DATA_FILL : colors[index];
@@ -71,7 +86,7 @@ export interface CropLegendRow {
 }
 
 /** The legend: the five classes on the served breaks (when there are any), then zero and no value. */
-export function cropLegendRows(map: MapResponse, colors: readonly string[]): CropLegendRow[] {
+export function cropLegendRows(map: PaintMap, colors: readonly string[]): CropLegendRow[] {
   const rows: CropLegendRow[] = [];
   const b = map.breaks;
   if (b && b.length === 4) {

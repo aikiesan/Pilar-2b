@@ -14,28 +14,39 @@
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ChevronDown, ChevronUp } from 'lucide-react';
-import type { MapResponse } from '@/features/monitor/api/types';
 import { useFormat } from '@/hooks/useFormat';
-import { cropLegendRows, type CropLegendRow } from '@/lib/cropClasses';
+import { cropLegendRows, type CropLegendRow, type PaintMap } from '@/lib/cropClasses';
+
+/** Units the API names with a code (PR #84); PAM's ha and t read as they are. */
+const WORDED_UNITS = ['head', 'kg', 'mil_m3', 't'] as const;
 
 export interface CropLegendProps {
-  map: MapResponse;
+  map: PaintMap;
   colors: readonly string[];
   /** The painted view, e.g. "Cana-de-açúcar · Área · 2024". */
   title: string;
   scopeLabel: string;
+  /**
+   * The "no value" row. Defaults to the Monitor's "zero ou não informado"
+   * (bbp drops all-zero rows); a feedstock map serves its zeros, so there a
+   * missing value is only "sem dado".
+   */
+  noValueLabel?: string;
 }
 
-export default function CropLegend({ map, colors, title, scopeLabel }: CropLegendProps) {
+export default function CropLegend({ map, colors, title, scopeLabel, noValueLabel }: CropLegendProps) {
   const t = useTranslations('Map');
   const tm = useTranslations('monitor');
   const format = useFormat();
   const [collapsed, setCollapsed] = useState(false);
-  const unit = map.unit === '1' ? '' : ` ${map.unit}`;
+  // The served unit, in words where the API code is not one (head → cab., mil_m3 → mil m³).
+  const worded = WORDED_UNITS.find((u) => u === map.unit);
+  const unitWord = worded ? t(`monitor_bar.units.${worded}`) : map.unit;
+  const unit = map.unit === '1' ? '' : ` ${unitWord}`;
 
   const label = (row: CropLegendRow): string => {
     if (row.kind === 'zero') return t('legend.zero');
-    if (row.kind === 'novalue') return tm('legend.novalue');
+    if (row.kind === 'novalue') return noValueLabel ?? tm('legend.novalue');
     if (row.from === null && row.to !== null) return `< ${format.compact(row.to)}${unit}`;
     if (row.to === null && row.from !== null) return `≥ ${format.compact(row.from)}${unit}`;
     return `${format.compact(row.from as number)}–${format.compact(row.to as number)}${unit}`;
