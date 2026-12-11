@@ -20,6 +20,7 @@ from app.api.v1.endpoints import (
     mandate,
     mapbiomas,
     monitor,
+    monitor_feedstock,
     municipalities,
     newsletter,
     proximity,
@@ -118,6 +119,9 @@ api_router.include_router(mandate.router, prefix="/mandate", tags=["mandate", "b
 
 # Biomass Monitor: bbp releases, read-only, behind MONITOR_ENABLED (docs/monitor/)
 api_router.include_router(monitor.router, prefix="/monitor", tags=["monitor", "biomass"])
+# Feedstock map (PPM herds and aquaculture, SNIS), read-only from
+# municipality_timeseries, behind the same flag
+api_router.include_router(monitor_feedstock.router, prefix="/monitor", tags=["monitor", "biomass"])
 
 # Sources of every map layer and page block (fontes_dados.yaml)
 api_router.include_router(sources.router, prefix="/sources", tags=["sources"])

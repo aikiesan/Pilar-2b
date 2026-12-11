@@ -334,3 +334,50 @@ labelled `SYNTHETIC A/B, Brazil (test data, not real)`.
     2025 preliminary pam map, corn_1st (`no_class`), sugarcane production, and residue (404).
 - `geometry_level_municipality.json` is 4.7 MB. Keep it out of git, or regenerate it, rather than committing it
   to the frontend.
+
+## Feedstock map (outside bbp)
+
+Added 2026-12-10 for the Biomass Monitor bar's Rebanhos, Aquicultura and Urbano groups. Implemented in
+`backend/app/api/v1/endpoints/monitor_feedstock.py` and `backend/app/services/feedstock_map.py`, behind the same
+`MONITOR_ENABLED` flag. Unlike every route above, it does not read bbp: it reads `public.municipality_timeseries`
+(the promoted PPM and SNIS series) through the app's own pool, in a read-only transaction. So it carries no
+`release_id` or `release_label`, and it takes no `release` param.
+
+### `GET /feedstock-map?variable=&year=`
+```json
+{"variable": "bovino", "source": "ibge_ppm", "source_label": "IBGE PPM", "year": 2024,
+ "years": [2008, 2009, "…", 2024], "level": "municipality", "unit": "head", "rule": "as_reported",
+ "spatial_unit": "municipality", "preliminary": false, "values": {"1100015": 585500.0, "3550308": 495.0,
+ "3548807": null}, "counts": {"with_value": 5537, "total": 5571},
+ "breaks": [4600.0, 9985.0, 19147.0, 44742.0], "classing": "quantile", "breaks_source": "api_interim"}
+```
+- `variable` (required), a closed list. Anything else, missing included, is `400 bad_param`:
+
+  | Group | `variable` | `source` / `source_label` | `unit` |
+  |---|---|---|---|
+  | Rebanhos (herd totals) | `bovino`, `bubalino`, `caprino`, `ovino`, `equino`, `suino_total`, `galinaceos_total`, `codornas` | `ibge_ppm` / `IBGE PPM` | `head` |
+  | Aquicultura | `aquicultura_peixes`, `aquicultura_camarao`, `aquicultura_moluscos` | `ibge_ppm` / `IBGE PPM` | `kg` |
+  | Urbano | `esgoto_coletado`, `esgoto_tratado` | `snis` / `SNIS` | `mil_m3` |
+  | Urbano | `rdo_rpu_coletado` | `snis` / `SNIS` | `t` |
+
+  Subset herds (`suino_matrizes`, `galinaceos_galinhas`) and animal products (`leite`, `ovos_*`, `mel`) are left
+  out on purpose: a subset summed with its total double-counts.
+- `year`: one of `years`, the years the table holds for that variable (PPM herds 2008–2024, aquaculture 2013–2024,
+  SNIS 2008–2022 today). Omitted means the last non-preliminary year. A year the table does not hold, or text that
+  is not a year, is `400 bad_param`. A variable with no rows at all is `404 not_in_release`.
+- `values` has one key for every municipality in `public.municipalities` (5,571), the 7-digit IBGE code.
+  Values pass through **unchanged**, as IBGE and SNIS published them, in the stored `unit`: no biogas conversion,
+  no scaling. The frontend may only format.
+- **Missing values.** The ingest writes SIDRA `-` as `0` and drops `..`, `...` and `X` instead of writing them;
+  SNIS non-answers are dropped the same way. So `0` is a measured zero, and a municipality with no row is `null`
+  ("sem dado"), never `0`. The table does not keep `X` (suppressed) apart from `..` (not available), so **no
+  `suppressed` flag is served**; both read as `null`.
+- `preliminary` is true when the year's rows are stored with quality `preliminary` (a year bbp still marked
+  preliminary at promotion).
+- `counts.with_value` counts municipalities with a positive value; `total` is the number of keys.
+- Breaks follow `/map`: the 4 inner edges of 5 quantile classes, computed on the server over the **national
+  positive values only** (0 and `null` get their own swatches), `null` when fewer than 5 positive values exist.
+  `classing` is `quantile`, `breaks_source` is `api_interim`.
+- A slice stored in more than one unit answers `500 mixed_units` rather than converting.
+- `format=csv` is `400 bad_param`. Caching: key = route + `variable` + `year`, 15 min; a hit opens no connection.
+- About 80–100 KB raw at municipality level.
