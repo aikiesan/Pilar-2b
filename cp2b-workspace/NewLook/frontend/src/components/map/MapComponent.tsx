@@ -1944,8 +1944,8 @@ export default function MapComponent({
             </div>
           )}
           {/* Opens Metaninho's guided tour at any time. */}
-          {/* The tour describes the CP2B map: it is not offered over the Brazil bbp layer. */}
-          {isMounted && !brazil && <MapTourButton />}
+          {/* The tour describes the CP2B map: from Brazil it opens in São Paulo (MapTour's prepare). */}
+          {isMounted && <MapTourButton />}
         </div>
         {/* Layer alerts (md up): a full-width line of the row, so they land
             under the controls on one line or two. Status only, no clicks: the
@@ -1958,7 +1958,7 @@ export default function MapComponent({
         </div>{/* end top row */}
 
         {/* First visit: Metaninho offers the guided tour. */}
-        {isMounted && !brazil && <MapTour />}
+        {isMounted && <MapTour prepare={brazil ? toSaoPaulo : undefined} />}
 
         {/* Keyboard instructions for the interactive map (WCAG 2.1.1). */}
         <p id="map-keyboard-help" className="sr-only">{t(brazil ? 'map_keyboard_help_br' : 'map_keyboard_help')}</p>

@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useTranslations } from 'next-intl'
 import { X } from 'lucide-react'
 import { useJoyride, STATUS, type EventData, type Step, type TooltipRenderProps } from 'react-joyride'
@@ -154,8 +154,12 @@ export function MapTourButton() {
  * tour or "Não mostrar novamente" stops the offer; "Agora não", the close
  * button and Escape only for this visit. The offer waits for the cookie
  * choice, so the cookie banner never covers its buttons.
+ *
+ * The tour describes the CP2B map's controls. Where they are not on screen
+ * (the Brazil scope), `prepare` switches to a scope that has them: the tour
+ * then starts once that scope has rendered, instead of skipping most steps.
  */
-export default function MapTour() {
+export default function MapTour({ prepare }: { prepare?: () => void } = {}) {
   const t = useTranslations('Map.tour')
   const [steps, setSteps] = useState<Step[]>([])
   const [run, setRun] = useState(false)
@@ -186,7 +190,9 @@ export default function MapTour() {
     },
   })
 
-  const start = useCallback(() => {
+  // Asked for while `prepare` was set: starts when the scope that has the controls is on screen.
+  const [pending, setPending] = useState(false)
+  const begin = useCallback(() => {
     setOffer(false)
     setSteps(
       STEPS.flatMap((s): Step[] => {
@@ -204,6 +210,30 @@ export default function MapTour() {
     )
     setRun(true)
   }, [t])
+
+  const latestPrepare = useRef(prepare)
+  useEffect(() => {
+    latestPrepare.current = prepare
+  })
+  const start = useCallback(() => {
+    if (latestPrepare.current) {
+      setOffer(false)
+      setPending(true)
+      latestPrepare.current()
+      return
+    }
+    begin()
+  }, [begin])
+
+  // The other scope's controls mount after the switch (some load on demand): give them a moment.
+  useEffect(() => {
+    if (!pending || prepare) return
+    const timer = window.setTimeout(() => {
+      setPending(false)
+      begin()
+    }, 400)
+    return () => window.clearTimeout(timer)
+  }, [pending, prepare, begin])
 
   useEffect(() => {
     if (run) controls.start(0)
