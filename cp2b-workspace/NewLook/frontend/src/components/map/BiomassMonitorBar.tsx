@@ -28,7 +28,9 @@ import YearStepper from '@/features/monitor/components/YearStepper';
 import { cropKey } from '@/features/monitor/lib/keys';
 import { MAP_PALETTES } from '@/lib/mapMetrics';
 import { useMapPalette } from '@/hooks/useMapPalette';
+import { FEEDSTOCK_GROUPS, feedstockSource, feedstockUnit, isFeedstock, type FeedstockGroup } from '@/lib/feedstock';
 import type { CropPick } from './useCropMap';
+import type { FeedstockPick } from './useFeedstockView';
 
 export interface BiomassMonitorBarProps {
   variant: 'row' | 'ribbon';
@@ -42,6 +44,15 @@ export interface BiomassMonitorBarProps {
   onOpen: () => void;
   onChange: (patch: Partial<CropPick>) => void;
   onClear: () => void;
+  /**
+   * Herds, aquaculture and urban waste (PPM and SNIS, every scope). Picking
+   * one paints it in place of a crop; the caller keeps the two exclusive.
+   */
+  feed?: {
+    pick: FeedstockPick;
+    years: number[];
+    onChange: (patch: Partial<FeedstockPick>) => void;
+  };
   /**
    * Off while the Monitor is switched off (production today): the pill keeps
    * only the colour scale, which used to live in the thematic menu, so the
@@ -113,6 +124,7 @@ export default function BiomassMonitorBar({
   onOpen,
   onChange,
   onClear,
+  feed,
   monitor = true,
   collapsed = false,
   onToggleCollapsed,
@@ -126,14 +138,22 @@ export default function BiomassMonitorBar({
 
   const cropLabel = (code: string) => (tm.has(`crops.${cropKey(code)}`) ? tm(`crops.${cropKey(code)}`) : code);
   const current = crops.find((c) => c.code === pick.crop);
-  const painted = monitor && pick.crop !== null;
+  const feedVar = monitor ? feed?.pick.variable ?? null : null;
+  const painted = monitor && (pick.crop !== null || feedVar !== null);
   const title = monitor ? t('title') : tPalettes('heading');
-  const summary = painted
-    ? [cropLabel(pick.crop as string), tm(`metrics.${pick.qty}`), pick.year ?? ''].filter(Boolean).join(' · ')
-    : title;
+  const summary = !painted
+    ? title
+    : feedVar
+      ? [t(`feedstock.${feedVar}`), t(`quantity_short.${feedstockUnit(feedVar)}`), feed?.pick.year ?? ''].filter(Boolean).join(' · ')
+      : [cropLabel(pick.crop as string), tm(`metrics.${pick.qty}`), pick.year ?? ''].filter(Boolean).join(' · ');
   // Below xl the map's top row is too narrow for the whole summary: the pill
-  // names the crop alone, and the full summary stays in its title.
-  const short = painted ? cropLabel(pick.crop as string) : title;
+  // names the biomass alone, and the full summary stays in its title.
+  const short = !painted ? title : feedVar ? t(`feedstock.${feedVar}`) : cropLabel(pick.crop as string);
+  const pickBiomass = (value: string) => {
+    if (isFeedstock(value)) feed?.onChange({ variable: value, year: null });
+    else if (value) onChange({ crop: value });
+    else onClear();
+  };
 
   // Click-away and Escape close the popover; focus goes back to the pill.
   useEffect(() => {
@@ -210,25 +230,54 @@ export default function BiomassMonitorBar({
           <>
           <div>
             <label htmlFor="monitor-bar-crop" className="mb-1 block text-[0.8125rem] text-ink-muted">
-              {t('crop')}
+              {feed ? t('biomass') : t('crop')}
             </label>
             <select
               id="monitor-bar-crop"
-              value={pick.crop ?? ''}
-              disabled={loading && crops.length === 0}
-              onChange={(e) => (e.target.value ? onChange({ crop: e.target.value }) : onClear())}
+              value={feedVar ?? pick.crop ?? ''}
+              disabled={loading && crops.length === 0 && !feed}
+              onChange={(e) => pickBiomass(e.target.value)}
               className="min-h-10 w-full border border-ink bg-paper px-3 text-[0.9375rem] text-ink focus-ring"
             >
               {allowNone && <option value="">{t('none')}</option>}
               {loading && crops.length === 0 && <option value="" disabled>{t('loading')}</option>}
-              {crops.map((c) => (
-                <option key={c.code} value={c.code}>
-                  {cropLabel(c.code)}
-                </option>
-              ))}
+              {feed ? (
+                <>
+                  <optgroup label={t('groups.crops')}>
+                    {crops.map((c) => (
+                      <option key={c.code} value={c.code}>
+                        {cropLabel(c.code)}
+                      </option>
+                    ))}
+                  </optgroup>
+                  {(Object.keys(FEEDSTOCK_GROUPS) as FeedstockGroup[]).map((group) => (
+                    <optgroup key={group} label={t(`groups.${group}`)}>
+                      {FEEDSTOCK_GROUPS[group].map((v) => (
+                        <option key={v} value={v}>
+                          {t(`feedstock.${v}`)}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </>
+              ) : (
+                crops.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {cropLabel(c.code)}
+                  </option>
+                ))
+              )}
             </select>
           </div>
-          {painted && (
+          {feedVar && feed && (
+            <>
+              <YearStepper years={feed.years} value={feed.pick.year} preliminary={[]} onChange={(year) => feed.onChange({ year })} />
+              <p className="text-[0.8125rem] text-ink-muted">
+                {t('quantity')}: <span className="font-semibold text-ink">{t(`quantity_long.${feedstockUnit(feedVar)}`)}</span>
+              </p>
+            </>
+          )}
+          {painted && !feedVar && (
             <>
               <YearStepper years={years} value={pick.year} preliminary={preliminaryYears} onChange={(year) => onChange({ year })} />
               <div>
@@ -259,7 +308,8 @@ export default function BiomassMonitorBar({
             </div>
           )}
           <p className="text-[0.8125rem] text-ink-muted">
-            {t('source_label')}: <span className="font-semibold text-ink">{t('source')}</span>
+            {t('source_label')}:{' '}
+            <span className="font-semibold text-ink">{feedVar ? t(`sources.${feedstockSource(feedVar)}`) : t('source')}</span>
           </p>
           </>
           )}

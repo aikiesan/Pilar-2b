@@ -17,6 +17,8 @@ export type Route =
   | 'checks'
   | 'geometry'
   | 'map'
+  /** Outside bbp: PPM herds and aquaculture, SNIS urban waste (PR #84). No release. */
+  | 'feedstock-map'
 
 export type Params = Record<string, string | number | undefined | null>
 

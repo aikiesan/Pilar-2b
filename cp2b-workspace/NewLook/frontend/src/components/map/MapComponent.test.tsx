@@ -99,6 +99,9 @@ jest.mock('@/features/monitor/flags', () => ({
 // The Monitor API (Brazil scope), answered from the captured synthetic samples.
 // Every geometry is the 27 states', so a click on 'MT' finds its unit at any level.
 const mockUseReleases = jest.fn();
+// The feedstock route (PR #84): herds, aquaculture, SNIS, outside bbp. Santos has 1,200 head, São Paulo a
+// served zero, and a code outside SP (Alta Floresta d'Oeste) the largest herd.
+const mockUseFeedstockMap = jest.fn();
 jest.mock('@/features/monitor/api/queries', () => {
   const answer = (data: unknown) => ({ data, isLoading: false, error: null, refetch: jest.fn() });
   const releases = jest.requireActual('@/features/monitor/__fixtures__/releases.json');
@@ -116,6 +119,30 @@ jest.mock('@/features/monitor/api/queries', () => {
     useMapValues: (release: number | null, request: unknown) => answer(release === null || !request ? undefined : map),
     useTimeseries: () => ({ data: undefined, isLoading: true, error: null, refetch: jest.fn() }),
     useMunicipalityPoints: () => answer(undefined),
+    useFeedstockMap: (request: { variable: string; year?: number | null } | null) => {
+      mockUseFeedstockMap(request);
+      return answer(
+        request === null
+          ? undefined
+          : {
+              variable: request.variable,
+              source: 'ibge_ppm',
+              source_label: 'IBGE PPM',
+              year: request.year ?? 2024,
+              years: [2022, 2023, 2024],
+              level: 'municipality',
+              unit: 'head',
+              rule: 'as_reported',
+              spatial_unit: 'municipality',
+              preliminary: false,
+              values: { '3548500': 1200, '3550308': 0, '1100015': 585500 },
+              counts: { with_value: 2, total: 3 },
+              breaks: [100, 1000, 10000, 100000],
+              classing: 'quantile',
+              breaks_source: 'api_interim',
+            },
+      );
+    },
   };
 });
 
@@ -1354,7 +1381,7 @@ describe('MapComponent', () => {
       const row = within(document.querySelector('.md\\:block[data-tour="map-themes"]') as HTMLElement);
       fireEvent.click(row.getByRole('button', { name: /Biomass Monitor/ }));
       expect(mockUseReleases).toHaveBeenCalledWith(true);
-      fireEvent.change(await row.findByLabelText('Cultura'), { target: { value: 'sugarcane' } });
+      fireEvent.change(await row.findByLabelText('Biomassa'), { target: { value: 'sugarcane' } });
 
       expect(await screen.findByRole('heading', { name: /Cana-de-açúcar · Área · 2024/ })).toBeInTheDocument();
       expect(screen.queryByTestId('map-legend')).not.toBeInTheDocument();
@@ -1377,11 +1404,73 @@ describe('MapComponent', () => {
       expect(await screen.findByTestId('visualization-mode-select')).toHaveValue('dots');
       const row = within(document.querySelector('.md\\:block[data-tour="map-themes"]') as HTMLElement);
       fireEvent.click(row.getByRole('button', { name: /Biomass Monitor/ }));
-      fireEvent.change(await row.findByLabelText('Cultura'), { target: { value: 'sugarcane' } });
+      fireEvent.change(await row.findByLabelText('Biomassa'), { target: { value: 'sugarcane' } });
 
       await waitFor(() => expect(new URLSearchParams(window.location.search).get('crop')).toBe('sugarcane'));
       expect(screen.getByTestId('visualization-mode-select')).toHaveValue('choropleth');
       expect(new URLSearchParams(window.location.search).get('mode')).toBe('choropleth');
+    });
+
+    it('paints a herd over SP from the bar, with its key and click panel', async () => {
+      mockMonitorEnabled = true;
+      mockDesktop = true;
+      mockUseGeospatialData.mockReturnValue({
+        data: createMunicipalityCollection([createMunicipalityFeature({ name: 'Santos', ibge_code: '3548500' })]),
+        loading: false,
+        error: null,
+      });
+      window.history.replaceState(null, '', '/map?scope=sp');
+      render(<MapComponent />);
+      act(() => { jest.advanceTimersByTime(1500); });
+
+      const row = within(await waitFor(() => document.querySelector('.md\\:block[data-tour="map-themes"]') as HTMLElement));
+      fireEvent.click(row.getByRole('button', { name: /Biomass Monitor/ }));
+      const picker = await row.findByLabelText('Biomassa');
+      // The crops and the three feedstock groups share one picker.
+      for (const group of ['Culturas (PAM)', 'Rebanhos (PPM)', 'Aquicultura (PPM)', 'Urbano (SNIS)']) {
+        expect(within(picker).getByRole('group', { name: group })).toBeInTheDocument();
+      }
+      fireEvent.change(picker, { target: { value: 'bovino' } });
+
+      expect(mockUseFeedstockMap).toHaveBeenCalledWith({ variable: 'bovino' });
+      expect(await screen.findByRole('heading', { name: /Bovinos · Efetivo · 2024/ })).toBeInTheDocument();
+      expect(row.getByText('PPM (IBGE)')).toBeInTheDocument();
+      expect(row.getByText('Efetivo (cabeças)')).toBeInTheDocument();
+      // No value is "sem dado" here: the route serves its zeros.
+      expect(screen.getByText('Sem dado')).toBeInTheDocument();
+      const search = new URLSearchParams(window.location.search);
+      expect(search.get('feed')).toBe('bovino');
+      expect(search.get('feed_year')).toBe('2024');
+      expect(search.has('crop')).toBe(false);
+
+      // A click shows the herd as served, ranked within SP.
+      fireEvent.click(await screen.findByRole('button', { name: 'municipality click' }));
+      expect(await screen.findByText('1.200')).toBeInTheDocument();
+      expect(screen.getByText('PPM (IBGE), 2024, como publicado')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Ver o perfil de biogás' })).toBeInTheDocument();
+
+      // Picking a crop drops the herd.
+      fireEvent.change(row.getByLabelText('Biomassa'), { target: { value: 'sugarcane' } });
+      await waitFor(() => expect(new URLSearchParams(window.location.search).has('feed')).toBe(false));
+      expect(new URLSearchParams(window.location.search).get('crop')).toBe('sugarcane');
+    });
+
+    it('keeps a herd painted from SP into Brasil, at municipality level', async () => {
+      mockMonitorEnabled = true;
+      window.history.replaceState(null, '', '/map?scope=sp&feed=suino_total&feed_year=2023');
+      render(<MapComponent />);
+      act(() => { jest.advanceTimersByTime(1500); });
+      await waitFor(() => expect(mockUseFeedstockMap).toHaveBeenCalledWith({ variable: 'suino_total', year: 2023 }));
+
+      fireEvent.click(await screen.findByRole('button', { name: /São Paulo/ }));
+      fireEvent.click(screen.getByRole('option', { name: /Brasil/ }));
+      expect(await screen.findByTestId('bbp-layer')).toBeInTheDocument();
+      await waitFor(() => {
+        const br = new URLSearchParams(window.location.search);
+        expect(br.get('feed')).toBe('suino_total');
+        expect(br.get('feed_year')).toBe('2023');
+        expect(br.get('level')).toBe('municipality');
+      });
     });
 
     it('shows the crop of a municipality clicked in SP, with a way back to its biogas profile', async () => {

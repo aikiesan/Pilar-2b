@@ -440,7 +440,58 @@
       "loading": "Carregando culturas…",
       "show": "Mostrar o Biomass Monitor",
       "hide": "Recolher o Biomass Monitor",
-      "biogas_profile": "Ver o perfil de biogás"
+      "biogas_profile": "Ver o perfil de biogás",
+      "biomass": "Biomassa",
+      "groups": {
+        "crops": "Culturas (PAM)",
+        "herds": "Rebanhos (PPM)",
+        "aquaculture": "Aquicultura (PPM)",
+        "urban": "Urbano (SNIS)"
+      },
+      "feedstock": {
+        "bovino": "Bovinos",
+        "bubalino": "Bubalinos",
+        "caprino": "Caprinos",
+        "ovino": "Ovinos",
+        "equino": "Equinos",
+        "suino_total": "Suínos",
+        "galinaceos_total": "Galináceos",
+        "codornas": "Codornas",
+        "aquicultura_peixes": "Peixes",
+        "aquicultura_camarao": "Camarão",
+        "aquicultura_moluscos": "Moluscos",
+        "esgoto_coletado": "Esgoto coletado",
+        "esgoto_tratado": "Esgoto tratado",
+        "rdo_rpu_coletado": "RDO + RPU coletado"
+      },
+      "quantity_short": {
+        "head": "Efetivo",
+        "kg": "Produção",
+        "mil_m3": "Volume",
+        "t": "Massa"
+      },
+      "quantity_long": {
+        "head": "Efetivo (cabeças)",
+        "kg": "Produção (kg)",
+        "mil_m3": "Volume (mil m³)",
+        "t": "Massa coletada (t)"
+      },
+      "sources": {
+        "ppm": "PPM (IBGE)",
+        "snis": "SNIS"
+      },
+      "units": {
+        "head": "cab.",
+        "kg": "kg",
+        "mil_m3": "mil m³",
+        "t": "t"
+      },
+      "no_data": "Sem dado",
+      "value_none": "Sem dado: o município não respondeu ou o IBGE não publicou.",
+      "within": "Dentro de {uf}",
+      "rank": "{rank}º de {n} municípios com valor em {uf}",
+      "rank_none": "{n} municípios em {uf} têm valor; este não",
+      "meta": "{source}, {year}, como publicado"
     },
     "profilePanel": {
       "detail_aria": "Detalhes do município de {name}",

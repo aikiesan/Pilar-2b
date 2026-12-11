@@ -440,7 +440,58 @@
       "loading": "Loading crops…",
       "show": "Show the Biomass Monitor",
       "hide": "Collapse the Biomass Monitor",
-      "biogas_profile": "See the biogas profile"
+      "biogas_profile": "See the biogas profile",
+      "biomass": "Biomass",
+      "groups": {
+        "crops": "Crops (PAM)",
+        "herds": "Herds (PPM)",
+        "aquaculture": "Aquaculture (PPM)",
+        "urban": "Urban (SNIS)"
+      },
+      "feedstock": {
+        "bovino": "Cattle",
+        "bubalino": "Buffalo",
+        "caprino": "Goats",
+        "ovino": "Sheep",
+        "equino": "Horses",
+        "suino_total": "Pigs",
+        "galinaceos_total": "Chickens",
+        "codornas": "Quails",
+        "aquicultura_peixes": "Fish",
+        "aquicultura_camarao": "Shrimp",
+        "aquicultura_moluscos": "Molluscs",
+        "esgoto_coletado": "Sewage collected",
+        "esgoto_tratado": "Sewage treated",
+        "rdo_rpu_coletado": "Household and public waste collected"
+      },
+      "quantity_short": {
+        "head": "Herd",
+        "kg": "Output",
+        "mil_m3": "Volume",
+        "t": "Mass"
+      },
+      "quantity_long": {
+        "head": "Herd (head)",
+        "kg": "Output (kg)",
+        "mil_m3": "Volume (thousand m³)",
+        "t": "Mass collected (t)"
+      },
+      "sources": {
+        "ppm": "PPM (IBGE)",
+        "snis": "SNIS"
+      },
+      "units": {
+        "head": "head",
+        "kg": "kg",
+        "mil_m3": "thousand m³",
+        "t": "t"
+      },
+      "no_data": "No data",
+      "value_none": "No data: the municipality did not answer or IBGE did not publish it.",
+      "within": "Within {uf}",
+      "rank": "{rank} of {n} municipalities with a value in {uf}",
+      "rank_none": "{n} municipalities in {uf} have a value; this one does not",
+      "meta": "{source}, {year}, as published"
     },
     "profilePanel": {
       "detail_aria": "Details for the municipality of {name}",

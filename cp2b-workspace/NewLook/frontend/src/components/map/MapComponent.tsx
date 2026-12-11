@@ -95,6 +95,9 @@ import SidePanel from '@/features/monitor/components/SidePanel';
 import { CP2B_LINK_PARAMS, parseScopeParam, scopeParamValue } from './mapScopeParam';
 import { useBrazilView } from './useBrazilView';
 import { cropState, useCropMap, type CropPick } from './useCropMap';
+import { useFeedstockView, type FeedstockPick } from './useFeedstockView';
+import FeedstockPanel from './FeedstockPanel';
+import { feedstockUnit } from '@/lib/feedstock';
 import type { AreaProps } from '@/features/monitor/api/types';
 import BiomassMonitorBar from './BiomassMonitorBar';
 import CropLegend from './CropLegend';
@@ -483,7 +486,15 @@ export default function MapComponent({
   // The Biomass Monitor bar in SP and MG: no crop (the biogas view) until one is picked; nothing
   // is asked of the Monitor before that. Brasil binds the bar to its own view (bz).
   const cropMap = useCropMap(MONITOR_ENABLED && !brazil, initialSearch);
-  const clearCrop = cropMap.clear;
+  // Herds, aquaculture and urban waste (PPM, SNIS): national data, so one pick serves every scope and
+  // survives a switch. It paints in place of a crop; the two never show together.
+  const feed = useFeedstockView(MONITOR_ENABLED, initialSearch);
+  const clearCropOnly = cropMap.clear;
+  const clearFeed = feed.clear;
+  const clearCrop = useCallback(() => {
+    clearCropOnly();
+    clearFeed();
+  }, [clearCropOnly, clearFeed]);
   // An old link that opened SP or MG only through its CP2B parameters names its scope now: those parameters
   // leave the URL later (closing a profile drops `m`, closing a tool drops `tool`), and a bare /map opens Brazil.
   // A Brazil link that also carries CP2B parameters (scope=br&mode=…) drops them: they stay in memory
@@ -1410,19 +1421,27 @@ export default function MapComponent({
     () => cropClassColors({ daltonic, mapPalette: mapPaletteId, cvdPalette: cvdPaletteId }),
     [daltonic, mapPaletteId, cvdPaletteId],
   );
-  // SP and MG: a picked crop paints the scope's municipalities, over the biogas view.
+  // SP and MG: a picked crop or feedstock paints the scope's municipalities, over the biogas view.
+  const spPaint = feed.active ? feed.data : cropMap.active ? cropMap.values.data : undefined;
   const cropFill = useMemo(() => {
-    if (brazil || !cropMap.active) return null;
-    const fill = cropFillFor(cropMap.values.data, cropColors);
+    if (brazil || !spPaint) return null;
+    const fill = cropFillFor(spPaint, cropColors);
     if (!fill) return null;
     const prefix = scope === '31' ? '31' : '35';
     return (code: string) => (code.startsWith(prefix) ? fill(code) : undefined);
-  }, [brazil, cropMap.active, cropMap.values.data, cropColors, scope]);
-  // Brasil: the bbp layer painted with the same colours.
+  }, [brazil, spPaint, cropColors, scope]);
+  // Brasil: the bbp layer painted with the same colours, by the feedstock when one is picked.
+  const brazilPaint = feed.active ? feed.data : bz.values.data;
   const brazilFill = useMemo(
-    () => (brazil ? cropFillFor(bz.values.data, cropColors) ?? undefined : undefined),
-    [brazil, bz.values.data, cropColors],
+    () => (brazil ? cropFillFor(brazilPaint, cropColors) ?? undefined : undefined),
+    [brazil, brazilPaint, cropColors],
   );
+  // The feedstock is served per municipality: Brasil shows it at that level.
+  const updateBrazilView = bz.update;
+  const brazilLevel = bz.state.level;
+  useEffect(() => {
+    if (brazil && feed.active && brazilLevel !== 'municipality') updateBrazilView({ level: 'municipality' });
+  }, [brazil, feed.active, brazilLevel, updateBrazilView]);
   const tMonitor = useTranslations('monitor');
   const cropTitle = (pick: CropPick) =>
     pick.crop
@@ -1432,18 +1451,32 @@ export default function MapComponent({
           pick.year ?? '',
         ].filter(Boolean).join(' · ')
       : '';
-  // A crop and an analysis both paint the choropleth: picking a crop ends the analysis
-  // and switches to the choropleth, in the URL too, so a reload or a shared link reopens
-  // the crop over the choropleth and not under the dots or symbols.
+  const tBar = useTranslations('Map.monitor_bar');
+  const feedTitle = (pick: FeedstockPick) =>
+    pick.variable
+      ? [tBar(`feedstock.${pick.variable}`), tBar(`quantity_short.${feedstockUnit(pick.variable)}`), pick.year ?? ''].filter(Boolean).join(' · ')
+      : '';
+  // A crop, a feedstock and an analysis all paint the choropleth: one at a time. Painting
+  // one switches to the choropleth, in the URL too, so a reload or a shared link reopens it
+  // over the choropleth and not under the dots or symbols.
+  const toChoropleth = () => {
+    if (visualizationMode === 'choropleth') return;
+    setVisualizationMode('choropleth');
+    setShowClusterPanel(false);
+    setSelectedClusterId(null);
+    syncURL('choropleth', biomassType, selectedResidues, displayMetric);
+  };
   const pickCrop = (patch: Partial<CropPick>) => {
     if (activeAnalysis) handleAnalysisChange(null);
-    if (visualizationMode !== 'choropleth') {
-      setVisualizationMode('choropleth');
-      setShowClusterPanel(false);
-      setSelectedClusterId(null);
-      syncURL('choropleth', biomassType, selectedResidues, displayMetric);
-    }
+    toChoropleth();
+    clearFeed();
     cropMap.update(patch);
+  };
+  const pickFeed = (patch: Partial<FeedstockPick>) => {
+    if (activeAnalysis) handleAnalysisChange(null);
+    if (!brazil) toChoropleth();
+    if (patch.variable) clearCropOnly();
+    feed.set(patch);
   };
 
   // The municipality Cruzar marks, outlined on the map in place of the profile's.
@@ -1654,8 +1687,33 @@ export default function MapComponent({
   // the jump to São Paulo the scope's muted controls offer.
   const brazilArea = bz.selectedArea;
   const shownBrazilArea = brazilArea ?? lastBrazilArea;
+  // Brasil's hover label: the feedstock's value when one is painted, the bbp view's otherwise.
+  const feedData = feed.active ? feed.data : undefined;
+  const brazilTooltip = feedData
+    ? (code: string) => {
+        const unit = bz.unitsByCode.get(code);
+        const name = bz.areaName(unit, code) + (unit?.uf ? ` (${unit.uf})` : '');
+        const value = feedData.values[code];
+        const unitWord = tBar.has(`units.${feedData.unit}`) ? tBar(`units.${feedData.unit}`) : feedData.unit;
+        return value === null || value === undefined ? `${name}: ${tBar('no_data')}` : `${name}: ${formatNumber(value)} ${unitWord}`;
+      }
+    : bz.tooltip;
   const brazilPanel = (embedded: { onMinimize?: () => void }) =>
-    shownBrazilArea && bz.release !== null ? (
+    shownBrazilArea && feed.active && feed.data && feed.pick.variable ? (
+      <FeedstockPanel
+        embedded={{ headingId: PROFILE_TITLE_ID, minimizeLabel: t('info.fold'), ...embedded }}
+        variable={feed.pick.variable}
+        data={feed.data}
+        area={shownBrazilArea}
+        place={tMonitor('panel.place_municipality', {
+          uf: shownBrazilArea.uf ?? '',
+          rgint: bz.rgintName.get(shownBrazilArea.rgint ?? '') ?? shownBrazilArea.rgint ?? '',
+        })}
+        unitsByCode={bz.unitsByCode}
+        onSelect={(code) => pickBrazil(code)}
+        onClose={() => bz.update({ area: null })}
+      />
+    ) : shownBrazilArea && bz.release !== null ? (
       <SidePanel
         embedded={{ headingId: PROFILE_TITLE_ID, minimizeLabel: t('info.fold'), ...embedded }}
         release={bz.release}
@@ -1680,7 +1738,7 @@ export default function MapComponent({
   // Built only while a crop is painted and a municipality picked (no hook here:
   // this part of the render runs after the loading returns).
   const cropUnits = new Map<string, AreaProps>();
-  if (!brazil && cropMap.active && pickedCode) {
+  if (!brazil && (cropMap.active || feed.active) && pickedCode) {
     (data?.features ?? []).forEach((feature) => {
       const code = feature.properties?.ibge_code;
       if (code == null || code === '') return;
@@ -1694,13 +1752,40 @@ export default function MapComponent({
       });
     });
   }
-  const cropArea = pickedCode && !brazil && cropMap.active ? cropUnits.get(pickedCode) : undefined;
+  const cropArea = pickedCode && !brazil && (cropMap.active || feed.active) ? cropUnits.get(pickedCode) : undefined;
   const pickCropUnit = (code: string) => {
     const feature = data?.features.find((f) => String(f.properties?.ibge_code) === code);
     if (feature) pickByReader(feature as MunicipalityFeature, true);
   };
+  const biogasProfileLink = (
+    <div className="border-t border-line px-4 py-3">
+      <button
+        type="button"
+        onClick={clearCrop}
+        className="min-h-11 text-sm text-terra-600 underline underline-offset-2 focus-ring"
+      >
+        {t('monitor_bar.biogas_profile')}
+      </button>
+    </div>
+  );
   const cropPanel = (embedded: { onMinimize?: () => void }) =>
-    cropArea && cropMap.release !== null ? (
+    cropArea && feed.active ? (
+      feed.data && feed.pick.variable ? (
+        <div>
+          <FeedstockPanel
+            embedded={{ headingId: PROFILE_TITLE_ID, minimizeLabel: t('info.fold'), ...embedded }}
+            variable={feed.pick.variable}
+            data={feed.data}
+            area={cropArea}
+            place={tMonitor('panel.place_municipality', { uf: cropArea.uf ?? '', rgint: cropArea.rgint ?? '' })}
+            unitsByCode={cropUnits}
+            onSelect={pickCropUnit}
+            onClose={() => selectMunicipality(null)}
+          />
+          {biogasProfileLink}
+        </div>
+      ) : null
+    ) : cropArea && cropMap.release !== null ? (
       <div>
         <SidePanel
           embedded={{ headingId: PROFILE_TITLE_ID, minimizeLabel: t('info.fold'), ...embedded }}
@@ -1716,15 +1801,7 @@ export default function MapComponent({
           onSelect={pickCropUnit}
           onClose={() => selectMunicipality(null)}
         />
-        <div className="border-t border-line px-4 py-3">
-          <button
-            type="button"
-            onClick={clearCrop}
-            className="min-h-11 text-sm text-terra-600 underline underline-offset-2 focus-ring"
-          >
-            {t('monitor_bar.biogas_profile')}
-          </button>
-        </div>
+        {biogasProfileLink}
       </div>
     ) : null;
 
@@ -1739,13 +1816,16 @@ export default function MapComponent({
         allowNone: false,
         loading: !bz.crops.data,
         onOpen: () => undefined,
-        onChange: (patch: Partial<CropPick>) =>
+        onChange: (patch: Partial<CropPick>) => {
+          if (patch.crop) clearFeed();
           bz.update({
             ...(patch.crop ? { crop: patch.crop } : {}),
             ...(patch.qty ? { qty: patch.qty } : {}),
             ...(patch.year !== undefined && patch.year !== null ? { year: patch.year } : {}),
-          }),
+          });
+        },
         onClear: () => undefined,
+        feed: { pick: feed.pick, years: feed.years, onChange: pickFeed },
       }
     : {
         crops: cropMap.crops,
@@ -1756,13 +1836,22 @@ export default function MapComponent({
         loading: cropMap.cropsLoading,
         onOpen: cropMap.open,
         onChange: pickCrop,
-        onClear: cropMap.clear,
+        onClear: clearCrop,
+        feed: { pick: feed.pick, years: feed.years, onChange: pickFeed },
       };
 
   // The Biomass Monitor's key in MapLegend's look, in every scope. Brasil keeps the bbp key only
   // while there is nothing to classify yet (loading, error, a view the release cannot serve).
   const brazilLegend =
-    bz.values.data && !bz.values.data.unavailable ? (
+    feed.active && feed.data ? (
+      <CropLegend
+        map={feed.data}
+        colors={cropColors}
+        title={feedTitle(feed.pick)}
+        scopeLabel={tMonitor('levels_long.brazil')}
+        noValueLabel={tBar('no_data')}
+      />
+    ) : bz.values.data && !bz.values.data.unavailable ? (
       <CropLegend
         map={bz.values.data}
         colors={cropColors}
@@ -1780,7 +1869,9 @@ export default function MapComponent({
       />
     );
   const spCropLegend =
-    cropFill && cropMap.values.data ? (
+    cropFill && feed.active && feed.data ? (
+      <CropLegend map={feed.data} colors={cropColors} title={feedTitle(feed.pick)} scopeLabel={activeStateName} noValueLabel={tBar('no_data')} />
+    ) : cropFill && cropMap.values.data ? (
       <CropLegend map={cropMap.values.data} colors={cropColors} title={cropTitle(cropMap.pick)} scopeLabel={activeStateName} />
     ) : null;
 
@@ -2172,7 +2263,7 @@ export default function MapComponent({
               label={t('brazil.map_aria')}
               oceanLabel=""
               gridLabel={bz.gridLabel}
-              tooltip={bz.tooltip}
+              tooltip={brazilTooltip}
               onSelect={(code, domEvent) => pickBrazil(code, domEvent)}
               onHover={bz.setHovered}
               fillFor={brazilFill}
