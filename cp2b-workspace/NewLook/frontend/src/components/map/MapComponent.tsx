@@ -1432,10 +1432,17 @@ export default function MapComponent({
           pick.year ?? '',
         ].filter(Boolean).join(' · ')
       : '';
-  // A crop and an analysis both paint the choropleth: picking a crop ends the analysis.
+  // A crop and an analysis both paint the choropleth: picking a crop ends the analysis
+  // and switches to the choropleth, in the URL too, so a reload or a shared link reopens
+  // the crop over the choropleth and not under the dots or symbols.
   const pickCrop = (patch: Partial<CropPick>) => {
     if (activeAnalysis) handleAnalysisChange(null);
-    if (visualizationMode !== 'choropleth') setVisualizationMode('choropleth');
+    if (visualizationMode !== 'choropleth') {
+      setVisualizationMode('choropleth');
+      setShowClusterPanel(false);
+      setSelectedClusterId(null);
+      syncURL('choropleth', biomassType, selectedResidues, displayMetric);
+    }
     cropMap.update(patch);
   };
 

@@ -1367,6 +1367,23 @@ describe('MapComponent', () => {
       expect(new URLSearchParams(window.location.search).has('crop')).toBe(false);
     });
 
+    it('switches dots to the choropleth when a crop is picked, in the URL too', async () => {
+      mockMonitorEnabled = true;
+      mockDesktop = true;
+      window.history.replaceState(null, '', '/map?scope=sp&mode=dots');
+      render(<MapComponent />);
+      act(() => { jest.advanceTimersByTime(1500); });
+
+      expect(await screen.findByTestId('visualization-mode-select')).toHaveValue('dots');
+      const row = within(document.querySelector('.md\\:block[data-tour="map-themes"]') as HTMLElement);
+      fireEvent.click(row.getByRole('button', { name: /Biomass Monitor/ }));
+      fireEvent.change(await row.findByLabelText('Cultura'), { target: { value: 'sugarcane' } });
+
+      await waitFor(() => expect(new URLSearchParams(window.location.search).get('crop')).toBe('sugarcane'));
+      expect(screen.getByTestId('visualization-mode-select')).toHaveValue('choropleth');
+      expect(new URLSearchParams(window.location.search).get('mode')).toBe('choropleth');
+    });
+
     it('shows the crop of a municipality clicked in SP, with a way back to its biogas profile', async () => {
       mockMonitorEnabled = true;
       mockDesktop = true;
