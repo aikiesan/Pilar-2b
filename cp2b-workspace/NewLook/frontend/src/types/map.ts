@@ -1,5 +1,5 @@
 /**
- * Map domain types, shared by the map components, the thematic presets and the
+ * Map domain types, shared by the map components and the
  * lib/ helpers.
  *
  * They used to be exported from UI components — FloatingControlPanel,

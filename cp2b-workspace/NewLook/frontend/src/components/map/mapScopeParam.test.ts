@@ -28,9 +28,15 @@ describe('parseScopeParam', () => {
   });
 
   describe('with the Brazil scope switched on', () => {
-    it('opens Brazil when the link names no scope and carries no CP2B parameter', () => {
-      expect(scopeOf('', true)).toBe(SCOPE_BRAZIL);
-      // The Monitor's own parameters belong to Brazil.
+    // São Paulo is the project's main view (Lucas, 2026-12-10): a bare /map opens it even
+    // with Brazil on. Brazil is one click away in the scope menu, or ?scope=br.
+    it('opens São Paulo when the link names no scope', () => {
+      expect(scopeOf('', true)).toBe('35');
+      // The Biomass Monitor bar writes crop, qty and year in SP too.
+      expect(scopeOf('crop=soybean&qty=area&year=2024', true)).toBe('35');
+    });
+
+    it('opens Brazil for a link to a unit outside SP and MG, which only Brazil can show', () => {
       expect(scopeOf('crop=soybean&qty=area&source=pam&year=2024&area=5102504', true)).toBe(SCOPE_BRAZIL);
     });
 

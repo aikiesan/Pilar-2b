@@ -37,6 +37,17 @@ export function writeBrazilUrl(next: MonitorState): void {
   if (query !== current) window.history.replaceState(null, '', `${window.location.pathname}?${query}`);
 }
 
+/**
+ * /map's Brasil is the Biomass Monitor bar's view: PAM, filled, opening on cana when the link names
+ * no crop (spec 2026-12-10). The Monitor's own page keeps every source and display.
+ */
+const MAP_VIEW = { source: 'pam', display: 'fill' } as const;
+function parseMapView(initialSearch: string): MonitorState {
+  const search = new URLSearchParams(initialSearch);
+  const state = parseState(search);
+  return { ...state, crop: search.has('crop') ? state.crop : 'sugarcane', ...MAP_VIEW };
+}
+
 export function useBrazilView(enabled: boolean, initialSearch: string) {
   const t = useTranslations('monitor');
   const f = useMonitorFormat();
@@ -49,7 +60,7 @@ export function useBrazilView(enabled: boolean, initialSearch: string) {
   const preliminaryYears = useMemo(() => current?.preliminary_years ?? [], [current]);
   const crops = useCrops(release);
 
-  const [raw, setRaw] = useState<MonitorState>(() => parseState(new URLSearchParams(initialSearch)));
+  const [raw, setRaw] = useState<MonitorState>(() => parseMapView(initialSearch));
   const state: MonitorState = useMemo(
     () => (crops.data ? resolveState(raw, crops.data.crops, preliminaryYears) : raw),
     [raw, crops.data, preliminaryYears],
@@ -67,7 +78,7 @@ export function useBrazilView(enabled: boolean, initialSearch: string) {
 
   const update = useCallback(
     (patch: Partial<MonitorState>) => {
-      const next = { ...state, ...patch };
+      const next = { ...state, ...patch, ...MAP_VIEW };
       setRaw(crops.data ? resolveState(next, crops.data.crops, preliminaryYears) : next);
     },
     [state, crops.data, preliminaryYears],

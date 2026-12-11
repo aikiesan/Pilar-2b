@@ -1317,12 +1317,126 @@ describe('MapComponent', () => {
       expect(await screen.findByTestId('desktop-left-panel')).toBeInTheDocument();
       expect(screen.queryByTestId('bbp-layer')).not.toBeInTheDocument();
       expect(mockUseReleases).not.toHaveBeenCalledWith(true);
+      // The top row keeps the colour scale, the part of the old thematic menu
+      // that styles any map; no crop, and opening it asks the Monitor nothing.
+      fireEvent.click(screen.getByRole('button', { name: /Escala de cores/ }));
+      expect(screen.getByRole('radiogroup')).toBeInTheDocument();
+      expect(screen.queryByLabelText('Cultura')).not.toBeInTheDocument();
+      // The tour's Monitor step has nothing to point at: no ribbon on phones, no anchor on the pill.
+      expect(document.querySelector('[data-tour="map-themes"]')).toBeNull();
+      expect(mockUseReleases).not.toHaveBeenCalledWith(true);
       fireEvent.click(screen.getByRole('button', { name: /São Paulo/ }));
       expect(screen.queryByRole('option', { name: /Brasil/ })).not.toBeInTheDocument();
     });
 
-    it('opens in Brazil when the link names no scope: the bbp layer, no CP2B layer or request', async () => {
+    it('opens São Paulo when the link names no scope, and asks the Monitor for nothing', async () => {
+      // São Paulo is the main view (Lucas, 2026-12-10). Its first load makes no /monitor
+      // request: no releases, crops or geometry (1.47 MB) until Brazil or a crop is asked for.
       mockMonitorEnabled = true;
+      render(<MapComponent />);
+      act(() => { jest.advanceTimersByTime(1500); });
+
+      expect(await screen.findByTestId('municipality-layer')).toBeInTheDocument();
+      expect(screen.queryByTestId('bbp-layer')).not.toBeInTheDocument();
+      expect(mockUseReleases).not.toHaveBeenCalledWith(true);
+      expect(screen.getByRole('button', { name: /São Paulo/ })).toBeInTheDocument();
+    });
+
+    it('paints a Biomass Monitor crop over SP from the top-row pill, with its key, and clears it', async () => {
+      mockMonitorEnabled = true;
+      mockDesktop = true;
+      render(<MapComponent />);
+      act(() => { jest.advanceTimersByTime(1500); });
+
+      // The pill replaces "Mapas temáticos" in the top row (jsdom renders the phone ribbon too);
+      // opening it is the first Monitor request.
+      await screen.findAllByRole('button', { name: /Biomass Monitor/ });
+      const row = within(document.querySelector('.md\\:block[data-tour="map-themes"]') as HTMLElement);
+      fireEvent.click(row.getByRole('button', { name: /Biomass Monitor/ }));
+      expect(mockUseReleases).toHaveBeenCalledWith(true);
+      fireEvent.change(await row.findByLabelText('Cultura'), { target: { value: 'sugarcane' } });
+
+      expect(await screen.findByRole('heading', { name: /Cana-de-açúcar · Área · 2024/ })).toBeInTheDocument();
+      expect(screen.queryByTestId('map-legend')).not.toBeInTheDocument();
+      expect(new URLSearchParams(window.location.search).get('crop')).toBe('sugarcane');
+      // Still São Paulo, still the CP2B layer under the crop.
+      expect(screen.getByTestId('municipality-layer')).toBeInTheDocument();
+
+      fireEvent.click(row.getByRole('button', { name: 'Voltar ao mapa de biogás' }));
+      expect(await screen.findByTestId('map-legend')).toBeInTheDocument();
+      expect(new URLSearchParams(window.location.search).has('crop')).toBe(false);
+    });
+
+    it('switches dots to the choropleth when a crop is picked, in the URL too', async () => {
+      mockMonitorEnabled = true;
+      mockDesktop = true;
+      window.history.replaceState(null, '', '/map?scope=sp&mode=dots');
+      render(<MapComponent />);
+      act(() => { jest.advanceTimersByTime(1500); });
+
+      expect(await screen.findByTestId('visualization-mode-select')).toHaveValue('dots');
+      const row = within(document.querySelector('.md\\:block[data-tour="map-themes"]') as HTMLElement);
+      fireEvent.click(row.getByRole('button', { name: /Biomass Monitor/ }));
+      fireEvent.change(await row.findByLabelText('Cultura'), { target: { value: 'sugarcane' } });
+
+      await waitFor(() => expect(new URLSearchParams(window.location.search).get('crop')).toBe('sugarcane'));
+      expect(screen.getByTestId('visualization-mode-select')).toHaveValue('choropleth');
+      expect(new URLSearchParams(window.location.search).get('mode')).toBe('choropleth');
+    });
+
+    it('shows the crop of a municipality clicked in SP, with a way back to its biogas profile', async () => {
+      mockMonitorEnabled = true;
+      mockDesktop = true;
+      mockUseGeospatialData.mockReturnValue({
+        data: createMunicipalityCollection([createMunicipalityFeature({ name: 'Santos', ibge_code: '3548500' })]),
+        loading: false,
+        error: null,
+      });
+      window.history.replaceState(null, '', '/map?scope=sp&crop=sugarcane');
+      render(<MapComponent />);
+      act(() => { jest.advanceTimersByTime(1500); });
+
+      await screen.findByRole('heading', { name: /Cana-de-açúcar · Área · 2024/ });
+      fireEvent.click(await screen.findByRole('button', { name: 'municipality click' }));
+      // The Monitor's panel in the place window: the value and the PAM series.
+      const back = await screen.findByRole('button', { name: 'Ver o perfil de biogás' });
+      expect(screen.getByRole('heading', { name: 'Ao longo do tempo' })).toBeInTheDocument();
+      const picked = new URLSearchParams(window.location.search).get('m');
+      expect(picked).not.toBeNull();
+
+      // Back to biogas: the crop goes, the municipality stays, its profile opens.
+      fireEvent.click(back);
+      await waitFor(() => expect(new URLSearchParams(window.location.search).has('crop')).toBe(false));
+      expect(new URLSearchParams(window.location.search).get('m')).toBe(picked);
+      expect(screen.queryByRole('button', { name: 'Ver o perfil de biogás' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('heading', { name: 'Ao longo do tempo' })).not.toBeInTheDocument();
+    });
+
+    it('carries the picked municipality from SP into Brasil, at municipality level', async () => {
+      mockMonitorEnabled = true;
+      mockUseGeospatialData.mockReturnValue({
+        data: createMunicipalityCollection([createMunicipalityFeature({ name: 'Santos', ibge_code: '3548500' })]),
+        loading: false,
+        error: null,
+      });
+      window.history.replaceState(null, '', '/map?scope=sp&m=3548500');
+      render(<MapComponent />);
+      act(() => { jest.advanceTimersByTime(1500); });
+      await waitFor(() => expect(screen.getByTestId('municipality-highlight')).toHaveAttribute('data-ibge', '3548500'));
+
+      fireEvent.click(await screen.findByRole('button', { name: /São Paulo/ }));
+      fireEvent.click(screen.getByRole('option', { name: /Brasil/ }));
+      expect(await screen.findByTestId('bbp-layer')).toBeInTheDocument();
+      await waitFor(() => {
+        const br = new URLSearchParams(window.location.search);
+        expect(br.get('area')).toBe('3548500');
+        expect(br.get('level')).toBe('municipality');
+      });
+    });
+
+    it('opens in Brazil with scope=br: the bbp layer, no CP2B layer or request', async () => {
+      mockMonitorEnabled = true;
+      window.history.replaceState(null, '', '/map?scope=br');
       render(<MapComponent />);
       act(() => { jest.advanceTimersByTime(1500); });
 
@@ -1334,15 +1448,16 @@ describe('MapComponent', () => {
       expect(mockUseReleases).toHaveBeenCalledWith(true);
       // The scope reads Brasil, and the Monitor's view is in the URL.
       expect(screen.getByRole('button', { name: /Brasil/ })).toBeInTheDocument();
-      await waitFor(() => expect(window.location.search).toContain('crop=soybean'));
-      // The bbp key replaces the CP2B legends (jsdom is a phone: a chip opens it).
+      await waitFor(() => expect(window.location.search).toContain('crop=sugarcane'));
+      // The crop key, in SP's look, replaces the CP2B legends (jsdom is a phone: a chip opens it).
       fireEvent.click(screen.getByRole('button', { name: 'Legenda' }));
-      expect(screen.getByRole('heading', { name: /Soja, área, 2024/ })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: /Cana-de-açúcar · Área · 2024/ })).toBeInTheDocument();
       expect(screen.queryByTestId('map-legend')).not.toBeInTheDocument();
     });
 
     it('puts the Brazil controls in the phone Filters sheet, without the Layers tab', async () => {
       mockMonitorEnabled = true;
+      window.history.replaceState(null, '', '/map?scope=br');
       render(<MapComponent />);
       act(() => { jest.advanceTimersByTime(1500); });
 
@@ -1364,6 +1479,7 @@ describe('MapComponent', () => {
 
     it('greys the tools out with "SP e MG" and jumps to São Paulo on a click', async () => {
       mockMonitorEnabled = true;
+      window.history.replaceState(null, '', '/map?scope=br');
       render(<MapComponent />);
       act(() => { jest.advanceTimersByTime(1500); });
 
@@ -1468,7 +1584,11 @@ describe('MapComponent', () => {
     });
 
     describe('md and up', () => {
-      beforeEach(() => { mockDesktop = true; mockMonitorEnabled = true; });
+      beforeEach(() => {
+        mockDesktop = true;
+        mockMonitorEnabled = true;
+        window.history.replaceState(null, '', '/map?scope=br');
+      });
 
       it('shows the Brazil left window with the controls and the legend card without a chip', async () => {
         render(<MapComponent />);
@@ -1476,8 +1596,12 @@ describe('MapComponent', () => {
 
         const panel = await screen.findByRole('complementary', { name: 'Biomassa · Brasil' });
         expect(within(panel).getByLabelText('Cultura')).toBeInTheDocument();
+        // /map paints PAM, filled: no source or display switch in its window (the Monitor page keeps them).
+        expect(within(panel).queryByRole('group', { name: 'Fonte' })).not.toBeInTheDocument();
+        expect(within(panel).queryByRole('group', { name: 'Exibição' })).not.toBeInTheDocument();
         expect(screen.queryByTestId('desktop-left-panel')).not.toBeInTheDocument();
-        expect(screen.getByRole('heading', { name: /Soja, área, 2024/ })).toBeInTheDocument();
+        // The key is SP's (CropLegend), on cana by default.
+        expect(screen.getByRole('heading', { name: /Cana-de-açúcar · Área · 2024/ })).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Legenda' })).not.toBeInTheDocument();
       });
 
@@ -1504,6 +1628,7 @@ describe('MapComponent', () => {
 
     it('opens the place panel on a click, selecting with area= (jsdom is a phone: the sheet)', async () => {
       mockMonitorEnabled = true;
+      window.history.replaceState(null, '', '/map?scope=br');
       render(<MapComponent />);
       act(() => { jest.advanceTimersByTime(1500); });
 

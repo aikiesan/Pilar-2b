@@ -62,6 +62,11 @@ export interface BbpBiomassLayerProps {
    */
   onSelect: (code: string, domEvent?: Event) => void
   onHover: (code: string | null) => void
+  /**
+   * The fill of each unit, when the host paints with its own colours: /map uses São
+   * Paulo's palette (lib/cropClasses). Absent, the Monitor's own classes (mapStyle.ts).
+   */
+  fillFor?: (code: string) => string
 }
 
 /** The pane of the hover and selection outlines: above the units' canvas (overlayPane, 400), below markers. */
@@ -186,7 +191,12 @@ export default function BbpBiomassLayer(props: BbpBiomassLayerProps) {
       renderer,
       style: feature => {
         const p = latest.current
-        return polygonStyle(p.values, (feature as GeometryFeature).properties.code, { thin, display: p.display, hidden: p.hidden })
+        return polygonStyle(p.values, (feature as GeometryFeature).properties.code, {
+          thin,
+          display: p.display,
+          hidden: p.hidden,
+          fillFor: p.fillFor,
+        })
       },
       onEachFeature: (feature, path) => {
         const code = (feature as GeometryFeature).properties.code
@@ -222,7 +232,12 @@ export default function BbpBiomassLayer(props: BbpBiomassLayerProps) {
     if (!layer) return
     measureAfterPaint('monitor:restyle')
     layer.setStyle(feature =>
-      polygonStyle(props.values, (feature as unknown as GeometryFeature).properties.code, { thin, display: props.display, hidden: props.hidden })
+      polygonStyle(props.values, (feature as unknown as GeometryFeature).properties.code, {
+        thin,
+        display: props.display,
+        hidden: props.hidden,
+        fillFor: props.fillFor,
+      })
     )
     // While the points load, draw no dots rather than dots that jump when they arrive.
     if (props.display !== 'dots' || !props.values || pointsPending) return
@@ -241,7 +256,7 @@ export default function BbpBiomassLayer(props: BbpBiomassLayerProps) {
     return () => {
       group.remove()
     }
-  }, [map, renderer, props.geometry, props.values, props.display, props.hidden, thin, anchors, pointsPending])
+  }, [map, renderer, props.geometry, props.values, props.display, props.hidden, props.fillFor, thin, anchors, pointsPending])
 
   // State lines on top, for orientation (ink hairline).
   useEffect(() => {

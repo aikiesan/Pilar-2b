@@ -226,12 +226,12 @@ export function getCvdRamp(id?: CvdPaletteId): CvdPalette['ramp'] {
 // Back-compat: the previous single daltonic ramp is now the "blues" palette.
 export const RAMP_DALTONIC = CVD_PALETTES.blues.ramp;
 
-// ── General choropleth palettes (thematic maps) ─────────────────────────────
+// ── General choropleth palettes ("Escala de cores") ─────────────────────────
 // The daltonic toggle is an accessibility override that stays scoped to the
 // CVD-safe ramps above. THIS registry is the everyday "escala de cores" the
-// thematic presets pick from and the user can switch freely — it is a SUPERSET
+// user picks in the Biomass Monitor and can switch freely — it is a SUPERSET
 // that includes the platform default (YlGnBu) plus a handful of sequential
-// ramps chosen so a preset can match its subject (greens for agrícola, warm
+// ramps chosen to suit a subject (greens for agrícola, warm
 // yellow→red for urban/energia intensity, etc.). Every ramp is eight low→high
 // tiers so it drops straight into the same bucketing the default uses; the
 // `cvdSafe` flag marks the ones that also read unambiguously for colour-vision
@@ -450,8 +450,9 @@ export const METRIC_SPECS: Record<DisplayMetric, MetricSpec> = {
     breaks: [4_700, 10_000, 22_000, 47_000, 100_000, 214_000, 460_000],
   },
   // Biometano por habitante (Censo 2022). Deliberately NOT in DISPLAY_METRICS, so
-  // it never appears in the toggle bar — it is applied only by the "Potencial per
-  // capita" thematic map. rawValue already returns the per-capita figure, so
+  // it never appears in the toggle bar. The "Potencial per capita" thematic map
+  // applied it; since the thematic presets left /map (2026-12) nothing does.
+  // rawValue already returns the per-capita figure, so
   // toDisplay is the identity. Adaptive breaks reclassify it live; the fallback
   // ladder below only matters when nothing is on screen.
   ch4_per_capita: {
@@ -461,7 +462,7 @@ export const METRIC_SPECS: Record<DisplayMetric, MetricSpec> = {
     rawValue: (p, c) => getMethanePerCapitaValue(p, c.scenario, c.selectedResidues),
     toDisplay: (v) => v,
     breaks: [10, 30, 80, 200, 500, 1_200, 3_000],
-    // Per-metric hue fallback (used only if painted without its thematic palette).
+    // Per-metric hue fallback (used only if painted without a chosen palette).
     // The preset always sets palette 'bupu', so this rarely applies. Fuchsia so it
     // is distinct from every other spec's ramp.
     ramp: RAMP_RDPU,
@@ -486,8 +487,8 @@ export function getMetricColor(
   mapPaletteId?: MapPaletteId
 ): string {
   // Ramp precedence: (1) daltonic is an accessibility override and always wins;
-  // (2) otherwise an explicitly-chosen thematic palette wins — a preset or the
-  // "escala de cores" selector; (3) otherwise the metric's own hue (#194), which
+  // (2) otherwise an explicitly-chosen palette wins — the "escala de cores"
+  // selector in the Biomass Monitor; (3) otherwise the metric's own hue (#194), which
   // is what makes switching metric visibly repaint. `ylgnbu` is the store default
   // and means "no explicit choice" → fall through to the per-metric hue.
   const ramp = daltonic
@@ -526,7 +527,7 @@ export function legendItems(
   breaks?: number[] | null,
   mapPaletteId?: MapPaletteId
 ): LegendRow[] {
-  // Same precedence as getMetricColor: daltonic → explicit thematic palette →
+  // Same precedence as getMetricColor: daltonic → explicit palette →
   // per-metric hue. Keeps the legend swatches identical to the painted map.
   const ramp = daltonic
     ? getCvdRamp(paletteId)

@@ -1,0 +1,86 @@
+/**
+ * How the Biomass Monitor bar paints a crop (or any feedstock) with São Paulo's
+ * colours, in every scope.
+ *
+ * The values and the class limits come from the Monitor API (/monitor/map) as
+ * served: national breaks (bbp map_breaks, or the API's quantiles), so a shade
+ * means the same amount in SP, MG and Brasil. Nothing here computes a value or
+ * a break. Class membership is the Monitor's own classFor, so a zero, a missing
+ * value and a value on a break edge read exactly as they do on the Monitor.
+ *
+ * The colours are SP's: the map palette chosen in "Escala de cores"
+ * (MAP_PALETTES), or the colour-vision-safe palette when daltonic is on. A ramp
+ * has 8 stops and the map has 5 positive classes, so 5 stops are spread over
+ * the whole ramp (0, 2, 4, 5, 7): taking the first five would lose its dark end.
+ * A source zero and "no value" stay off the ramp and apart from each other.
+ */
+import type { MapResponse } from '@/features/monitor/api/types';
+import { classFor, classKeys } from '@/features/monitor/lib/classes';
+import {
+  getCvdRamp,
+  getPaletteRamp,
+  NO_DATA_FILL,
+  ZERO_FILL,
+  type CvdPaletteId,
+  type MapPaletteId,
+} from '@/lib/mapMetrics';
+
+export const CROP_CLASS_COUNT = 5;
+
+/** `n` stops spread over the whole ramp, first and last included. */
+export function spreadStops(ramp: readonly string[], n = CROP_CLASS_COUNT): string[] {
+  if (ramp.length <= n) return [...ramp];
+  return Array.from({ length: n }, (_, i) => ramp[Math.round((i * (ramp.length - 1)) / (n - 1))]);
+}
+
+/** The five class colours for the reader's palette settings. */
+export function cropClassColors(opts: {
+  daltonic: boolean;
+  mapPalette?: MapPaletteId;
+  cvdPalette?: CvdPaletteId;
+}): string[] {
+  const ramp = opts.daltonic ? getCvdRamp(opts.cvdPalette) : getPaletteRamp(opts.mapPalette);
+  return spreadStops(ramp, CROP_CLASS_COUNT);
+}
+
+/**
+ * The fill of each IBGE code, or null while there is nothing to paint (no answer
+ * yet, or the API says the view is unavailable). A code the API did not send is
+ * "no value": bbp drops all-zero rows, so it cannot be read as a zero.
+ */
+export function cropFillFor(
+  map: MapResponse | undefined,
+  colors: readonly string[],
+): ((code: string) => string) | null {
+  if (!map || map.unavailable) return null;
+  const keys = classKeys(map.unit);
+  return (code: string) => {
+    const cls = classFor(map.values[code], map.breaks, map.unit);
+    if (cls === 'zero') return ZERO_FILL;
+    const index = keys.indexOf(cls);
+    return index === -1 ? NO_DATA_FILL : colors[index];
+  };
+}
+
+export interface CropLegendRow {
+  kind: 'class' | 'zero' | 'novalue';
+  color: string;
+  /** Lower limit (inclusive) and upper limit (exclusive), null when open. */
+  from: number | null;
+  to: number | null;
+}
+
+/** The legend: the five classes on the served breaks (when there are any), then zero and no value. */
+export function cropLegendRows(map: MapResponse, colors: readonly string[]): CropLegendRow[] {
+  const rows: CropLegendRow[] = [];
+  const b = map.breaks;
+  if (b && b.length === 4) {
+    const edges: Array<number | null> = [null, ...b, null];
+    for (let i = 0; i < CROP_CLASS_COUNT; i++) {
+      rows.push({ kind: 'class', color: colors[i], from: edges[i], to: edges[i + 1] });
+    }
+  }
+  rows.push({ kind: 'zero', color: ZERO_FILL, from: 0, to: 0 });
+  rows.push({ kind: 'novalue', color: NO_DATA_FILL, from: null, to: null });
+  return rows;
+}

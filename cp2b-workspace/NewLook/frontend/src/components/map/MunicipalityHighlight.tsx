@@ -35,7 +35,7 @@ export const PHONE_SHEET_SHARE = 0.55;
  * the profile panel on the right on a desktop and on a phone in landscape, the
  * bottom sheet on a phone in portrait. The top keeps clear of the controls over
  * the map: on a desktop the top row, ~110 px when it wraps to two lines (md to
- * xl); on a 375 px phone the thematic ribbon plus the search/state row, ~160 px.
+ * xl); on a 375 px phone the Biomass Monitor ribbon plus the search/state row, ~160 px.
  */
 export function fitPadding(
   map: Pick<L.Map, 'getSize'> & Partial<Pick<L.Map, 'getContainer'>>,

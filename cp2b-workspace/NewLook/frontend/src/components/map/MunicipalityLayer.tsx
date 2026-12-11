@@ -118,7 +118,7 @@ export default function MunicipalityLayer({
   // Selected CVD palette (only used when `daltonic` is on). Reading it here means
   // changing the palette in the legend restyles the choropleth reactively.
   const [cvdPalette] = useCvdPalette();
-  // Thematic palette (used when daltonic is off). Same reactive story: switching
+  // The chosen palette ("Escala de cores", used when daltonic is off). Same reactive story: switching
   // it in the Temas tab or applying a preset restyles the polygons in place.
   const [mapPalette] = useMapPalette();
 

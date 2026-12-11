@@ -36,6 +36,8 @@ export function BrazilControls({ view }: { view: BrazilView }) {
           years={view.years}
           preliminaryYears={view.preliminaryYears}
           onChange={view.update}
+          // /map paints PAM, filled (the Biomass Monitor bar's view); the Monitor page keeps both.
+          hide={['source', 'display']}
         />
       ) : (
         <StateNote error={crops.error} loading={!crops.error} onRetry={() => crops.refetch()} />

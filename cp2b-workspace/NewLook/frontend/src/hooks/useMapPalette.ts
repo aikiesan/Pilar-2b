@@ -1,11 +1,11 @@
 /**
- * useMapPalette — the currently-selected thematic choropleth palette.
+ * useMapPalette — the currently-selected choropleth palette.
  *
  * Same tiny module-level store pattern as useCvdPalette: any component can read
  * or set the palette without a React context wrapping the map, so the palette
- * selector (in the sidebar's Temas tab), the choropleth (MunicipalityLayer) and
- * the legend (MapLegend) stay in sync, and a thematic preset can set it
- * imperatively from MapComponent via `setMapPalette`. Persisted in localStorage.
+ * selector ("Escala de cores" in the Biomass Monitor), the choropleths
+ * (MunicipalityLayer, the crop fills) and the legends stay in sync. It can also
+ * be set imperatively via `setMapPalette`. Persisted in localStorage.
  *
  * This is the everyday palette. The daltonic override lives in useCvdPalette and
  * takes precedence in the colour functions — see getMetricColor.

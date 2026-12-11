@@ -428,150 +428,19 @@
     "scenario_real_tip": "Cenário Real (CP2b N4, potencial acessível): o potencial mobilizável (N3) depois das perdas de armazenamento e do fator logístico espacial calculado sobre a malha viária (hubs que atingem escala viável). É a cascata completa de fatores do método CP2b v5.1, cenário de referência. SP: 16,4 Mm³/dia de CH₄ (envelope de cenários mín.–máx. 5,2–42,7, não um intervalo de probabilidade). 11 dos 17 substratos ainda têm parâmetros provisórios.",
     "scenario_ideal_tip": "Cenário Ideal (CP2b N3, potencial mobilizável): potencial técnico menos os usos que excluem a digestão e o metano que as plantas em operação já recuperam, antes das perdas de armazenamento e da logística. É o número principal do método CP2b v5.1, cenário de referência. SP: 19,2 Mm³/dia de CH₄ (envelope de cenários mín.–máx. 7,7–45,0); a cana inclui o bagaço excedente. 11 dos 17 substratos ainda têm parâmetros provisórios.",
     "scenario_served_note": "Cenários Real e Ideal (método CP2b) disponíveis apenas para São Paulo.",
-    "thematic": {
-      "groups": {
-        "setorial": "Setor",
-        "residuo": "Resíduo",
-        "energia": "Energia",
-        "logistica": "Logística",
-        "analise": "Análises"
-      },
-      "show": "Mostrar mapas temáticos",
-      "hide": "Ocultar mapas temáticos",
-      "title": "Mapas temáticos",
-      "validating_tooltip": "{description} Em validação para MG.",
-      "validating_badge": "EM VALIDAÇÃO",
-      "short_title": "Temas",
-      "presets": {
-        "total": {
-          "label": "Potencial Total",
-          "description": "Biomassa total consolidada por município (todos os setores)."
-        },
-        "agricola": {
-          "label": "Agrícola",
-          "description": "Resíduos agrícolas — cana, soja, milho, café, citrus."
-        },
-        "pecuaria": {
-          "label": "Pecuária",
-          "description": "Dejetos de bovinos, suínos, aves e aquicultura."
-        },
-        "urbano": {
-          "label": "Urbano",
-          "description": "FORSU, poda urbana e lodo de ETE no cenário selecionado."
-        },
-        "cana": {
-          "label": "Cana-de-açúcar",
-          "description": "Palha e bagaço de cana — o maior fluxo do estado."
-        },
-        "soja": {
-          "label": "Soja",
-          "description": "Palhada de soja por município."
-        },
-        "milho": {
-          "label": "Milho",
-          "description": "Palhada e sabugo de milho."
-        },
-        "cafe": {
-          "label": "Café",
-          "description": "Casca e polpa de café."
-        },
-        "citrus": {
-          "label": "Citrus",
-          "description": "Bagaço de citros (laranja)."
-        },
-        "bovinos": {
-          "label": "Bovinos",
-          "description": "Dejetos de bovinos por município."
-        },
-        "suinos": {
-          "label": "Suínos",
-          "description": "Dejetos de suínos — alto rendimento por cabeça."
-        },
-        "aves": {
-          "label": "Aves",
-          "description": "Cama de frango e dejetos de aves."
-        },
-        "rsu": {
-          "label": "FORSU",
-          "description": "Fração orgânica dos resíduos sólidos urbanos."
-        },
-        "biometano": {
-          "label": "Biometano",
-          "description": "Potencial de biometano (Nm³/dia) no cenário Real."
-        },
-        "bioenergia": {
-          "label": "Bioenergia",
-          "description": "Energia potencial (MWh/ano) a partir do metano."
-        },
-        "escoamento": {
-          "label": "Escoamento & Gasodutos",
-          "description": "Potencial total sobre a malha de gasodutos e usinas de biogás — onde há infraestrutura para escoar."
-        },
-        "aquicultura": {
-          "label": "Aquicultura",
-          "description": "Efluentes e lodo de piscicultura."
-        },
-        "rpo": {
-          "label": "Poda urbana",
-          "description": "Resíduos de poda e capina urbana."
-        },
-        "sewage": {
-          "label": "Lodo de ETE",
-          "description": "Potencial de CH₄ associado ao lodo de estações de tratamento."
-        },
-        "biogas": {
-          "label": "Biogás bruto",
-          "description": "Biogás bruto (Nm³/dia) — metano + o CO₂ que vem junto."
-        },
-        "rede_eletrica": {
-          "label": "Rede elétrica (SIN)",
-          "description": "Bioenergia sobre subestações e linhas de transmissão — onde injetar eletricidade."
-        },
-        "usinas": {
-          "label": "Usinas existentes",
-          "description": "Potencial teórico vs. plantas já instaladas (biogás, etanol, UTE a biomassa)."
-        },
-        "restricoes": {
-          "label": "Restrições ambientais",
-          "description": "Áreas protegidas, terras indígenas e assentamentos — onde não se licencia."
-        },
-        "rodovias": {
-          "label": "Rodovias & escoamento",
-          "description": "Malha rodoviária e gasodutos de escoamento sobre o potencial."
-        },
-        "clusters": {
-          "label": "Tipologias (K4)",
-          "description": "Agrupamento K-means dos municípios por perfil de biomassa (2023)."
-        },
-        "pontos": {
-          "label": "Mapa de pontos",
-          "description": "Cada ponto é uma quantidade fixa do potencial, na cor da origem do resíduo."
-        },
-        "simbolos": {
-          "label": "Círculos por origem",
-          "description": "Um círculo por município, com a área do tamanho do potencial e o anel dividido por origem."
-        },
-        "per_capita": {
-          "label": "Potencial per capita",
-          "description": "Biometano por habitante (Nm³/hab·ano) — potencial normalizado pela população residente (Censo 2022)."
-        }
-      },
-      "group_labels": {
-        "setorial": "Setoriais",
-        "residuo": "Por resíduo",
-        "energia": "Energia",
-        "logistica": "Logística",
-        "analise": "Análises"
-      },
-      "group_titles": {
-        "setorial": "Setoriais",
-        "residuo": "Por resíduo",
-        "energia": "Energia",
-        "logistica": "Logística & Infraestrutura",
-        "analise": "Análises avançadas"
-      },
-      "panel_intro": "Mapas temáticos prontos — um clique ajusta métrica, cor, resíduo e cenário do mapa ao vivo.",
-      "mg_note": "No piloto MG, os temas agrícolas estão ativos. Pecuária e urbano aguardam promoção e validação."
+    "monitor_bar": {
+      "title": "Biomass Monitor",
+      "crop": "Cultura",
+      "none": "Nenhuma (mapa de biogás)",
+      "quantity": "Quantidade",
+      "source": "PAM (IBGE)",
+      "source_label": "Fonte",
+      "residue_off": "Esta cultura não tem resíduo nesta versão",
+      "clear": "Voltar ao mapa de biogás",
+      "loading": "Carregando culturas…",
+      "show": "Mostrar o Biomass Monitor",
+      "hide": "Recolher o Biomass Monitor",
+      "biogas_profile": "Ver o perfil de biogás"
     },
     "profilePanel": {
       "detail_aria": "Detalhes do município de {name}",
@@ -952,7 +821,8 @@
       "layers_on": "{count, plural, one {# ligada} other {# ligadas}}",
       "copy_link": "Copiar link",
       "copied": "Copiado",
-      "sections_aria": "Seções do painel"
+      "sections_aria": "Seções do painel",
+      "sector_total": "Total"
     },
     "mobile": {
       "close_filters": "Fechar filtros",
@@ -1065,8 +935,8 @@
           "body": "Cada município aparece colorido pelo potencial de biogás dos seus resíduos: quanto mais forte a cor, maior o potencial. A seguir, cada parte do mapa em poucos passos."
         },
         "themes": {
-          "title": "Mapas prontos",
-          "body": "Esta faixa traz mapas temáticos prontos: potencial total, agrícola, pecuária, urbano, cana e outros. Um clique aplica o tema ao mapa."
+          "title": "Biomass Monitor",
+          "body": "Escolha uma cultura, o ano e a quantidade (área, produção ou resíduo) da PAM, do IBGE: o mapa pinta cada município com a escala de cores de São Paulo. Sem cultura, volta ao mapa de biogás."
         },
         "search": {
           "title": "Ache sua cidade",
@@ -1117,7 +987,7 @@
     "analyses": {
       "heading": "Análises prontas",
       "heading_note": "cruzam dois dados",
-      "themes_hint": "Mapas por setor e resíduo ficam no menu Temas, acima do mapa.",
+      "themes_hint": "Culturas (PAM) e a escala de cores ficam no Biomass Monitor, acima do mapa.",
       "close": "Fechar análise",
       "loading": "Calculando a infraestrutura por município…",
       "failed": "Não foi possível carregar usinas e gasodutos. Tente de novo em instantes.",

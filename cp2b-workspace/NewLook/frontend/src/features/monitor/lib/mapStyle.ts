@@ -43,11 +43,24 @@ export function unitClass(values: MapResponse | undefined, code: string): ClassK
 export function polygonStyle(
   values: MapResponse | undefined,
   code: string,
-  options: { thin: number; display: Display; hidden: ReadonlySet<ClassKey> }
+  options: {
+    thin: number
+    display: Display
+    hidden: ReadonlySet<ClassKey>
+    /**
+     * The fill of a magnitude unit, from the host: /map paints the Monitor with
+     * São Paulo's colours (lib/cropClasses) instead of this file's palette. The
+     * edges, dots, hidden classes and the ratio map keep this file's rules.
+     */
+    fillFor?: (code: string) => string
+  }
 ): PathStyle {
-  const { thin, display, hidden } = options
+  const { thin, display, hidden, fillFor } = options
   const cls = unitClass(values, code)
   if (display === 'dots') return { fillColor: PAPER, fillOpacity: 1, color: QUIET_EDGE, weight: thin, opacity: 1 }
+  if (fillFor && values?.unit !== '1' && !(cls !== null && hidden.has(cls))) {
+    return { fillColor: fillFor(code), fillOpacity: 1, ...UNIT_EDGE, weight: thin }
+  }
   if (cls === null) return { fillColor: CLASS_COLOR.novalue, fillOpacity: 1, ...UNIT_EDGE, weight: thin }
   if (hidden.has(cls)) return { fillColor: PAPER, fillOpacity: 1, color: QUIET_EDGE, weight: thin, opacity: 1 }
   if (values?.unit === '1') {

@@ -138,7 +138,7 @@ export type DisplayMetric =
   | 'biomethane_m3'
   | 'bioenergy_mwh'
   // Biometano por habitante (Censo 2022). Not in the metric toggle bar
-  // (DISPLAY_METRICS) — applied only by the "Potencial per capita" thematic map.
+  // (DISPLAY_METRICS); the "Potencial per capita" thematic map that applied it left in 2026-12.
   | 'ch4_per_capita';
 
 // Color mode — controls the choropleth styling (biogas/biomass, C/N profile, or clusters)
