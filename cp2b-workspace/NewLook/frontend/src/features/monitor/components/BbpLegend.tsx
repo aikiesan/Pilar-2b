@@ -130,7 +130,7 @@ export default function BbpLegend({
   return (
     <section
       aria-labelledby='bbp-legend-title'
-      className='surface-light flex max-h-[calc(100dvh-11rem)] w-56 flex-col gap-1.5 overflow-y-auto border border-ink bg-paper p-3 text-ink'
+      className='surface-light flex max-h-[calc(100dvh-11rem)] w-56 flex-col gap-1.5 overflow-y-auto border border-t-[5px] border-ink border-t-terra-600 bg-paper p-3 text-ink map-card'
     >
       <h2 id='bbp-legend-title' className='text-sm font-bold leading-tight'>
         {title}

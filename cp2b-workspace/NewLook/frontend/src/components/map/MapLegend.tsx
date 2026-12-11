@@ -83,7 +83,7 @@ export default function MapLegend({
 
   return (
     <div>
-      <div className="surface-light bg-paper-raised/95 backdrop-blur-sm shadow-lg border border-ink overflow-hidden w-40 md:w-48">
+      <div className="surface-light bg-paper-raised/95 backdrop-blur-sm map-card border border-t-[5px] border-ink border-t-terra-600 overflow-hidden w-40 md:w-48">
         {/* Header */}
         <div className="flex items-center justify-between px-3 py-2.5 bg-gradient-to-r from-paper-sunken to-paper-raised border-b border-line">
           {/* The ramp is the São Paulo ramp. Saying so in the legend header is

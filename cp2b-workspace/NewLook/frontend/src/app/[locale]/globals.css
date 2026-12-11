@@ -1024,7 +1024,13 @@ input[type="range"]::-moz-range-thumb:active {
 @keyframes map-to-right {
   to { opacity: 0; transform: translateX(16px); }
 }
+/* The windows over the map are square paper cards: a hard offset shadow (no
+   blur, so it reads as print, not glass) lifts them off the map, and a
+   coloured top edge names their role: green for what the map shows (the left
+   window, the legends), ochre for the picked place. */
+.map-card { box-shadow: 5px 5px 0 rgb(30 62 76 / 0.45); }
 .map-pop {
+  box-shadow: 4px 4px 0 rgb(30 62 76 / 0.45);
   transform-origin: top left;
   animation: map-pop-in var(--motion-fast) var(--ease-enter) both;
 }

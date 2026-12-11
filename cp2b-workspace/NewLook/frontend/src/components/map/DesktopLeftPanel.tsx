@@ -652,7 +652,7 @@ export default function DesktopLeftPanel({
   return (
     <aside
       aria-label={brazil?.title}
-      className={`surface-light absolute left-3 top-3 z-[1000] hidden md:flex flex-col bg-paper border border-t-[3px] border-ink overflow-hidden ${
+      className={`surface-light absolute left-3 top-3 z-[1000] hidden md:flex flex-col bg-paper border border-t-[5px] border-ink border-t-terra-600 map-card overflow-hidden ${
         collapsed ? 'w-11' : 'bottom-3 w-[320px]'
       }`}
     >
