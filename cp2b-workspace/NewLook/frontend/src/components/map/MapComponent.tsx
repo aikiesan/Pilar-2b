@@ -1904,17 +1904,20 @@ export default function MapComponent({
         {/* ── Biomass Monitor ribbon — phones only. From md up the same bar is
             one pill in the top row, so the map has one row of controls over it
             instead of two. Both carry the tour's "map-themes" anchor; the tour
-            points at whichever is on screen. ── */}
-        <div data-tour="map-themes" className="absolute top-0 inset-x-0 z-[1002] md:hidden">
-          {isMounted && MONITOR_ENABLED && (
-            <BiomassMonitorBar
-              variant="ribbon"
-              {...barBinding}
-              collapsed={monitorBarCollapsed}
-              onToggleCollapsed={() => setMonitorBarCollapsed((c) => !c)}
-            />
-          )}
-        </div>
+            points at whichever is on screen. With the Monitor off there is no
+            ribbon, and no anchor: the tour's Monitor step is left out. ── */}
+        {MONITOR_ENABLED && (
+          <div data-tour="map-themes" className="absolute top-0 inset-x-0 z-[1002] md:hidden">
+            {isMounted && (
+              <BiomassMonitorBar
+                variant="ribbon"
+                {...barBinding}
+                collapsed={monitorBarCollapsed}
+                onToggleCollapsed={() => setMonitorBarCollapsed((c) => !c)}
+              />
+            )}
+          </div>
+        )}
 
         {/* ── The top row: one row of controls over the map.
             Left: search, state (SP, the MG pilot or Brasil) and, from md up, the
@@ -1995,9 +1998,10 @@ export default function MapComponent({
             </div>
           )}
           {/* With the Monitor off (production today) the pill keeps only the
-              colour scale, the part of the old thematic menu that styles any map. */}
+              colour scale, the part of the old thematic menu that styles any map,
+              and is no tour stop: the tour's step describes the Monitor. */}
           {isMounted && (
-            <div data-tour="map-themes" className="hidden md:block">
+            <div data-tour={MONITOR_ENABLED ? 'map-themes' : undefined} className="hidden md:block">
               <BiomassMonitorBar variant="row" {...barBinding} monitor={MONITOR_ENABLED} />
             </div>
           )}

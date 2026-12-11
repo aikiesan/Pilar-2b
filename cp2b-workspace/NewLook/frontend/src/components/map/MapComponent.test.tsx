@@ -1319,10 +1319,11 @@ describe('MapComponent', () => {
       expect(mockUseReleases).not.toHaveBeenCalledWith(true);
       // The top row keeps the colour scale, the part of the old thematic menu
       // that styles any map; no crop, and opening it asks the Monitor nothing.
-      const row = within(document.querySelector('.md\\:block[data-tour="map-themes"]') as HTMLElement);
-      fireEvent.click(row.getByRole('button', { name: /Escala de cores/ }));
-      expect(row.getByRole('radiogroup')).toBeInTheDocument();
-      expect(row.queryByLabelText('Cultura')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /Escala de cores/ }));
+      expect(screen.getByRole('radiogroup')).toBeInTheDocument();
+      expect(screen.queryByLabelText('Cultura')).not.toBeInTheDocument();
+      // The tour's Monitor step has nothing to point at: no ribbon on phones, no anchor on the pill.
+      expect(document.querySelector('[data-tour="map-themes"]')).toBeNull();
       expect(mockUseReleases).not.toHaveBeenCalledWith(true);
       fireEvent.click(screen.getByRole('button', { name: /São Paulo/ }));
       expect(screen.queryByRole('option', { name: /Brasil/ })).not.toBeInTheDocument();
