@@ -33,11 +33,20 @@ const stable = {
     !(error instanceof MonitorApiError && error.status >= 400 && error.status < 500) && count < 2,
 } as const
 
-export function useReleases() {
+/**
+ * The release list is the one answer that changes: the API keeps it for 60 s (PR #72), so the page
+ * asks again after that and a new current release becomes a new key for everything else.
+ * `enabled` lets a host that shows the Monitor only in one scope (/map) skip it elsewhere.
+ */
+export const RELEASES_STALE_MS = 60 * 1000
+
+export function useReleases(enabled = true) {
   return useQuery({
     queryKey: monitorKeys.route('releases', null),
     queryFn: ({ signal }) => fetchMonitor<ReleasesResponse>('releases', {}, { signal }),
     ...stable,
+    staleTime: RELEASES_STALE_MS,
+    enabled,
   })
 }
 
@@ -46,13 +55,15 @@ export function useReleases() {
  * captured without `release` for the current release only. Not the requested release, which may be
  * an older one. Requests wait for /releases, which the page reads first anyway.
  */
-function useCurrentReleaseId(): { id: number | undefined; ready: boolean } {
-  const releases = useReleases()
+function useCurrentReleaseId(enabled: boolean): { id: number | undefined; ready: boolean } {
+  // Observes /releases only while the caller would fetch: a hook with no release (SP and MG on /map, or the
+  // Monitor switched off) must add no enabled observer, or the shared query goes out anyway.
+  const releases = useReleases(enabled)
   return { id: releases.data?.releases.find(r => r.is_current)?.release_id, ready: releases.data !== undefined }
 }
 
 function useReleaseQuery<T>(route: Route, release: number | null, params: Params, enabled = true) {
-  const current = useCurrentReleaseId()
+  const current = useCurrentReleaseId(enabled && release !== null)
   return useQuery({
     queryKey: monitorKeys.route(route, release, params),
     queryFn: ({ signal }) =>
@@ -67,7 +78,7 @@ export const useCoverage = (release: number | null) => useReleaseQuery<CoverageR
 export const useChecks = (release: number | null) => useReleaseQuery<ChecksResponse>('checks', release, {})
 
 export function useGeometry(release: number | null, level: MapLevel) {
-  const current = useCurrentReleaseId()
+  const current = useCurrentReleaseId(release !== null)
   return useQuery({
     queryKey: monitorKeys.route('geometry', release, { level }),
     queryFn: ({ signal }) =>
@@ -83,7 +94,7 @@ export function useGeometry(release: number | null, level: MapLevel) {
  * (Dots at municipality level), then kept for the session like the outlines.
  */
 export function useMunicipalityPoints(release: number | null, enabled: boolean) {
-  const current = useCurrentReleaseId()
+  const current = useCurrentReleaseId(enabled && release !== null)
   return useQuery({
     queryKey: monitorKeys.route('geometry', release, { level: 'municipality', kind: 'point' }),
     queryFn: ({ signal }) =>
@@ -107,13 +118,18 @@ export interface MapRequest {
 }
 
 export function useMapValues(release: number | null, request: MapRequest | null) {
-  const current = useCurrentReleaseId()
+  const current = useCurrentReleaseId(release !== null && request !== null)
   return useQuery({
     queryKey: monitorKeys.route('map', release, { ...(request ?? {}) }),
     queryFn: ({ signal }) =>
       fetchMonitor<MapResponse>('map', { ...request, release: release ?? undefined }, { signal, currentReleaseId: current.id }),
     enabled: release !== null && request !== null && current.ready,
-    placeholderData: keepPreviousData,
+    // The previous answer stays on screen while the next loads, but only for the same release and level:
+    // another release's values never show under the new label, and a uf map never colours municipalities.
+    placeholderData: (prev, prevQuery) =>
+      prev !== undefined && prevQuery?.queryKey[2] === release && prev.level === request?.level
+        ? keepPreviousData(prev)
+        : undefined,
     ...stable,
   })
 }

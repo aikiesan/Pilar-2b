@@ -4,7 +4,7 @@
  */
 import React from 'react'
 import { render } from '@testing-library/react'
-import SeriesChart from '../components/SeriesChart'
+import SeriesChart, { yearTicks } from '../components/SeriesChart'
 import type { TimeseriesResponse } from '../api/types'
 
 jest.mock('next-intl', () => jest.requireActual('@/test/mocks/next-intl-real'))
@@ -62,5 +62,39 @@ describe('SeriesChart', () => {
     expect(c - a).toBeCloseTo((b - a) * 6)
     expect(subpaths(main)).toBe(1)
     expect(subpaths(ratio)).toBe(1)
+  })
+
+  it('keeps year labels apart on a long series (bbp: 2008 to 2025, compact)', () => {
+    const years = Array.from({ length: 18 }, (_, i) => 2008 + i)
+    const { main } = draw(response(years.map(y => [y, 10 + (y % 3)]), []))
+    const labels = Array.from(main.querySelectorAll('text'))
+      .filter(t => /^\d{4}$/.test(t.textContent ?? ''))
+      .map(t => ({ year: Number(t.textContent), x: Number(t.getAttribute('x')) }))
+    expect(labels.at(-1)?.year).toBe(2025)
+    for (let i = 1; i < labels.length; i++) expect(labels[i].x - labels[i - 1].x).toBeGreaterThanOrEqual(34)
+  })
+
+  it('names the flags even when no year has a value', () => {
+    const data = response([], [])
+    data.series[1].points = [2020, 2021].map(year => ({ ...point(year, null), flag: 'suppressed' as const }))
+    const { container } = render(<SeriesChart data={data} preliminaryYears={[]} showPreliminary={false} compact />)
+    expect(container.querySelector('svg')).toBeNull()
+    expect(container.textContent).toMatch(/2020, 2021/)
+  })
+})
+
+describe('yearTicks', () => {
+  it('labels every year when there is room, and always the last year', () => {
+    expect(yearTicks(2018, 2021, 50)).toEqual([2018, 2019, 2020, 2021])
+    expect(yearTicks(1985, 2024, 16.8)).toEqual([1985, 1990, 1995, 2000, 2005, 2010, 2015, 2020, 2024])
+  })
+
+  it('drops a round year too close to the last one', () => {
+    // Every 2 years at 20 px a year: 2024 would sit 20 px from 2025.
+    expect(yearTicks(2008, 2025, 20).slice(-2)).toEqual([2022, 2025])
+  })
+
+  it('labels a single year once', () => {
+    expect(yearTicks(2024, 2024, 0)).toEqual([2024])
   })
 })

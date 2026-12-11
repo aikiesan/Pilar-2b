@@ -46,20 +46,31 @@ export interface BbpBiomassLayerProps {
   hovered: string | null
   display: Display
   hidden: ReadonlySet<ClassKey>
-  /** Space the floating cards take on wide screens, so fits keep the country clear of them. */
-  insets: { left: number; right: number }
+  /**
+   * Space the floating cards take, so fits keep the country and the picked unit clear of them:
+   * `left` and `right` in px; `top` (px, the host's control row) and `bottomShare` (the share of
+   * the map's height a phone sheet covers) only for the fit to a picked unit.
+   */
+  insets: { left: number; right: number; top?: number; bottomShare?: number }
   label: string
   oceanLabel: string
   gridLabel: (value: number, axis: 'lat' | 'lon') => string
   tooltip: (code: string) => string
-  onSelect: (code: string) => void
+  /**
+   * A click on a unit, with its DOM event. The click reaches the map too, after this, with the same
+   * event: a host that minimises a window on an empty-map click compares the two (as /map does).
+   */
+  onSelect: (code: string, domEvent?: Event) => void
   onHover: (code: string | null) => void
 }
+
+/** The pane of the hover and selection outlines: above the units' canvas (overlayPane, 400), below markers. */
+const OUTLINE_PANE = 'bbpOutline'
 
 export const reducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-function measureAfterPaint(name: string) {
+export function measureAfterPaint(name: string) {
   const start = `${name}:start`
   performance.mark(start)
   requestAnimationFrame(() =>
@@ -77,11 +88,29 @@ export default function BbpBiomassLayer(props: BbpBiomassLayerProps) {
   const map = useMap()
   const renderer = useMemo(() => L.canvas({ padding: 0.2, tolerance: 2 }), [])
   useRendererCleanup(map, renderer)
+  // Hover and selection outlines get their own SVG renderer in a pane above the canvas: adding or
+  // removing one then touches one <path>, instead of redrawing every unit on the shared canvas.
+  const outlineRenderer = useMemo(() => {
+    if (!map.getPane(OUTLINE_PANE)) {
+      const pane = map.createPane(OUTLINE_PANE)
+      pane.style.zIndex = '450'
+      pane.style.pointerEvents = 'none'
+    }
+    return L.svg({ pane: OUTLINE_PANE })
+  }, [map])
+  useRendererCleanup(map, outlineRenderer)
   const latest = useRef(props)
   useLayoutEffect(() => {
     latest.current = props
   })
   const units = useRef<L.GeoJSON | null>(null)
+  const statesLayer = useRef<L.GeoJSON | null>(null)
+  // One lookup per hover or pick instead of a scan of every feature.
+  const featuresByCode = useMemo(() => {
+    const byCode = new Map<string, GeometryFeature>()
+    props.geometry?.features.forEach(f => byCode.set(f.properties.code, f))
+    return byCode
+  }, [props.geometry])
   const centers = useRef(new Map<string, L.LatLng>())
   const thin = props.geometry?.level === 'municipality' ? 0.3 : 0.8
   const frame = props.frame !== false
@@ -161,7 +190,7 @@ export default function BbpBiomassLayer(props: BbpBiomassLayerProps) {
       },
       onEachFeature: (feature, path) => {
         const code = (feature as GeometryFeature).properties.code
-        path.on('click', () => latest.current.onSelect(code))
+        path.on('click', (e: L.LeafletMouseEvent) => latest.current.onSelect(code, e.originalEvent))
         path.on('mouseover', () => latest.current.onHover(code))
         path.on('mouseout', () => latest.current.onHover(null))
         path.bindTooltip(() => latest.current.tooltip(code), { sticky: true, direction: 'top', offset: [0, -8], className: 'monitor-callout' })
@@ -169,6 +198,9 @@ export default function BbpBiomassLayer(props: BbpBiomassLayerProps) {
     } as L.GeoJSONOptions)
     layer.addTo(map)
     units.current = layer
+    // The canvas paints in the order layers arrive: rebuilt for a new level, the opaque units
+    // would cover the state lines, so the lines go back on top.
+    statesLayer.current?.bringToFront()
     const next = new Map<string, L.LatLng>()
     layer.eachLayer(l => {
       const code = ((l as L.Polygon).feature as unknown as GeometryFeature).properties.code
@@ -199,7 +231,7 @@ export default function BbpBiomassLayer(props: BbpBiomassLayerProps) {
       const style = dotStyle(props.values, code, props.hidden)
       if (!style) return
       const dot = L.circleMarker(anchors.get(code) ?? center, { ...style, renderer })
-      dot.on('click', () => latest.current.onSelect(code))
+      dot.on('click', (e: L.LeafletMouseEvent) => latest.current.onSelect(code, e.originalEvent))
       dot.on('mouseover', () => latest.current.onHover(code))
       dot.on('mouseout', () => latest.current.onHover(null))
       dot.bindTooltip(() => latest.current.tooltip(code), { direction: 'top', offset: [0, -6], className: 'monitor-callout' })
@@ -219,8 +251,10 @@ export default function BbpBiomassLayer(props: BbpBiomassLayerProps) {
       interactive: false,
       style: { fill: false, color: INK, weight: 0.9, opacity: 0.7 },
     } as L.GeoJSONOptions).addTo(map)
+    statesLayer.current = layer
     return () => {
       layer.remove()
+      statesLayer.current = null
     }
   }, [map, renderer, props.states])
 
@@ -229,7 +263,7 @@ export default function BbpBiomassLayer(props: BbpBiomassLayerProps) {
     if (props.geometry?.level !== 'municipality') return
     const group = L.layerGroup()
     for (const code of REFERENCE_CITIES) {
-      const feature = props.geometry.features.find(f => f.properties.code === code)
+      const feature = featuresByCode.get(code)
       const center = centers.current.get(code)
       if (!feature || !center) continue
       L.circleMarker(center, { renderer, radius: 2.5, color: INK, weight: 1, fillColor: '#FFFFFF', fillOpacity: 1, interactive: false })
@@ -243,15 +277,16 @@ export default function BbpBiomassLayer(props: BbpBiomassLayerProps) {
       map.off('zoomend', toggle)
       group.remove()
     }
-  }, [map, renderer, props.geometry])
+  }, [map, renderer, props.geometry, featuresByCode])
 
   // The selected unit: thick solid ink outline, a translucent node at its centre, its name in a callout.
   useEffect(() => {
-    const feature = props.selected ? props.geometry?.features.find(f => f.properties.code === props.selected) : undefined
+    const feature = props.selected ? featuresByCode.get(props.selected) : undefined
     if (!feature || !props.selected) return
     const group = L.layerGroup()
     const outline = L.geoJSON(feature as unknown as GeoJSON.GeoJsonObject, {
-      renderer,
+      renderer: outlineRenderer,
+      pane: OUTLINE_PANE,
       interactive: false,
       style: { fill: false, color: INK, weight: 3 },
     } as L.GeoJSONOptions).addTo(group)
@@ -263,31 +298,33 @@ export default function BbpBiomassLayer(props: BbpBiomassLayerProps) {
     }
     group.addTo(map)
     const wide = props.insets.left > 0
+    const height = typeof map.getSize === 'function' ? map.getSize().y : 0
     map.fitBounds(outline.getBounds(), {
       maxZoom: Math.max(map.getZoom(), 6),
-      paddingTopLeft: [props.insets.left + 24, 24],
-      paddingBottomRight: [props.insets.right + 24, 24],
+      paddingTopLeft: [props.insets.left + 24, (props.insets.top ?? 0) + 24],
+      paddingBottomRight: [props.insets.right + 24, Math.round(height * (props.insets.bottomShare ?? 0)) + 24],
       animate: wide && !reducedMotion(),
     })
     return () => {
       group.remove()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map, renderer, props.selected, props.geometry])
+  }, [map, renderer, outlineRenderer, props.selected, featuresByCode])
 
   // Hover: a thin solid ink outline (dashes are kept for non-data boundaries).
   useEffect(() => {
-    const feature = props.hovered ? props.geometry?.features.find(f => f.properties.code === props.hovered) : undefined
+    const feature = props.hovered ? featuresByCode.get(props.hovered) : undefined
     if (!feature) return
     const layer = L.geoJSON(feature as unknown as GeoJSON.GeoJsonObject, {
-      renderer,
+      renderer: outlineRenderer,
+      pane: OUTLINE_PANE,
       interactive: false,
       style: { fill: false, color: INK, weight: 1.5 },
     } as L.GeoJSONOptions).addTo(map)
     return () => {
       layer.remove()
     }
-  }, [map, renderer, props.hovered, props.geometry])
+  }, [map, outlineRenderer, props.hovered, featuresByCode])
 
   return null
 }

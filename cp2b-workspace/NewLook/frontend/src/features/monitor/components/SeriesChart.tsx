@@ -8,9 +8,12 @@
  * API sends them; the axis top is rounded-none up for drawing only.
  */
 import { useTranslations } from 'next-intl'
-import type { Point, RatioPoint, TimeseriesResponse } from '../api/types'
+import type { Point, PointFlag, RatioPoint, TimeseriesResponse } from '../api/types'
 import { SOURCE_COLOR } from '../lib/classes'
 import { useMonitorFormat } from './useMonitorFormat'
+
+type FlagNote = Exclude<PointFlag, 'ok'>
+const FLAG_ORDER: readonly FlagNote[] = ['zero', 'not_available', 'not_applicable', 'suppressed']
 
 const niceTop = (v: number) => {
   if (v <= 0) return 1
@@ -38,6 +41,26 @@ export function linePath<P extends { year: number; value: number }>(
     .join('')
 }
 
+/** A year label is about 26 px wide at 11 px: labels closer than this overlap. */
+const MIN_TICK_PX = 34
+
+/**
+ * The years to label on an axis from `first` to `last`, `pxPerYear` apart: every 1, 2, 5, 10 or 20
+ * years, the first step that keeps labels MIN_TICK_PX apart, on round years, and always the last
+ * year. A round year too close to the last one gives way to it.
+ */
+export function yearTicks(first: number, last: number, pxPerYear: number): number[] {
+  if (last <= first) return [first]
+  const step = [1, 2, 5, 10, 20].find(s => s * pxPerYear >= MIN_TICK_PX) ?? 50
+  const ticks: number[] = []
+  for (let y = Math.ceil(first / step) * step; y <= last; y += step) ticks.push(y)
+  if (ticks[ticks.length - 1] !== last) {
+    if (ticks.length > 0 && (last - ticks[ticks.length - 1]) * pxPerYear < MIN_TICK_PX) ticks.pop()
+    ticks.push(last)
+  }
+  return ticks
+}
+
 export default function SeriesChart({
   data,
   preliminaryYears,
@@ -56,8 +79,34 @@ export default function SeriesChart({
     .filter(s => s.points.length > 0)
     .map(s => ({ s, pts: s.points.filter(keep).filter((p): p is Point & { value: number } => p.value !== null) }))
     .filter(l => l.pts.length > 0)
+  // bbp's SIDRA flags, as served: a year with a flag other than `ok` is named under the chart, so a
+  // gap in a line reads as "suppressed" or "not available" rather than as a missing request.
+  const flagged = new Map<FlagNote, number[]>()
+  data.series.forEach(s =>
+    s.points.filter(keep).forEach(p => {
+      if (p.flag === null || p.flag === 'ok') return
+      const years = flagged.get(p.flag) ?? []
+      if (!years.includes(p.year)) years.push(p.year)
+      flagged.set(p.flag, years)
+    })
+  )
+  const flagNotes = FLAG_ORDER.filter(flag => flagged.has(flag)).map(flag =>
+    t(`chart.flags.${flag}`, { years: (flagged.get(flag) as number[]).sort((a, b) => a - b).join(', ') })
+  )
+
+  const flagLine = flagNotes.length > 0 && (
+    <p className='text-[0.8125rem] text-ink-muted'>
+      {t('chart.flags.lead')} {flagNotes.join('; ')}
+    </p>
+  )
   if (lines.length === 0) {
-    return <p className='text-sm text-ink-muted'>{t('chart.empty')}</p>
+    // Nothing to draw, but the flags still say why (every year suppressed, say).
+    return (
+      <div className='flex flex-col gap-1'>
+        <p className='text-sm text-ink-muted'>{t('chart.empty')}</p>
+        {flagLine}
+      </div>
+    )
   }
   const ratio = (data.ratio?.points ?? []).filter(keep).filter((p): p is RatioPoint & { value: number } => p.value !== null && p.value > 0)
   const years = [...new Set(lines.flatMap(l => l.pts.map(p => p.year)))].sort((a, b) => a - b)
@@ -99,13 +148,11 @@ export default function SeriesChart({
             </text>
           </g>
         ))}
-        {years.map((y, i) =>
-          !compact || i % 2 === 0 || i === years.length - 1 ? (
-            <text key={y} x={X(y)} y={B + 16} fontSize='11' fill='rgb(var(--ink-muted))' textAnchor='middle'>
-              {y}
-            </text>
-          ) : null
-        )}
+        {yearTicks(first, last, last === first ? 0 : (R - L) / (last - first)).map(y => (
+          <text key={y} x={X(y)} y={B + 16} fontSize='11' fill='rgb(var(--ink-muted))' textAnchor='middle'>
+            {y}
+          </text>
+        ))}
         {years
           .filter(y => preliminaryYears.includes(y))
           .map(y => (
@@ -140,6 +187,7 @@ export default function SeriesChart({
           <span className='text-ink-muted'>{t('chart.in_unit', { unit: t(`units.${data.unit}`) })}</span>
         </p>
       )}
+      {flagLine}
       {ratio.length > 0 && (
         <>
           <p className='text-[0.8125rem]'>

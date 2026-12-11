@@ -3,6 +3,7 @@
  * tested without a map. One meaning per line style (MONITOR_STYLE_REFERENCES §4):
  * - solid thick ink = the selected unit;
  * - ink hairline = state boundaries;
+ * - translucent grey hairline = the edge between units (UNIT_EDGE);
  * - dashed = a boundary that is not a data unit (the graticule; reach rings later);
  * - translucent circle = a node (the selected unit's centre).
  *
@@ -27,6 +28,12 @@ export interface PathStyle {
 export const PAPER = '#FFFFFF'
 export const QUIET_EDGE = '#C9D3D8'
 export const GRID = { color: '#7D8C93', weight: 0.6, dashArray: '2 5', opacity: 0.9 } as const
+/**
+ * The edge between units: thin translucent grey, as on the São Paulo map. A
+ * paper (white) edge cut the country into tiles and showed every gap between
+ * neighbouring outlines.
+ */
+export const UNIT_EDGE = { color: DRAWN_EDGE, opacity: 0.45 } as const
 
 export function unitClass(values: MapResponse | undefined, code: string): ClassKey | null {
   if (!values || values.unavailable) return null
@@ -41,14 +48,14 @@ export function polygonStyle(
   const { thin, display, hidden } = options
   const cls = unitClass(values, code)
   if (display === 'dots') return { fillColor: PAPER, fillOpacity: 1, color: QUIET_EDGE, weight: thin, opacity: 1 }
-  if (cls === null) return { fillColor: CLASS_COLOR.novalue, fillOpacity: 1, color: PAPER, weight: thin, opacity: 0.8 }
+  if (cls === null) return { fillColor: CLASS_COLOR.novalue, fillOpacity: 1, ...UNIT_EDGE, weight: thin }
   if (hidden.has(cls)) return { fillColor: PAPER, fillOpacity: 1, color: QUIET_EDGE, weight: thin, opacity: 1 }
   if (values?.unit === '1') {
     return cls === 'blank'
       ? { fillColor: CLASS_COLOR.blank, fillOpacity: 1, color: CLASS_COLOR.blank, weight: thin, opacity: 1 }
       : { fillColor: CLASS_COLOR[cls], fillOpacity: 1, color: DRAWN_EDGE, weight: thin + 0.2, opacity: 1 }
   }
-  return { fillColor: CLASS_COLOR[cls], fillOpacity: 1, color: PAPER, weight: thin, opacity: 0.8 }
+  return { fillColor: CLASS_COLOR[cls], fillOpacity: 1, ...UNIT_EDGE, weight: thin }
 }
 
 /** The dot for a unit in "Dots" mode, or null: no value, zero, a blank ratio and hidden classes get none. */

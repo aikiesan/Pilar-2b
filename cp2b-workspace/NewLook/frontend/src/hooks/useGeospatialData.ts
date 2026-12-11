@@ -24,8 +24,12 @@ import type {
  * - Background refetching
  * - Retry on failure
  * - Shared cache across components
+ *
+ * `enabled` is off on /map's Brazil scope, which draws the bbp layer from the
+ * Monitor API instead: the CP2B collection is fetched the first time SP or MG
+ * is opened, not before.
  */
-export function useGeospatialData() {
+export function useGeospatialData(enabled = true) {
   const queryResult = useQuery({
     queryKey: queryKeys.municipalities.geojson(),
     queryFn: async () => {
@@ -41,6 +45,7 @@ export function useGeospatialData() {
     },
     staleTime: 1000 * 60 * 5, // 5 minutes - geospatial data doesn't change often
     gcTime: 1000 * 60 * 10, // 10 minutes
+    enabled,
     retry: 3,
     retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 30000),
   });
@@ -200,10 +205,11 @@ export function useCodigestionClusters(params: {
  * Hook to fetch C:N ratio matrix for all 11 residue types.
  * Always fetched (cheap, static data used for filter panel badges).
  */
-export function useResidueCNMatrix() {
+export function useResidueCNMatrix(enabled = true) {
   const queryResult = useQuery({
     queryKey: queryKeys.codigestion.cnMatrix(),
     queryFn: () => geospatialClient.getResidueCNMatrix(),
+    enabled,
     staleTime: 1000 * 60 * 60 * 24,  // 24 hours — C:N values are static
     gcTime:    1000 * 60 * 60 * 48,
     retry: 1,

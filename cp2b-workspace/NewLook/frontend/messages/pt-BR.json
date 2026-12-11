@@ -417,6 +417,7 @@
     "scenario_label": "Cenário",
     "map_aria_label": "Mapa interativo do potencial de biogás dos municípios de {state}",
     "map_keyboard_help": "Mapa interativo. Com o foco no mapa, use as setas do teclado para mover e as teclas mais e menos para aproximar e afastar. Os mesmos dados também estão disponíveis em tabelas e rankings nas páginas de análise.",
+    "map_keyboard_help_br": "Mapa interativo. Com o foco no mapa, use as setas do teclado para mover e as teclas mais e menos para aproximar e afastar. Os valores da unidade escolhida aparecem no painel que abre ao selecioná-la.",
     "scenario_conservador": "Conservador",
     "scenario_baseline": "Médio Prazo",
     "scenario_fronteira": "Fronteira",
@@ -887,7 +888,10 @@
       "toggle_title": "Alternar entre São Paulo e o piloto beta de Minas Gerais",
       "sp_option": "São Paulo (canônico)",
       "mg_option": "Minas Gerais (piloto beta)",
-      "shown": "{count} municípios exibidos"
+      "shown": "{count} municípios exibidos",
+      "toggle_title_br": "Escolher entre o Brasil, São Paulo e o piloto beta de Minas Gerais",
+      "br_option": "Brasil (biomassa agrícola)",
+      "br_name": "Brasil"
     },
     "magnitude": {
       "aria_dots": "Legenda do mapa de pontos",
@@ -1235,7 +1239,9 @@
         }
       },
       "pending_title": "Seu pedido de acesso está em análise",
-      "pending_body": "As ferramentas do mapa abrem assim que sua conta for aprovada."
+      "pending_body": "As ferramentas do mapa abrem assim que sua conta for aprovada.",
+      "scope_lock": "SP e MG",
+      "scope_lock_action": "As ferramentas funcionam em São Paulo e Minas Gerais. Ir para São Paulo"
     },
     "compare": {
       "window_aria": "Comparar dois municípios",
@@ -1405,6 +1411,12 @@
       "fold": "Recolher a janela do lugar",
       "unfold": "Abrir a janela do lugar",
       "empty_municipality": "Escolha um município no mapa, ou busque pelo nome, para ver o perfil dele aqui."
+    },
+    "brazil": {
+      "panel_title": "Biomassa · Brasil",
+      "controls": "Controles do mapa",
+      "map_aria": "Mapa interativo da biomassa agrícola dos municípios do Brasil",
+      "cp2b_only": "Só para o potencial de biometano de São Paulo e Minas Gerais"
     }
   },
   "metadata": {
@@ -3810,11 +3822,12 @@
       "summary": "{crop}, {metric}, {source}, {year}",
       "residue_off": "Resíduo não está nesta versão para esta cultura",
       "ratio_off": "A razão existe só para área",
-      "plants_pending": "Usinas (ainda não carregadas)",
+      "mapbiomas_residue_off": "O resíduo do MapBiomas é um valor modelado e não é mostrado: o resíduo vem da PAM",
       "prelim": "Mostrar {years} (preliminar)",
       "display": "Exibição",
       "display_fill": "Preenchido",
-      "display_dots": "Pontos"
+      "display_dots": "Pontos",
+      "find_row_placeholder": "Buscar município"
     },
     "metrics": {
       "area": "Área",
@@ -3866,6 +3879,11 @@
       "t": "toneladas",
       "1": "razão"
     },
+    "residue_basis": {
+      "dry_matter": "matéria seca",
+      "wet": "peso úmido",
+      "as_received": "como recebido"
+    },
     "rules": {
       "mapbiomas_zonal_sum": "pixels do MapBiomas somados por município",
       "pam_declared": "como declarado à PAM",
@@ -3873,7 +3891,8 @@
       "sum_of_amc": "soma de áreas mínimas comparáveis",
       "area_fraction": "parcela da área da unidade",
       "pixel_sum": "pixels do MapBiomas somados por célula",
-      "obs_over_dec": "observado dividido por declarado, do bbp"
+      "obs_over_dec": "observado dividido por declarado, do bbp",
+      "production_x_residue_ratio": "produção declarada vezes o índice de resíduo"
     },
     "uf": {
       "AC": "Acre",
@@ -3914,7 +3933,7 @@
       "zero": "0",
       "novalue": "zero ou não informado",
       "blank": "sem razão (uma fonte falta ou é zero)",
-      "quality": "{n} de {total} {units} com valor",
+      "quality": "{n} de {total} {units} com valor acima de zero",
       "preliminary": "(ano preliminar)",
       "spatial_unit": "Unidade espacial",
       "release": "Versão",
@@ -3942,7 +3961,8 @@
         "fixed": "classes fixas",
         "interim": "quantis, provisórios",
         "quantile": "quantis, do bbp"
-      }
+      },
+      "quality_ratio": "{n} de {total} {units} com razão"
     },
     "states": {
       "loading": "Carregando",
@@ -3967,7 +3987,14 @@
       "in_unit": "em {unit}",
       "ratio_title": "Observado ÷ declarado",
       "ratio_note": "(escala log, 1 quer dizer que as fontes concordam)",
-      "ratio_aria": "Razão entre área observada e declarada por ano, escala log"
+      "ratio_aria": "Razão entre área observada e declarada por ano, escala log",
+      "flags": {
+        "lead": "SIDRA:",
+        "zero": "zero declarado em {years}",
+        "not_available": "não disponível em {years}",
+        "not_applicable": "não se aplica em {years}",
+        "suppressed": "sigilo em {years}"
+      }
     },
     "panel": {
       "close": "Fechar",

@@ -1,6 +1,6 @@
 /**
  * Response types of the Biomass Monitor API, copied from
- * docs/monitor/api-contract.md v0.4 (session A). No field here that the
+ * docs/monitor/api-contract.md v0.5. No field here that the
  * contract does not name; a missing field is a contract request, not a guess.
  */
 
@@ -14,11 +14,16 @@ export type Rule =
   | 'mapbiomas_zonal_sum'
   | 'pam_declared'
   | 'obs_area_x_dec_yield'
+  | 'production_x_residue_ratio'
   | 'sum_of_amc'
   | 'area_fraction'
   | 'pixel_sum'
   | 'obs_over_dec'
 export type LabelKey = 'observed' | 'declared' | 'obs_area_x_yield'
+/** How bbp got a value of an upper level: `sum_of_municipal` at uf, rgint and Brazil (contract v0.5). */
+export type Aggregation = 'none' | 'sum_of_municipal'
+/** The weight basis of a residue value; one per crop, so residue is never summed across crops. */
+export type ResidueBasis = 'dry_matter' | 'wet' | 'as_received'
 export type Unavailable = 'no_class' | 'no_residue_ratio' | 'not_in_release'
 export type NoteKey =
   | 'no_class'
@@ -65,18 +70,26 @@ export interface CropsResponse extends Envelope {
   crops: Crop[]
 }
 
+/** bbp's SIDRA flag on a PAM point, passed through by the API (contract v0.4, PR #72). */
+/** The same codes, under the name the chart uses. */
+export type PointFlag = SidraFlag
 export interface Point {
   year: number
   value: number | null
   min: number | null
   max: number | null
   preliminary: boolean
+  /** `null` where bbp has no flag for the row. */
   flag: SidraFlag | null
 }
 export interface Series {
   source: Source
   rule: Rule
   label_key: LabelKey
+  /** Absent in a release without bbp's biomass_by_unit (the `sum_of_amc` fallback). */
+  aggregation?: Aggregation
+  /** On residue only. */
+  residue_basis?: ResidueBasis | null
   points: Point[]
   unavailable?: Unavailable
 }
@@ -167,12 +180,18 @@ export interface MapResponse extends Envelope {
   rule: Rule
   spatial_unit: MapLevel
   preliminary: boolean
+  /** A zero from the source stays 0; `null` is a missing value. */
   values: Record<string, number | null>
+  /** `with_value` counts the positive values, or every value of a ratio map (PR #72). */
   counts: { with_value: number; total: number }
   /** Four inner edges of five classes, computed on the server; `null` with fewer than 5 positive values. */
   breaks: [number, number, number, number] | null
   classing: 'quantile' | 'fixed'
   breaks_source: 'api_interim' | 'bbp' | 'fixed'
+  /** Absent for the ratio and in a release without bbp's biomass_by_unit. */
+  aggregation?: Aggregation
+  /** On residue only (PAM residue; MapBiomas residue is not served). */
+  residue_basis?: ResidueBasis | null
   unavailable?: Unavailable
 }
 

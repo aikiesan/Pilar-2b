@@ -210,15 +210,12 @@ export default function UnifiedHeader() {
                 />
               </a>
               <span aria-hidden="true" className={`h-7 w-px ${overHero ? 'bg-white/35' : 'bg-line'}`} />
-              {/* Named by what it shows, "PILAR-2b Beta", then the full name (WCAG 2.5.3). */}
+              {/* Named by what it shows, "PILAR-2b", then the full name (WCAG 2.5.3). */}
               <Link
                 href="/"
                 className="flex items-center gap-2 rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-terra-600 focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
               >
                 <span className={`text-base font-bold tracking-tight ${overHero ? 'text-white' : 'text-ink'}`}>PILAR-2b</span>
-                <span className={`text-xs font-semibold ${overHero ? 'text-cp2b-lima' : 'text-ochre-700 dark:text-ochre-300'}`}>
-                  {t('badge.beta')}
-                </span>
                 <span className="sr-only">({t('logo_home_hint')})</span>
               </Link>
             </div>

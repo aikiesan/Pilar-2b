@@ -80,7 +80,7 @@ export function serializeState(state: MonitorState, base?: URLSearchParams): str
 /** The years the map can show for this view, oldest first. */
 export function yearsFor(crop: Crop | undefined, state: MonitorState, preliminaryYears: number[]): number[] {
   if (!crop) return []
-  const { mapbiomas, pam } = crop.years
+  const { mapbiomas, pam, residue } = crop.years
   // The ratio needs both sources: only the years their ranges share. A crop MapBiomas does not map
   // keeps PAM's years, so the API can say why there is no ratio (`unavailable`) instead of a blank.
   const range: [number, number] | null =
@@ -90,9 +90,11 @@ export function yearsFor(crop: Crop | undefined, state: MonitorState, preliminar
           ? [Math.max(mapbiomas[0], pam[0]), Math.min(mapbiomas[1], pam[1])]
           : null
         : pam
-      : state.source === 'mapbiomas'
-        ? mapbiomas ?? pam
-        : pam
+      : state.qty === 'residue'
+        ? residue ?? pam
+        : state.source === 'mapbiomas'
+          ? mapbiomas ?? pam
+          : pam
   if (!range) return []
   const years: number[] = []
   for (let y = range[0]; y <= range[1]; y++) if (state.prelim || !preliminaryYears.includes(y)) years.push(y)
@@ -105,6 +107,8 @@ export function resolveState(state: MonitorState, crops: Crop[], preliminaryYear
   const next: MonitorState = { ...state, crop: crop.code }
   if (next.qty === 'residue' && !crop.has_residue) next.qty = 'area'
   if (next.source === 'ratio' && next.qty !== 'area') next.source = 'pam'
+  // Residue is PAM only: MapBiomas residue is a modelled value the API does not serve (contract v0.5).
+  if (next.qty === 'residue' && next.source === 'mapbiomas') next.source = 'pam'
   const years = yearsFor(crop, next, preliminaryYears)
   if (next.year === null || !years.includes(next.year)) next.year = years.length ? years[years.length - 1] : null
   return next

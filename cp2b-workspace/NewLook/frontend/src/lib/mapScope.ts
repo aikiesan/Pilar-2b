@@ -64,8 +64,6 @@ export const MG_BETA_LAYER_ID = 'mg-beta';
  */
 export const BETA_FILL = '#94a3b8';
 export const BETA_STROKE = '#64748b';
-/** State-specific municipal outline used while MG carries an active data ramp. */
-export const MG_DATA_STROKE = '#1d4ed8';
 
 /**
  * Context style for MG polygons when their quantitative ramp is disabled.

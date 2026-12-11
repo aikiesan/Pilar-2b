@@ -89,4 +89,27 @@ describe('MapTour', () => {
     await click(TOUR.close)
     expect(tour()).not.toBeInTheDocument()
   })
+  it('from a scope without the controls, switches scope first and starts once it has rendered', async () => {
+    const prepare = jest.fn()
+    const view = render(
+      <>
+        <MapTourButton />
+        <MapTour prepare={prepare} />
+      </>,
+    )
+    await click(TOUR.open)
+    expect(prepare).toHaveBeenCalledTimes(1)
+    expect(tour()).not.toBeInTheDocument()
+    // The host switched scope: prepare is gone, and the tour starts after the controls mount.
+    view.rerender(
+      <>
+        <MapTourButton />
+        <MapTour />
+      </>,
+    )
+    await act(async () => {
+      jest.advanceTimersByTime(500)
+    })
+    expect(tour()).toBeInTheDocument()
+  })
 })

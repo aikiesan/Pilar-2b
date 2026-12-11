@@ -1,11 +1,15 @@
-/** Public scope switcher: canonical São Paulo plus the Minas Gerais pilot. */
+/**
+ * Public scope switcher: canonical São Paulo plus the Minas Gerais pilot and,
+ * while the Biomass Monitor's switch is on (`brazilEnabled`), Brazil first:
+ * the national bbp biomass map.
+ */
 
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Check, ChevronDown, MapPin } from 'lucide-react';
-import { getState, type MapScope } from '@/data/brazilStates';
+import { getState, SCOPE_BRAZIL, type MapScope } from '@/data/brazilStates';
 import { useFormat } from '@/hooks/useFormat';
 
 interface ScopeSwitcherProps {
@@ -13,16 +17,23 @@ interface ScopeSwitcherProps {
   onScopeChange: (scope: MapScope) => void;
   count?: number;
   className?: string;
+  /** Offer Brazil (the bbp layer) first. Off unless NEXT_PUBLIC_MONITOR_ENABLED is on. */
+  brazilEnabled?: boolean;
 }
 
 const PUBLIC_SCOPES = ['35', '31'] as const;
+const SCOPES_WITH_BRAZIL = [SCOPE_BRAZIL, '35', '31'] as const;
 
-export default function ScopeSwitcher({ scope, onScopeChange, count, className = '' }: ScopeSwitcherProps) {
+export default function ScopeSwitcher({ scope, onScopeChange, count, className = '', brazilEnabled = false }: ScopeSwitcherProps) {
   const t = useTranslations('Map.scope');
   const format = useFormat();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
-  const state = getState(scope) ?? getState('35');
+  const brazil = brazilEnabled && scope === SCOPE_BRAZIL;
+  const state = brazil ? undefined : getState(scope) ?? getState('35');
+  const scopes: readonly MapScope[] = brazilEnabled ? SCOPES_WITH_BRAZIL : PUBLIC_SCOPES;
+  const optionLabel = (code: MapScope) =>
+    code === SCOPE_BRAZIL ? t('br_option') : code === '35' ? `⭐ ${t('sp_option')}` : `🧪 ${t('mg_option')}`;
 
   useEffect(() => {
     if (!open) return;
@@ -54,20 +65,22 @@ export default function ScopeSwitcher({ scope, onScopeChange, count, className =
         onClick={() => setOpen((value) => !value)}
         aria-haspopup="listbox"
         aria-expanded={open}
-        title={t('toggle_title')}
+        title={brazilEnabled ? t('toggle_title_br') : t('toggle_title')}
         className="flex min-h-[44px] items-center gap-1.5 px-3 py-2.5 border border-ink bg-paper text-sm font-semibold text-ink transition-colors duration-100 hover:bg-paper-sunken"
       >
         <MapPin className="h-4 w-4 text-terra-800" />
-        <span className="max-w-[9rem] truncate">{state?.nome ?? 'São Paulo' /* i18n-exempt: proper noun */}</span>
+        <span className="max-w-[9rem] truncate">
+          {brazil ? t('br_name') : state?.nome ?? 'São Paulo' /* i18n-exempt: proper noun */}
+        </span>
         <span className="bg-terra-800/10 px-1.5 py-0.5 text-[10px] font-bold text-terra-800">
-          {state?.sigla ?? 'SP'}{scope === '31' ? ' · BETA' : ''}
+          {brazil ? 'BR' : state?.sigla ?? 'SP'}{scope === '31' ? ' · BETA' : ''}
         </span>
         <ChevronDown className={`h-4 w-4 text-ink-muted transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {open && (
         <div role="listbox" className="map-pop absolute left-0 top-full z-[1200] mt-1 w-64 border border-ink bg-paper p-1">
-          {PUBLIC_SCOPES.map((code) => {
+          {scopes.map((code) => {
             const active = scope === code;
             return (
               <button
@@ -81,7 +94,7 @@ export default function ScopeSwitcher({ scope, onScopeChange, count, className =
                     : 'text-ink hover:bg-paper-sunken'
                 }`}
               >
-                <span>{code === '35' ? `⭐ ${t('sp_option')}` : `🧪 ${t('mg_option')}`}</span>
+                <span>{optionLabel(code)}</span>
                 {active && <Check className="h-4 w-4" />}
               </button>
             );

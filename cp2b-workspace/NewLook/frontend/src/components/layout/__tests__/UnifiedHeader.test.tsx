@@ -241,6 +241,8 @@ describe('UnifiedHeader on the map', () => {
 
   it('names the home link by what it shows, then the full name', () => {
     render(<UnifiedHeader />)
-    expect(screen.getByRole('link', { name: /^PILAR-2b Beta \(Plataforma Inteligente/ })).toHaveAttribute('href', expect.stringMatching(/\/$|^\/?$/))
+    // The product name carries no "Beta" tag any more (Lucas, 2026-12-10); the beta
+    // indicators on the data (MG pilot, notices) stay where they are.
+    expect(screen.getByRole('link', { name: /^PILAR-2b \(Plataforma Inteligente/ })).toHaveAttribute('href', expect.stringMatching(/\/$|^\/?$/))
   })
 })

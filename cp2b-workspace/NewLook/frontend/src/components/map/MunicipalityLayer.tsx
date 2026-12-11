@@ -23,12 +23,7 @@ import L from 'leaflet';
 import { createRoot } from 'react-dom/client';
 import type { MapValue } from '@/lib/mapValues';
 import { getMetricSpec, getMetricColor } from '@/lib/mapMetrics';
-import {
-  isMinasGerais,
-  isSaoPaulo,
-  BETA_STYLE,
-  MG_DATA_STROKE,
-} from '@/lib/mapScope';
+import { isSaoPaulo, BETA_STYLE } from '@/lib/mapScope';
 import { useCvdPalette } from '@/hooks/useCvdPalette';
 import { useMapPalette } from '@/hooks/useMapPalette';
 import { useFormat } from '@/hooks/useFormat';
@@ -37,6 +32,7 @@ import { useSelectionLabel } from '@/hooks/useSelectionLabel';
 import type { MapScenarioKey } from '@/data/scenarioFactors';
 import { escapeHtml } from '@/lib/html';
 import { crossFadePaneCanvas } from '@/lib/mapCrossFade';
+import { featureSetKey, scopeLayerFeatures } from './municipalityLayerScope';
 
 interface MunicipalityLayerProps {
   data: MunicipalityCollection;
@@ -127,15 +123,13 @@ export default function MunicipalityLayer({
   const [mapPalette] = useMapPalette();
 
   // Drop the beta features entirely when the layer is off — see the prop doc:
-  // hiding by style leaves the polygons hit-testable. Memoized so toggling any
-  // other control does not rebuild the 5,571-feature array.
-  const scopedData = useMemo(() => {
-    if (showNationalBeta) return data;
-    return {
-      ...data,
-      features: data.features.filter((f) => isSaoPaulo(f.properties?.ibge_code)),
-    } as MunicipalityCollection;
-  }, [data, showNationalBeta]);
+  // hiding by style leaves the polygons hit-testable. The MG scope keeps them
+  // (they are the scope). Memoized so toggling any other control does not
+  // rebuild the 5,571-feature array.
+  const scopedData = useMemo(
+    () => scopeLayerFeatures(data, { showNationalBeta, paintBetaData }),
+    [data, showNationalBeta, paintBetaData]
+  );
 
   // Opacity changes (the slider — the most frequent map interaction) restyle
   // the existing layer via react-leaflet's setStyle instead of remounting all
@@ -200,18 +194,14 @@ export default function MunicipalityLayer({
       return { ...NO_DATA_STYLE };
     }
 
-    // SP and MG share the same quantitative ramp so equal concentrations mean
-    // equal colours. MG keeps a blue municipal outline, making the pilot state
-    // visibly distinct without introducing a second, incomparable palette.
-    const isMgPilot = isMinasGerais(
-      (feature.properties as MunicipalityProperties).ibge_code
-    );
-
+    // SP and MG share the same quantitative ramp, so equal concentrations mean
+    // equal colours, and the same subtle grey outline. MG had a strong blue
+    // outline to mark the pilot; its beta notice, legend and scope tag do that.
     return {
       fillColor: getMetricColor(value, metricSpec, daltonic, cvdPalette, scaleBreaks, mapPalette),
-      weight: isMgPilot ? 0.9 : 0.65,
-      opacity: isMgPilot ? 0.95 : 0.75,
-      color: isMgPilot ? MG_DATA_STROKE : '#4b5563',
+      weight: 0.65,
+      opacity: 0.75,
+      color: '#4b5563',
       fillOpacity: opacity,
     };
     // getMapValue is recreated per render but only depends on the deps listed here,
@@ -389,8 +379,10 @@ export default function MunicipalityLayer({
       // changes: tooltip/popup content (locale, biomassType, displayMetric,
       // colorMode, selectedResidues) or the data itself (mapScenario — react-leaflet only
       // reads `data` on mount). Opacity is intentionally absent: it flows
-      // through the memoized `style` -> setStyle without a remount.
-      key={`${locale}-${biomassType}-${displayMetric}-${colorMode}-${mapScenario}-${showNationalBeta}-${paintBetaData}-${selectedResidues.join(',')}`}
+      // through the memoized `style` -> setStyle without a remount. The
+      // feature set is in the key too: a scope switch with the beta layer on
+      // changes the features but none of the flags.
+      key={`${locale}-${biomassType}-${displayMetric}-${colorMode}-${mapScenario}-${showNationalBeta}-${paintBetaData}-${selectedResidues.join(',')}-${featureSetKey(scopedData)}`}
       data={scopedData as GeoJsonObject}
       style={style}
       onEachFeature={onEachFeature}
