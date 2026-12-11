@@ -90,14 +90,81 @@ def _map(monkeypatch, cur, **kw):
     )
 
 
+def _geometry(monkeypatch, cur, level, kind=None):
+    monkeypatch.setattr(svc, "resolve_release", lambda c, r: REL)
+    monkeypatch.setattr(
+        svc, "_from", lambda c, rel, table: ("FROM bbp.v_municipality_attributes t WHERE TRUE", [])
+    )
+    return svc.get_geometry(cur, None, level, kind)
+
+
+# has_table_privilege(to_regclass(...), 'SELECT'): NULL when the table is missing,
+# false when the API's role may not read it, true when it can.
+TABLE_FOUND, TABLE_MISSING, NO_PRIVILEGE = [{"t": True}], [{"t": None}], [{"t": False}]
+
+
+@pytest.mark.parametrize("level", ["municipality", "rgint", "uf"])
+def test_geometry_reads_built_outlines_when_present(monkeypatch, level):
+    cur = Cur(TABLE_FOUND, [{"ok": True}], [])
+    _geometry(monkeypatch, cur, level)
+    query = cur.sql[-1]
+    # Shared-border outlines, built once: no per-feature simplifying, no dissolving per request.
+    assert "monitor_unit_geometry" in query
+    assert "ST_SimplifyPreserveTopology" not in query
+    assert "ST_Union" not in query
+
+
+def test_geometry_serves_built_outlines_at_three_decimals(monkeypatch):
+    # Lucas's pick (2026-12-10): 700 m outlines at 3 decimals, 1.40 MB gzipped nationally.
+    # Shared vertices round the same on both sides, so neighbours still meet.
+    cur = Cur(TABLE_FOUND, [{"ok": True}], [])
+    _geometry(monkeypatch, cur, "municipality")
+    assert cur.params[-1][0] == 3
+
+
+@pytest.mark.parametrize(
+    "answers",
+    [(TABLE_MISSING,), (NO_PRIVILEGE,), (TABLE_FOUND, [{"ok": False}])],
+    ids=["absent", "not-readable", "empty"],
+)
+@pytest.mark.parametrize("level", ["municipality", "rgint", "uf"])
+def test_geometry_falls_back_without_built_outlines(monkeypatch, level, answers):
+    # The table is absent (CI, cp2b_bbp_d) or empty (migration applied, script not run).
+    cur = Cur(*answers, [])
+    _geometry(monkeypatch, cur, level)
+    assert "bbp.municipality_geom" in cur.sql[-1]
+    assert "ST_SimplifyPreserveTopology" in cur.sql[-1]
+
+
+@pytest.mark.parametrize("check", [TABLE_MISSING, NO_PRIVILEGE], ids=["absent", "not-readable"])
+def test_geometry_never_queries_a_table_it_cannot_read(monkeypatch, check):
+    # Postgres resolves every relation of a statement before running it, so a CASE cannot
+    # shield an EXISTS; and a table pilar_reader may not SELECT answers InsufficientPrivilege
+    # (a 500). In both cases no statement may read the table: the route falls back.
+    cur = Cur(check, [])
+    _geometry(monkeypatch, cur, "municipality")
+    assert (
+        "has_table_privilege(to_regclass('public.monitor_unit_geometry'), 'SELECT')" in cur.sql[0]
+    )
+    assert not any("FROM public.monitor_unit_geometry" in sql for sql in cur.sql)
+
+
+def test_geometry_points_ignore_built_outlines(monkeypatch):
+    cur = Cur([])
+    _geometry(monkeypatch, cur, "municipality", "point")
+    assert not any("monitor_unit_geometry" in sql for sql in cur.sql)
+    assert "ST_PointOnSurface" in cur.sql[-1]
+
+
 class Cur:
     """Answers each execute() with the next canned result and keeps the SQL."""
 
     def __init__(self, *results):
-        self.results, self.sql = list(results), []
+        self.results, self.sql, self.params = list(results), [], []
 
     def execute(self, sql, params=None):
         self.sql.append(sql)
+        self.params.append(params)
         self._rows = self.results.pop(0)
 
     def fetchall(self):

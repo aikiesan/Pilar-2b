@@ -199,16 +199,39 @@ preliminary, flag, aggregation, residue_basis` (the last two added in v0.5, empt
    "properties": {"level": "municipality", "code": "5102504", "name": "…", "uf": "MT", "rgint": "5102"},
    "geometry": {"type": "MultiPolygon", "coordinates": []}}]}
 ```
-- **CRS: EPSG:4674 (SIRGAS 2000) lon/lat**, 3 decimals (about 110 m). Leaflet draws it as is: the offset from WGS84
-  is under 1 m. This replaces EPSG:4326 from C11.
-- Source: `bbp.municipality_geom` (IBGE codes), joined to the release's municipality attributes. Municipalities are
-  simplified again to 0.008° for the national view. rgint (properties `code, name, uf`) and uf (`code, cd_uf`) are
-  dissolved from the municipalities and simplified to 0.01°. Simplification is per feature, so hairline gaps can
-  show between neighbours at street zoom.
+- **CRS: EPSG:4674 (SIRGAS 2000) lon/lat.** Leaflet draws it as is: the offset from WGS84 is under 1 m. This
+  replaces EPSG:4326 from C11.
+- Source, by preference:
+  1. **`public.monitor_unit_geometry`** (migration 045), when it exists, the API's role may read it, and it has
+     rows for the level. It is built by `backend/scripts/build_monitor_geometry.py`:
+     - the full-resolution IBGE mesh is simplified once by mapshaper, at a 700 m interval, with shared borders;
+     - the municipalities are snapped to the 0.001° grid of the served decimals and repaired;
+     - rgint and uf are dissolved from the snapped municipalities, so each is exactly their union;
+     - every outline is checked valid as served (3 decimals, about 110 m), so rounding on output changes
+       nothing.
+
+     Neighbours meet on one line at all three levels, with no gaps, and nothing is simplified or dissolved per
+     request.
+  2. **Otherwise** (table absent or empty, as in CI and `cp2b_bbp_d`): `bbp.municipality_geom` (IBGE codes).
+     - Municipalities are simplified again per feature to 0.008°.
+     - rgint and uf are dissolved from the municipalities and simplified to 0.01°.
+     - Coordinates are served at 3 decimals (about 110 m).
+     - Simplification is per feature, so hairline gaps can show between neighbours.
+
+  Either way, the units and their properties come from the release's municipality attributes, joined on their
+  codes: rgint has `code, name, uf`, and uf has `code, cd_uf`.
 - `id` equals `properties.code`, and every `/map` key has exactly one feature.
 - Geometries carry no `crs` member of their own: the collection's `crs` covers them.
-- Served sizes on the synthetic release: municipality 4.4 MB raw / 1.0 MB gzip; rgint 0.69 / 0.17 MB; uf 0.32 /
-  0.09 MB.
+- Served sizes (MB raw / MB gzip, as the response cache encodes them):
+
+  | Level | Built outlines | Fallback |
+  |---|---|---|
+  | municipality | 6.04 / 1.47 | 4.40 / 1.03 |
+  | rgint | 1.17 / 0.30 | 0.69 / 0.17 |
+  | uf | 0.48 / 0.14 | 0.32 / 0.09 |
+
+  A cold rgint or uf request takes about 0.1 s and 0.02 s on the built outlines, against about 2.5 s and 2.8 s
+  on the fallback, which dissolves per request.
 
 ### `GET /geometry?level=municipality&kind=point&release=`
 `kind = outline` (default) `| point`. With `kind=point` the collection holds one `Point` per municipality (with

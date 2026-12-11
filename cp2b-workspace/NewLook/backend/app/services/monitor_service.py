@@ -1003,11 +1003,18 @@ MAP_LEVELS = ("municipality", "rgint", "uf")
 MAP_SOURCES = ("mapbiomas", "pam", "ratio")
 # Fixed classes for observed / declared, symmetric on a log scale around 1.
 RATIO_BREAKS = [0.5, 0.8, 1.25, 2.0]
-# The national view does not need bbp's 0.004 deg outlines: simplified again
-# to 0.008 deg (~900 m) with 3 decimals (~110 m), the municipality layer drops
-# from 3.5 MB to about 1 MB gzipped. Simplification is per feature, so hairline
-# gaps can show between neighbours at street zoom; TopoJSON is the follow-up
-# if that matters. rgint and uf are dissolved first, then simplified.
+# Outlines come from public.monitor_unit_geometry (migration 045) when it is
+# built: the full IBGE mesh simplified once by mapshaper with shared borders,
+# rgint and uf dissolved from it (scripts/build_monitor_geometry.py). Nothing
+# is simplified or dissolved per request, and neighbours meet on one line.
+# Built at 700 m (Lucas, 2026-12-10), served at 3 decimals (~110 m): about 1.4 MB
+# gzipped for the municipalities. Shared vertices round the same on both
+# sides, so neighbours still meet.
+BUILT_DECIMALS = 3
+# Fallback while that table is absent (CI, cp2b_bbp_d) or empty: bbp's 0.004
+# deg outlines simplified again per feature to 0.008 deg (~900 m) with 3
+# decimals (~110 m), and rgint and uf dissolved per request. Per-feature
+# simplifying opens gaps between neighbours, which the built table removes.
 MUNICIPALITY_SIMPLIFY = 0.008
 GEOMETRY_KINDS = ("outline", "point")
 # Points are one coordinate per unit, so they keep 4 decimals (~11 m).
@@ -1022,11 +1029,59 @@ def _validate_map_level(level: str | None) -> str:
     return level
 
 
-def get_geometry(cur, release: str | None, level: str | None, kind: str | None = None) -> dict:
-    """Simplified outlines, EPSG:4674 lon/lat rounded to GEOJSON_DECIMALS.
+def _built_geometry(cur, level: str) -> bool:
+    """True when monitor_unit_geometry exists, the API may read it, and it has the level.
 
-    Read from bbp.municipality_geom (IBGE codes) joined to the release's
-    municipality attributes; rgint and uf are dissolved from it.
+    Two statements: Postgres resolves every relation of a statement before
+    running it, so no CASE can shield a query on a table that is not there.
+    The first is NULL for a missing table (to_regclass) and false when this
+    role has no SELECT on it, which would otherwise answer InsufficientPrivilege.
+    """
+    cur.execute(
+        "SELECT has_table_privilege(to_regclass('public.monitor_unit_geometry'), 'SELECT') AS t"
+    )
+    found = cur.fetchone()
+    if not (found and found["t"]):
+        return False
+    cur.execute(
+        "SELECT EXISTS (SELECT 1 FROM public.monitor_unit_geometry WHERE level = %s) AS ok",
+        (level,),
+    )
+    row = cur.fetchone()
+    return bool(row and row["ok"])
+
+
+def _built_geometry_sql(level: str, frm: str) -> tuple[str, tuple[str, ...]]:
+    """The query on the built outlines, joined to the release's codes and names."""
+    geojson = "ST_AsGeoJSON(m.geom, %s, 0)::json AS geometry"
+    if level == "municipality":
+        return (
+            "SELECT a.geocode::text AS code, a.name, a.uf, a.cd_rgint::text AS rgint, "
+            f"{geojson} FROM (SELECT * {frm}) a JOIN public.monitor_unit_geometry m "
+            "ON m.level = 'municipality' AND m.code = a.geocode::text ORDER BY a.geocode"
+        ), ("code", "name", "uf", "rgint")
+    if level == "rgint":
+        return (
+            f"SELECT a.code, a.name, a.uf, {geojson} FROM (SELECT cd_rgint::text AS code, "
+            f"MIN(nm_rgint) AS name, MIN(uf) AS uf {frm} GROUP BY cd_rgint) a "
+            "JOIN public.monitor_unit_geometry m ON m.level = 'rgint' AND m.code = a.code "
+            "ORDER BY a.code"
+        ), ("code", "name", "uf")
+    return (
+        f"SELECT a.code, a.cd_uf, {geojson} FROM (SELECT uf AS code, MIN(cd_uf)::text AS cd_uf "
+        f"{frm} GROUP BY uf) a JOIN public.monitor_unit_geometry m "
+        "ON m.level = 'uf' AND m.code = a.cd_uf ORDER BY a.code"
+    ), ("code", "cd_uf")
+
+
+def get_geometry(cur, release: str | None, level: str | None, kind: str | None = None) -> dict:
+    """Outlines in EPSG:4674 lon/lat.
+
+    From public.monitor_unit_geometry when it is built (shared borders, nothing
+    simplified per request, BUILT_DECIMALS); otherwise from bbp.municipality_geom
+    (IBGE codes) simplified per feature, with rgint and uf dissolved from it
+    (GEOJSON_DECIMALS). Either way the units are the release's municipality
+    attributes, joined on their codes.
     kind=point (municipality only) gives one point per municipality,
     ST_PointOnSurface of the unsimplified outline, so it always falls
     inside the unit (a centroid can fall outside a concave one).
@@ -1048,6 +1103,9 @@ def get_geometry(cur, release: str | None, level: str | None, kind: str | None =
         )
         props = ("code", "name", "uf", "rgint")
         params = [POINT_DECIMALS] + params
+    elif _built_geometry(cur, level):
+        sql, props = _built_geometry_sql(level, frm)
+        params = [BUILT_DECIMALS] + params
     elif level == "municipality":
         sql = (
             "SELECT a.geocode::text AS code, a.name, a.uf, a.cd_rgint::text AS rgint, "
