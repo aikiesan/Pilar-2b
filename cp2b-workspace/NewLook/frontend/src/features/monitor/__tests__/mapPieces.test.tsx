@@ -121,4 +121,20 @@ describe('MunicipalitySearch in the map row', () => {
     expect(onPick).toHaveBeenCalledTimes(1)
     expect(await axe(container)).toHaveNoViolations()
   })
+
+  it('takes the Escape that closes its list, so /map does not also close the picked place', async () => {
+    render(<MunicipalitySearch variant='row' areas={areas} onPick={jest.fn()} />)
+    const box = screen.getByRole('combobox', { name: 'Buscar município' })
+    await userEvent.type(box, (areas[0].name as string).slice(0, 4))
+    expect(screen.getByRole('listbox')).toBeInTheDocument()
+    let seen: boolean | null = null
+    const onKey = (e: KeyboardEvent) => {
+      seen = e.defaultPrevented
+    }
+    window.addEventListener('keydown', onKey)
+    fireEvent.keyDown(box, { key: 'Escape' })
+    window.removeEventListener('keydown', onKey)
+    expect(seen).toBe(true)
+    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+  })
 })

@@ -81,6 +81,8 @@ export default function MunicipalitySearch({
           e.preventDefault()
           pick(hits[active].code)
         } else if (e.key === 'Escape') {
+          // Closes the list only: on /map the same key would also close the picked place.
+          e.preventDefault()
           setOpen(false)
         }
       }}
