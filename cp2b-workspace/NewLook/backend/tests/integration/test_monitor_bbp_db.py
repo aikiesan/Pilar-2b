@@ -26,6 +26,13 @@ def cur(db_connection):
 
 
 @pytest.fixture
+def interim(cur):
+    """Skip unless the release predates the bbp Monitor tables (bbp PR #7)."""
+    if svc._published(cur, svc.resolve_release(cur, None), "biomass_by_unit"):
+        pytest.skip("the release has biomass_by_unit: see test_monitor_bbp_tables_db.py")
+
+
+@pytest.fixture
 def muni(cur):
     return svc.get_areas(cur, None, "municipality", None, None)["areas"][0]["code"]
 
@@ -86,7 +93,7 @@ def test_crop_without_observed_area_says_no_class(cur, muni):
     assert obs["points"] == []
 
 
-def test_uf_area_uses_unit_ratios(cur):
+def test_uf_area_uses_unit_ratios(cur, interim):
     obs = _series(cur, "soybean", "uf", "SP", "area", "2018", "2020")["series"][0]
     assert obs["rule"] == "sum_of_amc"
     assert obs["points"]
@@ -97,7 +104,7 @@ def test_uf_area_uses_unit_ratios(cur):
     "level,code,metric",
     [("brazil", "BR", "area"), ("uf", "SP", "production"), ("municipality", None, "residue")],
 )
-def test_not_in_release(cur, muni, level, code, metric):
+def test_not_in_release(cur, muni, interim, level, code, metric):
     with pytest.raises(MonitorError) as e:
         _series(cur, "soybean", level, code or muni, metric)
     assert e.value.code == "not_in_release"
