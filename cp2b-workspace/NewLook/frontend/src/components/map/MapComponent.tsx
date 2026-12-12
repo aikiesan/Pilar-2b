@@ -301,7 +301,6 @@ const IntermediateRegionsMapLayer = dynamic(
 
 // The Brazil scope: the bbp biomass layer (features/monitor) and its left window.
 const BbpBiomassLayer = dynamic(() => import('@/features/monitor/components/BbpBiomassLayer'), { ssr: false });
-const BrazilLeftPanel = dynamic(() => import('./BrazilLeftPanel'), { ssr: false });
 const BrazilControls = dynamic(() => import('./BrazilLeftPanel').then((m) => m.BrazilControls), { ssr: false });
 
 /** The share of a phone's map the place sheet covers (PHONE_SHEET_SHARE in MunicipalityHighlight, kept lazy there). */
@@ -394,6 +393,11 @@ const NATIONAL_INFRA_LAYERS: {
   { id: 'highway_state', bbox: SP_BBOX_PARAM },
   { id: 'highway_federal', bbox: SP_BBOX_PARAM },
 ];
+
+// Brasil draws only the layers loaded for the whole country; the rest were loaded for São Paulo
+// (a state filter or SP's box) and stay listed, off, with the reason.
+const BRAZIL_LAYER_IDS = new Set<string>(NATIONAL_INFRA_LAYERS.filter((l) => !l.uf && !l.bbox).map((l) => l.id));
+const CP2B_BASE_LAYER_IDS = new Set<string>(['municipalities', MG_BETA_LAYER_ID]);
 
 // Valid residue values for URL parsing
 const VALID_RESIDUES: ResidueType[] = [
@@ -1164,6 +1168,22 @@ export default function MapComponent({
     () => layers.map((layer) => ({ ...layer, name: tLayerNames(layer.id) })),
     [layers, tLayerNames]
   );
+  // Brasil's Camadas: the national layers as they are; SP's base map and the layers loaded for
+  // São Paulo shown off and locked, so a switch never promises the whole country and draws one state.
+  const tBrazil = useTranslations('Map.brazil');
+  const brazilLayers = useMemo(
+    () =>
+      namedLayers.map((layer) =>
+        BRAZIL_LAYER_IDS.has(layer.id)
+          ? layer
+          : {
+              ...layer,
+              visible: false,
+              disabledReason: CP2B_BASE_LAYER_IDS.has(layer.id) ? tBrazil('layer_cp2b') : tBrazil('layer_sp_only'),
+            },
+      ),
+    [namedLayers, tBrazil],
+  );
   const [infrastructureStatuses, setInfrastructureStatuses] = useState<Record<string, InfrastructureLayerStatus>>({});
 
   const [showMapBiomasLegend, setShowMapBiomasLegend] = useState(false);
@@ -1896,7 +1916,26 @@ export default function MapComponent({
         {/* ── The left window (md up): floats over the map, folds to a strip.
             Brazil: the Monitor's view controls in the same chrome. ── */}
         {isMounted && brazil && desktop && (
-          <BrazilLeftPanel view={bz} collapsed={leftFolded} onCollapsedChange={setLeftFolded} />
+          <DesktopLeftPanel
+            brazil={{ title: t('brazil.panel_title'), controls: <BrazilControls view={bz} /> }}
+            selectedResidues={selectedResidues}
+            onResiduesChange={handleResiduesChange}
+            biomassType={biomassType}
+            onBiomassTypeChange={handleBiomassTypeChange}
+            visualizationMode={visualizationMode}
+            onVisualizationModeChange={handleVisualizationModeChange}
+            opacity={opacity}
+            onOpacityChange={handleOpacityChange}
+            layers={brazilLayers}
+            onLayerToggle={handleLayerToggle}
+            municipalityCount={0}
+            totalMunicipalities={0}
+            onOpenExport={() => undefined}
+            colorMode={colorMode}
+            onColorModeChange={setColorMode}
+            collapsed={leftFolded}
+            onCollapsedChange={setLeftFolded}
+          />
         )}
         {isMounted && !brazil && (
           <DesktopLeftPanel
@@ -2270,6 +2309,14 @@ export default function MapComponent({
             />
           )}
 
+          {/* Brasil: the national infrastructure layers over the bbp map (each is small; the
+              largest is 1,712 transmission lines). */}
+          {brazil && NATIONAL_INFRA_LAYERS.map(({ id }) =>
+            BRAZIL_LAYER_IDS.has(id) && visibleLayerIds.includes(id) ? (
+              <InfrastructureLayer key={id} layerType={id} onStatus={handleInfrastructureStatus} pane="infrastructure" />
+            ) : null
+          )}
+
           {!brazil && (<>
           {/* Municipality Layer */}
           {showMunicipalityFill && displayData && (
@@ -2627,8 +2674,10 @@ export default function MapComponent({
             so legends can never overlap each other regardless of which
             combination is visible (previously each overlay hardcoded its own
             bottom-offset and collided). pointer-events pass through the empty
-            container; children remain interactive. */}
-        <div className="absolute bottom-40 left-4 z-[500] flex flex-col-reverse items-start gap-2 pointer-events-none md:bottom-4 md:left-[var(--map-left-clear,1rem)] [&>*]:pointer-events-auto">
+            container; children remain interactive. From md up the stack starts
+            above Leaflet's zoom and scale, which sit in the same corner (about
+            95 px tall): it used to start at 1rem and cover them. */}
+        <div className="absolute bottom-40 left-4 z-[500] flex flex-col-reverse items-start gap-2 pointer-events-none md:bottom-[6.5rem] md:left-[var(--map-left-clear,1rem)] [&>*]:pointer-events-auto">
 
         {/* Typology / regime legend — BETA. Counts come from the rows actually
             painted, not from a hardcoded list and not from the whole table: the
@@ -2707,7 +2756,7 @@ export default function MapComponent({
           </div>
         )}
 
-        {isMounted && !brazil && <BiomassLayerLegend layerIds={visiblePlantLayerIds} />}
+        {isMounted && <BiomassLayerLegend layerIds={brazil ? visiblePlantLayerIds.filter((id) => BRAZIL_LAYER_IDS.has(id)) : visiblePlantLayerIds} />}
 
         </div>{/* end bottom-left overlay stack */}
 

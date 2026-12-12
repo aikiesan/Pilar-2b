@@ -126,4 +126,49 @@ describe('DesktopLeftPanel', () => {
     expect(screen.queryByText('MapBiomas 10.1')).not.toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
   });
+
+  describe('Brasil', () => {
+    const brazilLayers = [
+      { id: 'municipalities', name: 'Municípios SP + MG', visible: false, icon: '📍', disabledReason: 'O mapa base do CP2B (SP e MG).' },
+      { id: 'biogas_plant', name: 'Usinas de biogás', visible: true, icon: '🏭' },
+      { id: 'gas_delivery_point', name: 'Pontos de entrega', visible: false, icon: '🔷', disabledReason: 'Carregada só para São Paulo.' },
+    ];
+    const brazil = { title: 'Biomassa · Brasil', controls: <label>Cultura<select><option>Cana</option></select></label> };
+
+    it('is the same window, titled for Brasil, with the Monitor\'s controls in place of the CP2B sections', async () => {
+      const { container } = render(
+        <DesktopLeftPanel {...baseProps} layers={brazilLayers} brazil={brazil} onAnalysisChange={() => {}} />,
+      );
+      const panel = screen.getByRole('complementary', { name: 'Biomassa · Brasil' });
+      expect(within(panel).getByText('Biomassa · Brasil')).toBeInTheDocument();
+      expect(within(panel).getByRole('heading', { name: 'O mapa mostra' })).toBeInTheDocument();
+      expect(within(panel).getByLabelText('Cultura')).toBeInTheDocument();
+      // No CP2B strip, analyses, sector row or compare/export footer.
+      expect(within(panel).queryByRole('group', { name: /Tipo de biomassa/i })).not.toBeInTheDocument();
+      expect(within(panel).queryByText('645/645')).not.toBeInTheDocument();
+      expect(within(panel).queryByRole('link', { name: /Comparar/ })).not.toBeInTheDocument();
+      expect(await axe(container)).toHaveNoViolations();
+    });
+
+    it('locks the layers Brasil cannot draw, with the reason under each, and keeps the rest', () => {
+      const onLayerToggle = jest.fn();
+      render(<DesktopLeftPanel {...baseProps} layers={brazilLayers} brazil={brazil} onLayerToggle={onLayerToggle} />);
+      fireEvent.click(screen.getByRole('button', { name: /Rota do biometano/ }));
+      const gas = screen.getByRole('switch', { name: 'Pontos de entrega' });
+      expect(gas).toBeDisabled();
+      expect(gas).toHaveAccessibleDescription('Carregada só para São Paulo.');
+      expect(screen.getByRole('switch', { name: 'Municípios SP + MG' })).toBeDisabled();
+      const plants = screen.getByRole('switch', { name: 'Usinas de biogás' });
+      expect(plants).toBeEnabled();
+      fireEvent.click(plants);
+      expect(onLayerToggle).toHaveBeenCalledWith('biogas_plant', false);
+    });
+
+    it('folds to the strip without the analyses icon', () => {
+      render(<DesktopLeftPanel {...baseProps} layers={brazilLayers} brazil={brazil} collapsed />);
+      expect(screen.queryByRole('button', { name: /Análises/ })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'O mapa mostra' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Camadas' })).toBeInTheDocument();
+    });
+  });
 });
