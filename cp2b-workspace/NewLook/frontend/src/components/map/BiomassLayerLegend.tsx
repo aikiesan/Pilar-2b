@@ -57,7 +57,7 @@ export default function BiomassLayerLegend({ layerIds = [] }: BiomassLayerLegend
     return (
       <button
         onClick={() => setIsHidden(false)}
-        className="bg-paper-raised/95 backdrop-blur-sm shadow-lg border border-ink px-3 py-2 text-xs text-ink-muted hover:bg-paper-raised transition-colors flex items-center gap-1"
+        className="bg-paper-raised/95 backdrop-blur-sm map-card border border-ink px-3 py-2 text-xs text-ink-muted hover:bg-paper-raised transition-colors flex items-center gap-1"
       >
         <Info size={14} />
         {t('plantsLegend.show')}
@@ -67,7 +67,7 @@ export default function BiomassLayerLegend({ layerIds = [] }: BiomassLayerLegend
 
   return (
     <div className="surface-light w-72" data-testid="biomass-layer-legend">
-      <div className="bg-paper-raised/95 backdrop-blur-sm shadow-lg border border-ink overflow-hidden">
+      <div className="bg-paper-raised/95 backdrop-blur-sm map-card border border-t-[5px] border-ink border-t-terra-600 overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between bg-gradient-to-r from-terra-600 to-terra-700 px-3 py-2">
           <div className="flex items-center gap-2">

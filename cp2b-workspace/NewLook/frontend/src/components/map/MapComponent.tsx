@@ -2515,7 +2515,7 @@ export default function MapComponent({
           <MapPresence show={brazilArea !== undefined}>
             <aside
               aria-label={t('info.label')}
-              className="surface-light absolute z-[1101] map-window flex flex-col overflow-y-auto border-t-[3px] border-ink bg-paper inset-x-0 bottom-[var(--map-bottom-bar,0px)] max-h-[55%]"
+              className="surface-light absolute z-[1101] map-window flex flex-col overflow-y-auto border-t-[5px] border-t-ochre-500 bg-paper inset-x-0 bottom-[var(--map-bottom-bar,0px)] max-h-[55%]"
             >
               <div className="flex justify-center pt-2" aria-hidden="true">
                 <span className="h-1 w-10 bg-ink/40" />
@@ -2530,7 +2530,7 @@ export default function MapComponent({
           <MapPresence show>
             <aside
               aria-label={t('info.label')}
-              className="surface-light absolute z-[1101] map-window flex flex-col overflow-y-auto border-t-[3px] border-ink bg-paper inset-x-0 bottom-[var(--map-bottom-bar,0px)] max-h-[55%]"
+              className="surface-light absolute z-[1101] map-window flex flex-col overflow-y-auto border-t-[5px] border-t-ochre-500 bg-paper inset-x-0 bottom-[var(--map-bottom-bar,0px)] max-h-[55%]"
             >
               <div className="flex justify-center pt-2" aria-hidden="true">
                 <span className="h-1 w-10 bg-ink/40" />
@@ -2706,7 +2706,7 @@ export default function MapComponent({
           if (counts.size === 0) return null;
 
           return (
-            <div className="bg-white px-3 py-2 shadow-lg border border-ink text-xs max-w-[15rem]">
+            <div className="bg-white px-3 py-2 map-card border border-t-[5px] border-ink border-t-terra-600 text-xs max-w-[15rem]">
               <p className="font-semibold text-gray-900 mb-1.5 flex items-center gap-1.5">
                 {t(isTip ? 'colorModes.tipologia' : 'colorModes.regime')}
                 <span className="bg-amber-100 px-1 py-0.5 text-[9px] font-bold uppercase text-amber-800">{tCommon('badge.beta')}</span>
@@ -2743,7 +2743,7 @@ export default function MapComponent({
 
         {/* C/N Profile legend — shown when cn_profile color mode is active */}
         {!brazil && colorMode === 'cn_profile' && (
-          <div className="bg-white/95 backdrop-blur-sm px-3 py-2 shadow-lg border border-ink text-xs">
+          <div className="bg-white/95 backdrop-blur-sm px-3 py-2 map-card border border-t-[5px] border-ink border-t-terra-600 text-xs">
             <p className="font-semibold text-gray-700 mb-1.5">{t('cnLegend.title')}</p>
             {CN_LEGEND_ROWS.map(({ color, labelKey }) => (
               <div key={labelKey} className="flex items-center gap-2 py-0.5">

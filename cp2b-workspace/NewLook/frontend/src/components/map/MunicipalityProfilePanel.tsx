@@ -279,7 +279,7 @@ export default function MunicipalityProfilePanel({
         aria-label={t('detail_aria', { name: props.name })}
         className={embedded
           ? 'flex flex-col bg-paper'
-          : `surface-light absolute z-[1101] map-window flex flex-col overflow-y-auto border-t-[3px] border-ink bg-paper
+          : `surface-light absolute z-[1101] map-window flex flex-col overflow-y-auto border-t-[5px] border-t-ochre-500 bg-paper
                    inset-x-0 bottom-[var(--map-bottom-bar,0px)] max-h-[55%]
                    landscape:inset-x-auto landscape:right-0 landscape:top-0 landscape:bottom-0 landscape:max-h-none landscape:w-[min(88vw,360px)] landscape:overflow-hidden landscape:border-l`}
       >
@@ -319,7 +319,7 @@ export default function MunicipalityProfilePanel({
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
-          <h2 id={PROFILE_TITLE_ID} tabIndex={-1} className="font-display text-2xl font-extrabold leading-tight text-ink outline-none">{props.name}</h2>
+          <h2 id={PROFILE_TITLE_ID} tabIndex={-1} className="font-display text-2xl font-extrabold leading-tight text-ochre-800 outline-none">{props.name}</h2>
           <p className="flex flex-wrap gap-1.5">
             {mainResidue && (
               <span className={`${chip} bg-paper-sunken text-ink`}>
