@@ -55,7 +55,7 @@ export default function CropLegend({ map, colors, title, scopeLabel, noValueLabe
 
   return (
     <div>
-      <div className="surface-light bg-paper-raised/95 backdrop-blur-sm shadow-lg border border-ink overflow-hidden w-40 md:w-48">
+      <div className="surface-light bg-paper-raised/95 backdrop-blur-sm map-card border border-t-[5px] border-ink border-t-terra-600 overflow-hidden w-40 md:w-48">
         <div className="flex items-center justify-between px-3 py-2.5 bg-gradient-to-r from-paper-sunken to-paper-raised border-b border-line">
           <h2 className="text-[10px] font-semibold text-ink uppercase tracking-wide leading-tight">
             {title}

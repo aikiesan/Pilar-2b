@@ -2530,7 +2530,7 @@ export default function MapComponent({
           <MapPresence show>
             <aside
               aria-label={t('info.label')}
-              className="surface-light absolute z-[1101] map-window flex flex-col overflow-y-auto border-t-[3px] border-ink bg-paper inset-x-0 bottom-[var(--map-bottom-bar,0px)] max-h-[55%]"
+              className="surface-light absolute z-[1101] map-window flex flex-col overflow-y-auto border-t-[5px] border-t-ochre-500 bg-paper inset-x-0 bottom-[var(--map-bottom-bar,0px)] max-h-[55%]"
             >
               <div className="flex justify-center pt-2" aria-hidden="true">
                 <span className="h-1 w-10 bg-ink/40" />
