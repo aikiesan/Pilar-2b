@@ -1,7 +1,7 @@
 # Especificação: módulo de emissões evitadas (GEE) do PILAR-2b
 
 > **Status:** proposta, 19/10/2026. Faz parte da estratégia
-> [`../planning/ESTRATEGIA_2027_LIDERANCA_BIOECONOMIA.md`](../planning/ESTRATEGIA_2027_LIDERANCA_BIOECONOMIA.md) §3.4.
+> `../planning/ESTRATEGIA_2027_LIDERANCA_BIOECONOMIA.md` (documento interno, fora do repositório público) §3.4.
 > Substitui a §6.6 de [`../CALCULATOR_METHODOLOGY.md`](../CALCULATOR_METHODOLOGY.md) quando for implementada.
 > **Os valores marcados "conferir" precisam ser lidos na tabela citada antes de virar número oficial.**
 > **Implementado em 19/10/2026 (C22):** `data/canonical_parameters/ghg.yaml`, `backend/app/services/ghg_service.py`,

@@ -80,3 +80,8 @@ __pycache__/
 **/analises-mapa/
 **/*.analysis.yaml
 .superpowers/
+
+# Unpublished paper results: regenerate locally, keep out of the public repo
+analysis/outputs/sp_real_uncertainty/
+analysis/outputs/sensibilidade_cp2b/
+analysis/paper_verification/
