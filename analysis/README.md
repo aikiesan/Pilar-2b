@@ -34,7 +34,9 @@ K-means clustering was applied to normalized residue stream vectors (agricultura
 
 ## Strategy prototypes (2026-10)
 
-Reproducible scripts behind `cp2b-workspace/NewLook/docs/planning/ESTRATEGIA_2027_LIDERANCA_BIOECONOMIA.md`. They read their reference numbers from the backend scripts instead of retyping them, and the uncertainty, realization, digestate, mandate, route-conversion, BNDES-benchmark, Integra Resíduos and landfill-catchment scripts have guard tests in `tests/`.
+Reproducible scripts behind the 2027 strategy (an internal document, not in this repository). They read their reference numbers from the backend scripts instead of retyping them, and the uncertainty, realization, digestate, mandate, route-conversion, BNDES-benchmark, Integra Resíduos and landfill-catchment scripts have guard tests in `tests/`.
+
+The outputs of `build_sp_real_uncertainty.py`, `build_sensibilidade_cp2b.py` and `build_mg_paper_verification.py` feed an unpublished paper. They are not versioned (see `.gitignore`): run the scripts to regenerate them locally.
 
 | Script | What it answers | Output |
 |---|---|---|
