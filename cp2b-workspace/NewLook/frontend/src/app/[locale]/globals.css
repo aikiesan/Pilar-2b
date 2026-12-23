@@ -951,7 +951,7 @@ input[type="range"]::-moz-range-thumb:active {
   border: 2px solid currentColor;
   border-radius: 9999px;
   background: rgb(var(--paper));
-  font: 700 12px/1 "Neulis Sans", Verdana, Geneva, "DejaVu Sans", sans-serif;
+  font: 700 12px/1 theme('fontFamily.sans');
   pointer-events: none;
 }
 .compare-chip > span { color: rgb(var(--ink)); }
