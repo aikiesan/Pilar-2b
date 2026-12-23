@@ -33,7 +33,7 @@ describe('LayersPanel', () => {
 
   it('picks the basemap from three pictures', () => {
     const { onBasemapChange } = setup();
-    const maps = within(screen.getByRole('radiogroup', { name: 'Mapa base' }));
+    const maps = within(screen.getByRole('radiogroup', { name: 'Fundo do mapa' }));
     expect(maps.getAllByRole('radio')).toHaveLength(3);
     expect(maps.getByRole('radio', { name: 'Terreno' })).not.toBeChecked();
     expect(maps.getByRole('radio', { name: 'Ruas' })).toBeChecked();
@@ -41,26 +41,35 @@ describe('LayersPanel', () => {
     expect(onBasemapChange).toHaveBeenCalledWith('satelite');
   });
 
-  it('keeps two groups open at most: a third closes the one opened first', () => {
+  it('opens one group at a time, under the four rows, and closes it', () => {
     setup();
     const group = (name: RegExp) => screen.getByRole('button', { name });
     expect(group(/^Usinas/)).toHaveAttribute('aria-expanded', 'true');
-    expect(group(/^Rede de gás/)).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('switch', { name: 'Usinas de biogás' })).toBeChecked();
     fireEvent.click(group(/^Território/));
     expect(group(/^Usinas/)).toHaveAttribute('aria-expanded', 'false');
-    expect(group(/^Rede de gás/)).toHaveAttribute('aria-expanded', 'true');
     expect(group(/^Território/)).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.queryByRole('switch', { name: 'Usinas de biogás' })).not.toBeInTheDocument();
+    fireEvent.click(group(/^Território/));
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+  });
+
+  it('says on a group how many of its layers are on, or how many it has', () => {
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: /^Território/ }));
+    // Closed, and one of its layers still on the map.
+    expect(screen.getByRole('button', { name: /^Usinas/ })).toHaveTextContent('1 ligada');
+    expect(screen.getByRole('button', { name: /^Rede de gás/ })).toHaveTextContent('6');
   });
 
   it('shows each layer with its symbol, its count for the scope, and turns it on', async () => {
     const { container, onLayerToggle } = setup();
-    const row = screen.getByRole('checkbox', { name: 'Usinas de etanol' });
+    const row = screen.getByRole('switch', { name: 'Usinas de etanol' });
     expect(row).toHaveAccessibleDescription('161');
     expect(row.querySelector('svg')).not.toBeNull();
     fireEvent.click(row);
     expect(onLayerToggle).toHaveBeenCalledWith('ethanol_plant', true);
-    expect(mockUseLayerCounts).toHaveBeenLastCalledWith('SP', expect.arrayContaining(['ethanol_plant', 'gas_delivery_point']), true);
-    expect(screen.getByRole('button', { name: /^Usinas/ })).toHaveTextContent('1 de 5');
+    expect(mockUseLayerCounts).toHaveBeenLastCalledWith('SP', expect.arrayContaining(['ethanol_plant', 'slaughterhouse']), true);
     expect(await axe(container)).toHaveNoViolations();
   });
 
@@ -77,7 +86,7 @@ describe('LayersPanel', () => {
   it('turns off a layer that has no data loaded, and says so', () => {
     setup();
     fireEvent.click(screen.getByRole('button', { name: /^Território/ }));
-    const row = screen.getByRole('checkbox', { name: 'Assentamentos' });
+    const row = screen.getByRole('switch', { name: 'Assentamentos' });
     expect(row).toBeDisabled();
     expect(row).toHaveAccessibleDescription('sem dado');
   });
@@ -88,9 +97,9 @@ describe('LayersPanel', () => {
       layers: layers.map((l) => (l.id === 'etes' || l.id === 'municipalities' ? { ...l, visible: false, disabledReason: 'Só em São Paulo.' } : l)),
     });
     fireEvent.click(screen.getByRole('button', { name: /^Energia/ }));
-    expect(screen.getByRole('checkbox', { name: 'Tratamento de esgoto' })).toHaveAccessibleDescription('só SP');
+    expect(screen.getByRole('switch', { name: 'Tratamento de esgoto' })).toHaveAccessibleDescription('só SP');
     fireEvent.click(screen.getByRole('button', { name: /^Território/ }));
-    expect(screen.getByRole('checkbox', { name: 'Municípios' })).toHaveAccessibleDescription('SP e MG');
+    expect(screen.getByRole('switch', { name: 'Municípios' })).toHaveAccessibleDescription('SP e MG');
   });
 
   it('sets how strong the colours are', () => {

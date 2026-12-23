@@ -207,6 +207,19 @@ describe('PlaceBar: the search', () => {
     expect(screen.getByText('Municípios, 9 de 12')).toBeInTheDocument();
   });
 
+  it('gives the whole width to the one kind of place it found', () => {
+    setup();
+    type('londrina');
+    expect(screen.getByText('Municípios')).toBeInTheDocument();
+    expect(screen.queryByText('Brasil, regiões e estados')).not.toBeInTheDocument();
+    type('nordeste');
+    expect(screen.getByText('Brasil, regiões e estados')).toBeInTheDocument();
+    expect(screen.queryByText('Municípios')).not.toBeInTheDocument();
+    type('sao paulo');
+    expect(screen.getByText('Brasil, regiões e estados')).toBeInTheDocument();
+    expect(screen.getByText('Municípios')).toBeInTheDocument();
+  });
+
   it('says when there is no such place, and when the municipalities are not in', () => {
     const { again } = setup();
     type('atlantida');

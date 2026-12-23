@@ -1,33 +1,76 @@
 'use client';
 
 /**
- * What the docked panel's tabs are made of: thin rows with a label column and
- * a value, no boxes. A choice of two or three is plain text with the chosen one
- * underlined; a longer list is its value with a small chevron; a list of
- * biomasses is a column of radios. Rows are 23 to 30 px on a mouse, at least
- * 24 px apart (WCAG 2.2, 2.5.8), and 44 px on a touch screen.
+ * What the docked panel's tabs are made of. A choice is a bordered button or
+ * row: chosen, it is pale green with a green border and semibold text, and says
+ * so to a screen reader (aria-pressed, or its own radio, tab or switch role).
+ * Colour is only on the small icon tile, one hue a family, and never says
+ * anything alone. Targets are 28 px or more on a mouse and 44 px on touch.
  *
  * InfoNote is the one small note of the panel: an (i) or a row opens it beside
  * the panel, over the map; Escape or a press outside closes it.
  */
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown, Info } from 'lucide-react';
+import { Info, type LucideIcon } from 'lucide-react';
 
 const FOCUS =
   'focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-terra-600';
 /** 44 px on touch, whatever the row's own height. */
 const TOUCH = '[@media(pointer:coarse)]:min-h-11';
-export const HAIRLINE = 'my-2 h-px border-0 bg-line';
 
-/** A row of the panel: its name in the label column, its control beside it. */
-export function PanelRow({ label, htmlFor, children, tour }: { label: string; htmlFor?: string; children: ReactNode; tour?: string }) {
-  const Label = htmlFor ? 'label' : 'span';
+/** How a bordered choice looks, chosen or not. */
+export const choiceLook = (on: boolean, off = false) =>
+  on
+    ? 'relative z-[1] border-terra-600 bg-[#E3F1E9] font-semibold text-ink'
+    : off
+      ? 'border-line bg-paper text-ink-muted cursor-not-allowed'
+      : 'border-gray-300 bg-paper text-ink hover:border-line-strong hover:bg-paper-sunken';
+
+const HUES = {
+  lime: 'bg-[#eaf1d8] text-[#4b6b12]',
+  orange: 'bg-[#fbe7db] text-[#b4470e]',
+  brown: 'bg-[#f6e7db] text-[#8a4b1e]',
+  green: 'bg-[#cfe7db] text-terra-600',
+  pale: 'bg-[#e3f1e9] text-terra-600',
+  yellow: 'bg-[#f8efcf] text-[#7a5b00]',
+  teal: 'bg-[#ddf0f1] text-[#0b6e78]',
+  blue: 'bg-[#e2ecf6] text-[#2f5d8c]',
+  purple: 'bg-[#eee6f6] text-[#6b4693]',
+  grey: 'bg-[#ebeff1] text-ink-muted',
+} as const;
+export type Hue = keyof typeof HUES;
+const TILES = { sm: ['h-[30px] w-[30px]', 'h-[18px] w-[18px]'], md: ['h-9 w-9', 'h-5 w-5'], lg: ['h-12 w-12', 'h-6 w-6'] } as const;
+
+/** The small coloured square with a tool's or a family's icon. */
+export function IconTile({ icon: Icon, hue, size = 'md' }: { icon: LucideIcon; hue: Hue; size?: keyof typeof TILES }) {
+  const [box, mark] = TILES[size];
   return (
-    <div data-tour={tour} className="flex min-h-7 items-center">
-      <Label htmlFor={htmlFor} aria-hidden={htmlFor ? undefined : true} className="w-[66px] shrink-0 text-ink-muted">{label}</Label>
+    <span aria-hidden="true" className={`grid shrink-0 place-items-center rounded-[9px] ${box} ${HUES[hue]}`}>
+      <Icon className={mark} strokeWidth={1.7} />
+    </span>
+  );
+}
+
+/** A part of a tab: its title, a detail at the right, and what it holds. `step` numbers it. */
+export function Section({ title, aside, step, tour, children }: {
+  title: string;
+  aside?: ReactNode;
+  step?: number;
+  tour?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section data-tour={tour} className="mt-4 first:mt-0">
+      <div className={`flex items-center gap-2 ${step ? 'mb-2' : 'mb-1.5'}`}>
+        <h3 className={`flex shrink-0 items-center gap-2 font-semibold text-ink ${step ? 'text-sm' : ''}`}>
+          {step && <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-terra-600 text-[13px] text-white">{step}</span>}
+          {title}
+        </h3>
+        {aside && <span className="ml-auto min-w-0 truncate text-right text-ink-muted">{aside}</span>}
+      </div>
       {children}
-    </div>
+    </section>
   );
 }
 
@@ -39,80 +82,130 @@ export interface Choice<T extends string> {
   title?: string;
 }
 
-/** Two or three choices as plain text, the chosen one underlined. */
-export function TextChoice<T extends string>({ label, value, options, onChange, tour }: {
+/** The choices that are off, each with its reason, in words under the buttons. */
+function Reasons({ id, options }: { id: string; options: readonly Choice<string>[] }) {
+  const reasons = [...new Set(options.flatMap((o) => (o.off ? [o.off] : [])))];
+  return reasons.map((reason, i) => (
+    <p key={reason} className="mt-1.5 text-xs text-ink-muted">
+      {options.filter((o) => o.off === reason).map((o) => o.label).join(', ')}: <span id={`${id}-off-${i}`}>{reason}</span>
+    </p>
+  ));
+}
+const reasonId = (id: string, options: readonly Choice<string>[], off?: string) =>
+  off ? `${id}-off-${[...new Set(options.flatMap((o) => (o.off ? [o.off] : [])))].indexOf(off)}` : undefined;
+
+const LOOKS = {
+  /** Side by side, in equal columns. */
+  grid: 'min-h-8 rounded-[7px] px-1.5',
+  /** The icon over the name. */
+  tall: 'min-h-[54px] flex-col gap-1 rounded-[10px] px-0.5 py-1.5',
+  /** One bar cut in parts. */
+  joined: '-ml-px min-h-8 flex-1 px-1.5 first:ml-0 first:rounded-l-[7px] last:rounded-r-[7px]',
+  /** As wide as its name. */
+  chips: 'min-h-7 rounded-full px-3',
+} as const;
+
+/** A few choices as bordered buttons. One that is off stays in sight, and its reason is written under them. */
+export function ChoiceButtons<T extends string>({ label, value, options, onChange, look = 'grid', columns = 'grid-cols-2', tour }: {
   label: string;
-  value: T | null;
-  options: readonly Choice<T>[];
+  /** The chosen one, or all of them. */
+  value: T | null | readonly T[];
+  options: readonly (Choice<T> & { icon?: ReactNode })[];
   onChange: (value: T) => void;
+  look?: keyof typeof LOOKS;
+  columns?: string;
   tour?: string;
 }) {
+  const id = useId();
+  const chosen = (o: T) => (Array.isArray(value) ? value.includes(o) : o === value);
+  const row = look === 'joined' ? 'flex' : look === 'chips' ? 'flex flex-wrap gap-1.5' : `grid gap-1.5 ${columns}`;
   return (
-    <PanelRow label={label} tour={tour}>
-      <div role="group" aria-label={label} className="flex flex-wrap items-center gap-x-2">
+    <div data-tour={tour}>
+      <div role="group" aria-label={label} className={row}>
         {options.map((o) => {
-          const on = o.value === value;
+          const on = chosen(o.value);
           return (
             <button
               key={o.value}
               type="button"
               aria-pressed={on}
-              disabled={o.off !== undefined}
+              aria-disabled={o.off ? true : undefined}
+              aria-describedby={reasonId(id, options, o.off)}
               title={o.off ?? o.title}
-              onClick={() => onChange(o.value)}
-              className={`h-6 min-w-6 ${TOUCH} ${FOCUS} disabled:cursor-not-allowed ${
-                on
-                  ? 'font-semibold text-terra-800 shadow-[0_2px_0_rgb(var(--terra))]'
-                  : 'text-ink-muted enabled:hover:text-ink disabled:text-ink-muted/70'
-              }`}
+              // What is chosen can always be let go of, even with no data.
+              onClick={() => (!o.off || (on && Array.isArray(value))) && onChange(o.value)}
+              className={`flex min-w-0 items-center justify-center gap-1.5 border text-center leading-tight ${LOOKS[look]} ${choiceLook(on, o.off !== undefined)} ${TOUCH} ${FOCUS}`}
             >
-              {o.label}
+              {o.icon}
+              <span className="min-w-0">{o.label}</span>
             </button>
           );
         })}
       </div>
-    </PanelRow>
+      <Reasons id={id} options={options} />
+    </div>
   );
 }
 
-/** A longer list: its value and a small chevron, over the browser's own list. */
-export function ValueSelect<T extends string>({ label, value, options, onChange, tour, disabled = false }: {
+/** What a large row shows: its tile, its name, a short sentence, and a detail at the right. */
+export function RowFace({ id, icon, hue, label, about, note, aside }: {
+  id: string; icon: LucideIcon; hue: Hue; label: string; about?: string; note?: string; aside?: ReactNode;
+}) {
+  return (
+    <>
+      <IconTile icon={icon} hue={hue} size={about ? 'md' : 'sm'} />
+      <span className="min-w-0 flex-1 text-left">
+        <span id={`${id}-name`} className="block font-semibold leading-[18px]">{label}</span>
+        {about && <span id={`${id}-about`} className="block text-xs font-normal leading-4 text-ink-muted">{about}</span>}
+        {note && <span id={`${id}-note`} className="block text-xs font-semibold leading-4">{note}</span>}
+      </span>
+      {aside && <span className="max-w-[7rem] shrink-0 truncate font-normal tabular-nums text-ink-muted">{aside}</span>}
+    </>
+  );
+}
+export const rowClass = (on: boolean, off = false) =>
+  `flex w-full items-center gap-2.5 rounded-[10px] border py-1 pl-1.5 pr-2.5 ${TOUCH} ${FOCUS} ${choiceLook(on, off)} ${off ? '[&>span:first-child]:opacity-60' : ''}`;
+
+/** A large row to press: a tool (pressed) or a group that opens (expanded). */
+export function RowButton({ icon, hue, label, about, note, aside, pressed, expanded, controls, disabled = false, onClick }: {
+  icon: LucideIcon;
+  hue: Hue;
   label: string;
-  value: T;
-  options: readonly Choice<T>[];
-  onChange: (value: T) => void;
-  tour?: string;
+  about?: string;
+  /** Why it is off, under the sentence. */
+  note?: string;
+  aside?: ReactNode;
+  pressed?: boolean;
+  expanded?: boolean;
+  controls?: string;
   disabled?: boolean;
+  onClick?: () => void;
 }) {
   const id = useId();
   return (
-    <PanelRow label={label} htmlFor={id} tour={tour}>
-      <span className="relative flex min-w-0 flex-1 items-center">
-        <select
-          id={id}
-          value={value}
-          disabled={disabled}
-          onChange={(e) => onChange(e.target.value as T)}
-          className={`h-6 w-full cursor-pointer appearance-none truncate rounded-sm border-0 bg-transparent bg-none py-0 pl-0 pr-5 text-xs font-medium text-ink ${TOUCH} ${FOCUS}`}
-        >
-          {options.map((o) => (
-            <option key={o.value} value={o.value} disabled={o.off !== undefined}>
-              {o.off ? `${o.label} (${o.off})` : o.label}
-            </option>
-          ))}
-        </select>
-        <ChevronDown className="pointer-events-none absolute right-0 h-3 w-3 text-ink-muted" aria-hidden="true" />
-      </span>
-    </PanelRow>
+    <button
+      type="button"
+      aria-pressed={pressed}
+      aria-expanded={expanded}
+      aria-controls={controls}
+      aria-labelledby={`${id}-name`}
+      aria-describedby={[about && `${id}-about`, note && `${id}-note`].filter(Boolean).join(' ') || undefined}
+      disabled={disabled}
+      onClick={onClick}
+      className={rowClass(Boolean(pressed ?? expanded), disabled)}
+    >
+      <RowFace id={id} icon={icon} hue={hue} label={label} about={about} note={note} aside={aside} />
+    </button>
   );
 }
 
-/** A column of radios. One without data stays in sight, off, with the reason at its right. */
-export function RadioRows<T extends string>({ label, value, options, onChange }: {
+/** One of a list, as radios: a column, or bordered buttons in two. One without data stays in sight, off, with the reason. */
+export function RadioRows<T extends string>({ label, value, options, onChange, buttons = false }: {
   label: string;
   value: T | null;
   options: readonly Choice<T>[];
   onChange: (value: T) => void;
+  buttons?: boolean;
 }) {
   const id = useId();
   const rows = useRef<Map<T, HTMLButtonElement>>(new Map());
@@ -128,7 +221,7 @@ export function RadioRows<T extends string>({ label, value, options, onChange }:
     rows.current.get(next.value)?.focus();
   };
   return (
-    <div role="radiogroup" aria-label={label} tabIndex={-1} onKeyDown={onKeyDown} className="pb-1 pl-[26px]">
+    <div role="radiogroup" aria-label={label} tabIndex={-1} onKeyDown={onKeyDown} className={buttons ? 'grid grid-cols-2 gap-1.5' : ''}>
       {options.map((o) => {
         const on = o.value === value;
         const off = o.off !== undefined;
@@ -147,14 +240,18 @@ export function RadioRows<T extends string>({ label, value, options, onChange }:
             aria-describedby={off ? `${id}-${o.value}-off` : undefined}
             tabIndex={!off && o.value === stop ? 0 : -1}
             onClick={() => !off && onChange(o.value)}
-            className={`flex min-h-6 w-full items-center gap-2 text-left ${TOUCH} ${FOCUS} ${off ? 'cursor-not-allowed text-ink-muted' : 'text-ink'}`}
+            className={
+              buttons
+                ? `flex min-h-8 min-w-0 flex-col items-center justify-center rounded-[7px] border px-1.5 py-1 text-center ${TOUCH} ${FOCUS} ${choiceLook(on, off)}`
+                : `flex min-h-6 w-full items-center gap-2 text-left ${TOUCH} ${FOCUS} ${off ? 'cursor-not-allowed text-ink-muted' : 'text-ink'}`
+            }
           >
-            <span
+            {!buttons && <span
               aria-hidden="true"
               className={`h-3.5 w-3.5 shrink-0 rounded-full bg-paper ${on ? 'border-[4.5px] border-terra-800' : 'border-[1.5px] border-line-strong'}`}
-            />
-            <span id={`${id}-${o.value}`} className="min-w-0 flex-1 leading-tight">{o.label}</span>
-            {off && <span id={`${id}-${o.value}-off`} className="shrink-0 text-[11px] text-ink-muted">{o.off}</span>}
+            />}
+            <span id={`${id}-${o.value}`} className={`min-w-0 max-w-full leading-tight ${buttons ? '' : 'flex-1'}`}>{o.label}</span>
+            {off && <span id={`${id}-${o.value}-off`} className="shrink-0 text-[11px] leading-[13px] text-ink-muted">{o.off}</span>}
           </button>
         );
       })}
@@ -162,8 +259,8 @@ export function RadioRows<T extends string>({ label, value, options, onChange }:
   );
 }
 
-/** One thing to turn on or off: a 14 px box, its symbol, its name and, at the right, a count or the reason it is off. */
-export function CheckRow({ label, on, onToggle, symbol, count, off, title, children }: {
+/** One thing to turn on or off: its symbol, its name, a count or the reason it is off, and the switch. */
+export function SwitchRow({ label, on, onToggle, symbol, count, off, title, children }: {
   label: string;
   on: boolean;
   onToggle: () => void;
@@ -178,27 +275,24 @@ export function CheckRow({ label, on, onToggle, symbol, count, off, title, child
   const id = useId();
   const aside = off ?? count;
   return (
-    <div className="flex min-h-6 items-center">
+    <div className="flex min-h-8 items-center gap-1">
       <button
         type="button"
-        role="checkbox"
+        role="switch"
         aria-checked={on}
         aria-labelledby={`${id}-name`}
         aria-describedby={aside ? `${id}-aside` : undefined}
         disabled={off !== undefined}
         title={title}
         onClick={onToggle}
-        className={`flex min-h-6 min-w-0 flex-1 items-center gap-2 text-left ${TOUCH} ${FOCUS} disabled:cursor-not-allowed`}
+        className={`flex min-h-8 min-w-0 flex-1 items-center gap-2 rounded text-left ${TOUCH} ${FOCUS} disabled:cursor-not-allowed`}
       >
-        <span
-          aria-hidden="true"
-          className={`grid h-3.5 w-3.5 shrink-0 place-items-center rounded-[3px] border-[1.5px] ${on ? 'border-terra-800 bg-terra-800 text-white' : 'border-line-strong bg-paper'} ${off ? 'opacity-50' : ''}`}
-        >
-          {on && <Check className="h-2.5 w-2.5" strokeWidth={3} />}
-        </span>
         {symbol}
         <span id={`${id}-name`} className={`min-w-0 flex-1 leading-tight ${off ? 'text-ink-muted' : 'text-ink'}`}>{label}</span>
-        {aside && <span id={`${id}-aside`} className="shrink-0 text-[11px] tabular-nums text-ink-muted">{aside}</span>}
+        {aside && <span id={`${id}-aside`} className="shrink-0 text-xs tabular-nums text-ink-muted">{aside}</span>}
+        <span aria-hidden="true" className={`flex h-[18px] w-8 shrink-0 rounded-full p-0.5 ${on ? 'justify-end bg-terra-600' : 'bg-line-strong'} ${off ? 'opacity-40' : ''}`}>
+          <span className="h-3.5 w-3.5 rounded-full bg-white" />
+        </span>
       </button>
       {children}
     </div>
@@ -214,13 +308,14 @@ const NOTE_WIDTH = 236;
  * row). The note is drawn at the end of the page, so the panel's own scroll
  * never cuts it; it takes the focus and gives it back.
  */
-export function InfoNote({ title, label, children, trigger, className }: {
+export function InfoNote({ title, label, children, trigger, className, describedBy }: {
   title: string;
   /** The button's name ("Sobre: Frigoríficos"). */
   label: string;
   children: ReactNode;
   trigger?: ReactNode;
   className?: string;
+  describedBy?: string;
 }) {
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
@@ -279,6 +374,7 @@ export function InfoNote({ title, label, children, trigger, className }: {
         ref={button}
         type="button"
         aria-label={label}
+        aria-describedby={describedBy}
         aria-expanded={open}
         aria-haspopup="dialog"
         onClick={toggle}

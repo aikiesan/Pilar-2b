@@ -299,15 +299,16 @@ export default function PlaceBar(props: PlacePickerProps) {
         >
           {searching ? (
             results.length > 0 && (
-              <div id={`${id}-results`} role="listbox" aria-label={t('results')} className="grid h-[344px] min-h-0 grid-cols-[43fr_57fr] divide-x divide-line overflow-y-auto py-2.5">
-                <div role="group" aria-labelledby={`${id}-gp`} className="px-2">
+              <div id={`${id}-results`} role="listbox" aria-label={t('results')} className={`grid h-[344px] min-h-0 divide-x divide-line overflow-y-auto py-2.5 ${picker.foundPlaces.length > 0 && picker.foundCities.length > 0 ? 'grid-cols-[43fr_57fr]' : 'grid-cols-1'}`}>
+                {/* One kind found: it takes the whole width, with no title over nothing. */}
+                {picker.foundPlaces.length > 0 && <div role="group" aria-labelledby={`${id}-gp`} className="px-2">
                   <p id={`${id}-gp`} role="presentation" className={TITLE}>{t('places')}</p>
                   {picker.foundPlaces.map((option, i) => resultRow(option, i))}
-                </div>
-                <div role="group" aria-labelledby={`${id}-gm`} className="px-2">
+                </div>}
+                {picker.foundCities.length > 0 && <div role="group" aria-labelledby={`${id}-gm`} className="px-2">
                   <p id={`${id}-gm`} role="presentation" className={TITLE}>{picker.citiesTitle}</p>
                   {picker.foundCities.map((option, i) => resultRow(option, picker.foundPlaces.length + i))}
-                </div>
+                </div>}
               </div>
             )
           ) : (

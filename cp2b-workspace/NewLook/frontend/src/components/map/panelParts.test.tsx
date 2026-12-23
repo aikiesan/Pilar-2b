@@ -1,38 +1,38 @@
-/** The panel's thin rows and the small note that opens beside it. */
+/** What the panel's tabs are made of: bordered choices, switches and the small note that opens beside it. */
 import React, { useState } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { axe } from 'jest-axe';
-import { CheckRow, InfoNote, RadioRows, TextChoice, ValueSelect } from './panelParts';
+import { ChoiceButtons, InfoNote, RadioRows, Section, SwitchRow } from './panelParts';
 
 jest.mock('next-intl', () => jest.requireActual('@/test/mocks/next-intl-real'));
 
-describe('TextChoice', () => {
-  it('marks the chosen text, and says why a choice is off', () => {
+describe('Section', () => {
+  it('has a heading and says a detail beside it', () => {
+    render(<Section title="Escala de cores" aside="Verdes"><p>corpo</p></Section>);
+    expect(screen.getByRole('heading', { level: 3, name: 'Escala de cores' })).toBeInTheDocument();
+    expect(screen.getByText('Verdes')).toBeInTheDocument();
+  });
+});
+
+describe('ChoiceButtons', () => {
+  it('marks the chosen button, passes the pick on, and says why a choice is off', () => {
     const onChange = jest.fn();
     render(
-      <TextChoice
+      <ChoiceButtons
         label="Mostrar"
         value="area"
         onChange={onChange}
-        options={[{ value: 'area', label: 'Área' }, { value: 'residue', label: 'Resíduo', off: 'Sem resíduo nesta versão' }]}
+        options={[{ value: 'area', label: 'Área' }, { value: 'production', label: 'Produção' }, { value: 'residue', label: 'Resíduo', off: 'Sem resíduo nesta versão' }]}
       />,
     );
     expect(screen.getByRole('group', { name: 'Mostrar' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Área' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Produção' }));
+    expect(onChange).toHaveBeenCalledWith('production');
     const off = screen.getByRole('button', { name: 'Resíduo' });
-    expect(off).toBeDisabled();
-    expect(off).toHaveAttribute('title', 'Sem resíduo nesta versão');
-  });
-});
-
-describe('ValueSelect', () => {
-  it('shows its value under its label and passes the pick on', () => {
-    const onChange = jest.fn();
-    render(<ValueSelect label="Origem" value="total" onChange={onChange} options={[{ value: 'total', label: 'Todas' }, { value: 'urban', label: 'Urbano' }]} />);
-    const select = screen.getByRole('combobox', { name: 'Origem' });
-    expect(select).toHaveDisplayValue('Todas');
-    fireEvent.change(select, { target: { value: 'urban' } });
-    expect(onChange).toHaveBeenCalledWith('urban');
+    expect(off).toHaveAccessibleDescription('Sem resíduo nesta versão');
+    fireEvent.click(off);
+    expect(onChange).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -70,11 +70,12 @@ describe('RadioRows', () => {
   });
 });
 
-describe('CheckRow', () => {
-  it('is a checkbox named after its label, its count said apart', () => {
+describe('SwitchRow', () => {
+  it('is a switch named after its label, its count said apart', () => {
     const onToggle = jest.fn();
-    render(<CheckRow label="Usinas de biogás" on={false} onToggle={onToggle} count="51" />);
-    const box = screen.getByRole('checkbox', { name: 'Usinas de biogás' });
+    render(<SwitchRow label="Usinas de biogás" on={false} onToggle={onToggle} count="51" />);
+    const box = screen.getByRole('switch', { name: 'Usinas de biogás' });
+    expect(box).not.toBeChecked();
     expect(box).toHaveAccessibleDescription('51');
     fireEvent.click(box);
     expect(onToggle).toHaveBeenCalled();

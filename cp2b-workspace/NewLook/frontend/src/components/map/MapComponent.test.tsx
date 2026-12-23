@@ -384,7 +384,7 @@ jest.mock('./DesktopLeftPanel', () => ({
         <div data-testid="panel-project">{tab === 'project' && <ProjectPanel {...project} />}</div>
         <div data-testid="panel-analyses"><AnalysesPanel {...analyses} /></div>
         <div data-testid="panel-guide">{guide}</div>
-        <div data-testid="municipality-count">{potential.municipalityCount} / {potential.totalMunicipalities}</div>
+        <div data-testid="municipality-count">{potential.total?.counted} / {potential.totalMunicipalities}</div>
         <select
           data-testid="visualization-mode-select"
           value={potential.visualizationMode}
@@ -451,6 +451,7 @@ const createMunicipalityFeature = (overrides: Partial<MunicipalityProperties> = 
     ibge_code: '3550308',
     name: 'São Paulo',
     intermediate_region: 'São Paulo',
+    total_biomass_tons_year: 1_000,
     total_biogas_m3_year: 100_000_000,
     agricultural_biogas_m3_year: 30_000_000,
     livestock_biogas_m3_year: 40_000_000,
@@ -1088,6 +1089,7 @@ describe('MapComponent', () => {
       ibge_code: '3505500',
       name: 'Barretos',
       ch4_cp2b_n4_m3_year: 1_000,
+      sugarcane_biomass_tons_year: 600,
       ch4_cp2b_n4_sugarcane_m3_year: 600,
       ch4_cp2b_n4_cattle_m3_year: 400,
     });
@@ -1572,7 +1574,7 @@ describe('MapComponent', () => {
       expect(mockUseFeedstockMap).toHaveBeenCalledWith({ variable: 'bovino', uf: 'SP' });
       expect(await screen.findByRole('heading', { name: /Bovinos · Efetivo · 2024/ })).toBeInTheDocument();
       expect(screen.getByTestId('map-legend-box')).toHaveTextContent('Fonte: PPM (IBGE)');
-      expect(row.getByText('Efetivo (cabeças)')).toBeInTheDocument();
+      expect(row.getByText(/cabeças de bovinos em 2024/)).toBeInTheDocument();
       // No value is "sem dado" here: the route serves its zeros.
       expect(screen.getByText('Sem dado')).toBeInTheDocument();
       const search = new URLSearchParams(window.location.search);
@@ -1858,13 +1860,13 @@ describe('MapComponent', () => {
         const panel = await screen.findByRole('complementary', { name: 'Biomassa · Brasil' });
         expect(panel).toHaveAttribute('data-testid', 'desktop-left-panel');
         expect(panel).toHaveAttribute('data-tab', 'monitor');
-        expect(await within(panel).findByRole('combobox', { name: 'Dividir por' })).toBeInTheDocument();
+        expect(await within(panel).findByRole('group', { name: 'Dividir por' })).toBeInTheDocument();
         // The crop, quantity and year are here too, once each.
         expect(within(panel).getByRole('radio', { name: 'Cana-de-açúcar' })).toHaveAttribute('aria-checked', 'true');
         expect(within(panel).getAllByRole('group', { name: 'Mostrar' })).toHaveLength(1);
         expect(within(panel).getAllByText('Ano')).toHaveLength(1);
         // The tools show muted, with the way to São Paulo.
-        expect(within(panel).getByRole('button', { name: 'Comparar dois municípios' })).toBeDisabled();
+        expect(within(panel).getByRole('button', { name: 'Comparar dois' })).toBeDisabled();
         expect(within(panel).getByRole('button', { name: 'Ver São Paulo' })).toBeInTheDocument();
         // /map paints PAM, filled: no source or display switch in its window (the Monitor page keeps them).
         expect(within(panel).queryByRole('group', { name: 'Fonte' })).not.toBeInTheDocument();
@@ -1969,7 +1971,7 @@ describe('MapComponent', () => {
       expect(linkParams().get('scope')).toBe(scope);
       expect(within(screen.getByTestId('map-legend-box')).getByText(new RegExp(name))).toBeInTheDocument();
       // Only the country is divided by region or state.
-      expect(screen.queryByRole('combobox', { name: 'Dividir por' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('group', { name: 'Dividir por' })).not.toBeInTheDocument();
     });
 
     it('says the calculation is not ready in Potencial, Municípios and Projeto, one click from the Monitor', async () => {
@@ -2065,7 +2067,7 @@ describe('MapComponent', () => {
       fireEvent.click(screen.getByRole('button', { name: 'tab project' }));
       search('santos');
       expect((await screen.findByTestId('gather-layer')).dataset.point).toMatch(/^-23\.\d+,-46\.\d+$/);
-      fireEvent.click(within(screen.getByTestId('panel-analyses')).getByRole('button', { name: 'Municípios parecidos' }));
+      fireEvent.click(within(screen.getByTestId('panel-analyses')).getByRole('button', { name: 'Achar parecidos' }));
       search('santos');
       await waitFor(() => expect(linkParams().get('of')).toBe('3548500'));
       expect(linkParams().get('scope')).toBe('sp');
@@ -2158,8 +2160,8 @@ describe('MapComponent', () => {
     });
 
     it.each([
-      ['Dividir por', () => fireEvent.change(screen.getByRole('combobox', { name: 'Dividir por' }), { target: { value: 'uf' } })],
-      ['the preliminary years', () => fireEvent.click(screen.getByRole('checkbox', { name: /preliminar/ }))],
+      ['Dividir por', () => fireEvent.click(within(screen.getByRole('group', { name: 'Dividir por' })).getByRole('button', { name: 'Estado' }))],
+      ['the preliminary years', () => fireEvent.click(screen.getByRole('switch', { name: /preliminar/ }))],
     ])('stops playing the years in Brasil for good when the reader changes %s', async (_what, change) => {
       mockCropYears = true;
       await open('scope=br&crop=soybean');
@@ -2167,7 +2169,7 @@ describe('MapComponent', () => {
       expect(screen.queryByRole('button', { name: 'Ver os anos' })).not.toBeInTheDocument();
       change();
       expect(await screen.findByRole('button', { name: 'Ver os anos' })).toBeInTheDocument();
-      if (_what === 'Dividir por') fireEvent.change(screen.getByRole('combobox', { name: 'Dividir por' }), { target: { value: 'municipality' } });
+      if (_what === 'Dividir por') fireEvent.click(within(screen.getByRole('group', { name: 'Dividir por' })).getByRole('button', { name: 'Município' }));
       expect(screen.getByRole('button', { name: 'Ver os anos' })).toBeInTheDocument();
     });
 
@@ -2245,13 +2247,13 @@ describe('MapComponent', () => {
       const tab = async (name: string) => fireEvent.click(await screen.findByRole('tab', { name }));
       const page = () => within(screen.getByRole('tabpanel'));
 
-      fireEvent.change(await screen.findByRole('combobox', { name: 'Origem' }), { target: { value: 'livestock' } });
+      fireEvent.click(within(await screen.findByRole('group', { name: 'Origem' })).getByRole('button', { name: 'Pecuária' }));
       expect(await screen.findByTestId('municipality-layer')).toHaveAttribute('data-biomass-type', 'livestock');
 
       await tab('Fontes');
       expect(within(page().getByRole('list', { name: 'No mapa agora' })).queryByText(/MapBiomas 10\.1/)).not.toBeInTheDocument();
       await tab('Camadas');
-      fireEvent.click(page().getByRole('checkbox', { name: /Usinas de biogás/ }));
+      fireEvent.click(page().getByRole('switch', { name: /Usinas de biogás/ }));
       expect(await screen.findByTestId('infrastructure-layer-biogas_plant')).toBeInTheDocument();
       await tab('Fontes');
       expect(within(page().getByRole('list', { name: 'No mapa agora' })).getByText(/MapBiomas 10\.1/)).toBeInTheDocument();
@@ -2282,7 +2284,7 @@ describe('MapComponent', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'municipality click' }));
       expect(within(await screen.findByTestId('map-result-card')).getByRole('heading', { name: 'Santos, SP' })).toBeInTheDocument();
 
-      fireEvent.click(within(screen.getByTestId('panel-analyses')).getByRole('button', { name: 'Comparar dois municípios' }));
+      fireEvent.click(within(screen.getByTestId('panel-analyses')).getByRole('button', { name: 'Comparar dois' }));
       await waitFor(() => expect(screen.queryByTestId('map-result-card')).not.toBeInTheDocument());
       expect(window.location.search).toContain('tool=compare');
 
@@ -2367,7 +2369,7 @@ describe('MapComponent', () => {
     const menu = () => screen.getByRole('button', { name: 'Ferramentas' });
     const openLandAround = async () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Ferramentas' }));
-      fireEvent.click(await screen.findByRole('button', { name: 'Uso do solo no entorno' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Solo em volta' }));
     };
 
     it('turns on from the top row, keeps itself in the URL, and a click measures the land there', async () => {
@@ -2375,8 +2377,8 @@ describe('MapComponent', () => {
       act(() => { jest.advanceTimersByTime(1500); });
       await openLandAround();
 
-      expect(await screen.findByRole('complementary', { name: 'Uso do solo no entorno' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Ferramentas: Uso do solo no entorno' })).toBeInTheDocument();
+      expect(await screen.findByRole('complementary', { name: 'Solo em volta' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Ferramentas: Solo em volta' })).toBeInTheDocument();
       expect(window.location.search).toContain('tool=land');
 
       fireEvent.click(await screen.findByRole('button', { name: 'map click' }));
@@ -2405,7 +2407,7 @@ describe('MapComponent', () => {
       act(() => { jest.advanceTimersByTime(1500); });
       await openLandAround();
 
-      expect(await screen.findByText('Entre para usar o Uso do solo no entorno')).toBeInTheDocument();
+      expect(await screen.findByText('Entre para usar o Solo em volta')).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'map click' }));
       expect(screen.getByTestId('land-around-layer')).toHaveAttribute('data-point', '');
       expect(mockAnalyzeProximity).not.toHaveBeenCalled();
@@ -2427,10 +2429,10 @@ describe('MapComponent', () => {
       window.history.replaceState(null, '', '/map?tool=land&lat=-21.18&lng=-47.81&radius=20');
       render(<MapComponent />);
       act(() => { jest.advanceTimersByTime(1500); });
-      expect(await screen.findByRole('complementary', { name: 'Uso do solo no entorno' })).toBeInTheDocument();
+      expect(await screen.findByRole('complementary', { name: 'Solo em volta' })).toBeInTheDocument();
 
       fireEvent.keyDown(window, { key: 'Escape' });
-      await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Uso do solo no entorno' })).not.toBeInTheDocument());
+      await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Solo em volta' })).not.toBeInTheDocument());
       expect(window.location.search).not.toMatch(/tool|lat|lng|radius/);
       expect(menu()).toBeInTheDocument();
     });
@@ -2469,7 +2471,7 @@ describe('MapComponent', () => {
       // The tools are for approved accounts, so the switch that keeps the
       // analyses off the public map offers them all either way.
       expect(items).toEqual(
-        ['Uso do solo no entorno', 'Comparar', 'Cruzar dados', 'Reunir', 'Parecidos', 'Alcance do caminhão'],
+        ['Solo em volta', 'Comparar dois', 'Cruzar dados', 'Reunir biomassa', 'Achar parecidos', 'Alcance do caminhão'],
       );
     });
 
@@ -2480,7 +2482,7 @@ describe('MapComponent', () => {
       act(() => { jest.advanceTimersByTime(1500); });
 
       expect(await screen.findByRole('complementary', { name: 'Reunir resíduos num raio' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Ferramentas: Reunir' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Ferramentas: Reunir biomassa' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: '25 km' })).toHaveAttribute('aria-pressed', 'true');
       expect(new URLSearchParams(window.location.search).get('radius')).toBe('25');
       expect(screen.getByTestId('gather-layer')).toHaveAttribute('data-point', '-21.18,-47.81');
@@ -2499,7 +2501,7 @@ describe('MapComponent', () => {
       act(() => { jest.advanceTimersByTime(1500); });
 
       expect(await screen.findByRole('complementary', { name: 'Municípios mais parecidos com o escolhido' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Ferramentas: Parecidos' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Ferramentas: Achar parecidos' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Os dois estados' })).toHaveAttribute('aria-pressed', 'true');
       // The land cover is fetched for an approved account, and the window waits for it.
       expect(mockUseLandCover).toHaveBeenLastCalledWith(true);
@@ -2542,7 +2544,7 @@ describe('MapComponent', () => {
       act(() => { jest.advanceTimersByTime(1500); });
 
       expect(await screen.findByRole('complementary', { name: 'Comparar dois municípios' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Ferramentas: Comparar' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Ferramentas: Comparar dois' })).toBeInTheDocument();
       expect(new URLSearchParams(window.location.search).get('pair')).toBe('3509502,3550308');
 
       // A third pick replaces B.
@@ -2559,7 +2561,7 @@ describe('MapComponent', () => {
 
       expect(await screen.findByRole('complementary', { name: 'Cruzar dois dados no mapa' })).toBeInTheDocument();
       const crossing = within(screen.getByRole('complementary', { name: 'Cruzar dois dados no mapa' }));
-      expect(crossing.getByRole('button', { name: /Com quem codigerir.*Trocar/ })).toBeInTheDocument();
+      expect(crossing.getByRole('button', { name: /Misturar resíduos.*Trocar/ })).toBeInTheDocument();
       expect(window.location.search).toContain('a=codigestao');
       expect(screen.getByTestId('desktop-left-panel')).toHaveAttribute('data-active-analysis', 'codigestao');
       // The reading sits in the window, not in the map corner too.
@@ -2576,8 +2578,8 @@ describe('MapComponent', () => {
 
       // Switching to the gap reads plants, a signed-in endpoint. The choices
       // are folded under the chosen one; Trocar opens them.
-      fireEvent.click(screen.getByRole('button', { name: /Com quem codigerir.*Trocar/ }));
-      fireEvent.click(crossing.getByRole('button', { name: /Potencial sem usina/ }));
+      fireEvent.click(screen.getByRole('button', { name: /Misturar resíduos.*Trocar/ }));
+      fireEvent.click(crossing.getByRole('button', { name: /Falta usina onde/ }));
       await waitFor(() => expect(mockUseSitingIndicators).toHaveBeenCalledWith(true));
       expect(window.location.search).toContain('a=lacuna');
 
@@ -2608,7 +2610,7 @@ describe('MapComponent', () => {
       expect(next).toContain('tool=cross');
       expect(next).toContain('a=lacuna');
       // The question keeps its row in the panel; the window offers none.
-      expect(within(screen.getByRole('complementary', { name: 'Cruzar dois dados no mapa' })).queryByRole('button', { name: /Potencial sem usina/ })).not.toBeInTheDocument();
+      expect(within(screen.getByRole('complementary', { name: 'Cruzar dois dados no mapa' })).queryByRole('button', { name: /Falta usina onde/ })).not.toBeInTheDocument();
       expect(mockUseSitingIndicators).not.toHaveBeenCalledWith(true);
       expect(screen.getByTestId('desktop-left-panel')).toHaveAttribute('data-active-analysis', '');
     });
@@ -2738,7 +2740,7 @@ describe('MapComponent', () => {
       await waitFor(() => expect(window.location.search).toMatch(/(^|[?&])m=/));
 
       fireEvent.click(screen.getByRole('button', { name: 'Ferramentas' }));
-      fireEvent.click(await screen.findByRole('button', { name: 'Uso do solo no entorno' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Solo em volta' }));
       await waitFor(() => expect(window.location.search).not.toMatch(/(^|[?&])m=/));
       expect(window.location.search).toContain('tool=land');
       // The shapes step aside, so no click can reach the profile while the tool is open.

@@ -49,6 +49,32 @@ describe('MonitorPanel', () => {
     expect(screen.queryByRole('radio', { name: 'Soja' })).not.toBeInTheDocument();
   });
 
+  it('walks the reader through three steps, the third only once a product is chosen', () => {
+    const { unmount } = setup();
+    expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual(['1. Escolha o setor', '2. Escolha o produto']);
+    // Nothing is chosen for the reader.
+    for (const product of screen.getAllByRole('radio')) expect(product).not.toBeChecked();
+    expect(sector('Agricultura')).toHaveTextContent('3');
+    fireEvent.click(sector('Agricultura'));
+    expect(screen.queryByRole('heading', { name: '2. Escolha o produto' })).not.toBeInTheDocument();
+    unmount();
+    setup({ pick: soy, years: [2022, 2023] });
+    expect(screen.getByRole('heading', { name: '3. Veja no tempo' })).toBeInTheDocument();
+    expect(screen.getByText('São Paulo')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['area' as const, 'ha', 'hectares de soja em 2023'],
+    ['residue' as const, 't', 'toneladas de resíduo de soja em 2023'],
+  ])('says the total in words (%s)', (qty, unit, words) => {
+    const info = { bars: [], loading: false, unit, partial: false, year: 2023, total: { value: 1_400_000, since: 0.2, sinceYear: 2014, share: 0.03, reported: null }, span: null, changed: undefined };
+    setup({ pick: { ...soy, qty }, years: [2023], time: { info, change: false, onChangeMode: jest.fn(), playing: false, onPlay: jest.fn() } as never });
+    const total = screen.getByTestId('monitor-total');
+    expect(total).toHaveTextContent(/1,4\smi/);
+    expect(total).toHaveTextContent(words);
+    expect(total).toHaveTextContent('+20% desde 2014');
+  });
+
   it.each([[false], [true]])('says beside the bars that they may only show who answered SNIS (change: %s)', (change) => {
     const bars = [{ year: 2014, value: 1, share: 0.5 }, { year: 2022, value: 2, share: 1 }];
     const time = (partial: boolean) =>
@@ -81,7 +107,7 @@ describe('MonitorPanel', () => {
 
   it('offers the satellite as one box, off by default, only where there is satellite area', () => {
     const { rerender, onChange } = setup({ pick: soy, years: [2023], hasSatellite: true });
-    const box = screen.getByRole('checkbox', { name: 'Medir por satélite' });
+    const box = screen.getByRole('switch', { name: 'Medir por satélite' });
     expect(box).toHaveAttribute('aria-checked', 'false');
     fireEvent.click(box);
     expect(onChange).toHaveBeenCalledWith({ satellite: true });
@@ -91,7 +117,7 @@ describe('MonitorPanel', () => {
       <MonitorPanel uf="SP" place="São Paulo" crops={crops} pick={soy} years={[2023]} preliminaryYears={[]} hasSatellite={false}
         onChange={onChange} feed={{ pick: { variable: null, year: null }, years: [], off: {}, onChange: jest.fn() }} />,
     );
-    expect(screen.queryByRole('checkbox', { name: 'Medir por satélite' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: 'Medir por satélite' })).not.toBeInTheDocument();
   });
 
   it('keeps a biomass the state does not have in sight, off, with the reason; only the open sector is checked', () => {
@@ -130,7 +156,7 @@ describe('MonitorPanel', () => {
   it('in Brasil divides by municipality, region or state', () => {
     const onLevel = jest.fn();
     setup({ uf: undefined, place: 'Brasil', pick: soy, years: [2023], onBack: undefined, level: { value: 'municipality', onChange: onLevel } });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Dividir por' }), { target: { value: 'uf' } });
+    fireEvent.click(within(screen.getByRole('group', { name: 'Dividir por' })).getByRole('button', { name: 'Estado' }));
     expect(onLevel).toHaveBeenCalledWith('uf');
     expect(screen.queryByRole('button', { name: 'Voltar ao potencial' })).not.toBeInTheDocument();
   });

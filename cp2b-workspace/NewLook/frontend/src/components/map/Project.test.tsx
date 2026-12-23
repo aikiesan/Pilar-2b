@@ -39,6 +39,20 @@ describe('the panel', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  it('numbers its four steps', () => {
+    panel();
+    expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual(['1Escolha o lugar', '2Até onde buscar', '3O que usar', '4Quanto a usina recebe']);
+    expect(screen.getByRole('button', { name: '50 km' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Tudo' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('a pending account reads its own message, with no controls', () => {
+    panel({ access: 'pending' });
+    expect(screen.getByText('Seu pedido de acesso está em análise')).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+
   it('asks for a click before the plant is placed', () => {
     panel();
     expect(screen.getByText('Clique no mapa para pôr a usina')).toBeInTheDocument();
@@ -46,9 +60,13 @@ describe('the panel', () => {
 
   it('signed out, says what it does and offers sign-in, with no controls and no truck sites', () => {
     panel({ access: 'sign_in' });
-    expect(screen.getByText(/quanto biometano uma usina juntaria/)).toBeInTheDocument();
+    expect(within(screen.getByRole('list')).getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      '1. Escolha o lugarUm clique no mapa', '2. Até onde buscar25, 50 ou 100 km em volta', '3. O que usarLavoura, gado ou cidade', '4. Veja o resultadoBiometano por ano e energia',
+    ]);
     expect(screen.getByRole('link', { name: 'Entrar' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Pedir acesso' })).toHaveAttribute('href', '/register');
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(screen.queryByText(/caminhão/)).not.toBeInTheDocument();
   });
 

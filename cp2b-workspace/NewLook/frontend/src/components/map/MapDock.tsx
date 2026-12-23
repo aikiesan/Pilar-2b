@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * The map's docked panel (md and up): a 56 px rail of tabs and, beside it, the
- * chosen tab's heading and content in 244 px. It takes its own space at the
+ * The map's docked panel (md and up): an 80 px rail of tabs and, beside it, the
+ * chosen tab's heading and content in 284 px. It takes its own space at the
  * left of the map; folded, only the rail stays. The button that folds it is at
  * the panel's top, and the one that opens it at the rail's top.
  *
@@ -28,13 +28,13 @@ const ICONS: Record<MapPanelTab, ComponentType<{ className?: string; strokeWidth
   sources: BookOpen,
 };
 
-/** The panel's width beside the map: the rail (56 px) and the open panel (244 px). MapComponent holds this space while the panel loads. */
-export const DOCK_WIDTH_CLASS = { open: 'w-[300px]', folded: 'w-14' } as const;
+/** The panel's width beside the map: the rail (80 px) and the open panel (284 px). MapComponent holds this space while the panel loads. */
+export const DOCK_WIDTH_CLASS = { open: 'w-[364px]', folded: 'w-[80px]' } as const;
 
 const FOCUS =
   'focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-terra-600';
-/** A rail item: icon over its name. */
-export const RAIL_ITEM_CLASS = `flex min-h-[42px] w-[52px] flex-col items-center justify-center gap-0.5 rounded-md text-center text-[11px] leading-[13px] transition-colors duration-100 [@media(pointer:coarse)]:min-h-12 ${FOCUS}`;
+/** A rail item: icon over its name. "Municípios" in semibold is 59 px, so 72 px leaves it 6 px at each side. */
+export const RAIL_ITEM_CLASS = `flex min-h-[58px] w-[72px] flex-col items-center justify-center gap-1 rounded-[9px] text-center text-xs leading-[14px] transition-colors duration-100 ${FOCUS}`;
 const FOLD_CLASS = `grid place-items-center rounded-md text-ink-muted transition-colors duration-100 hover:bg-paper-sunken hover:text-ink ${FOCUS}`;
 
 export interface DockPanel {
@@ -95,12 +95,12 @@ export default function MapDock({ label, tabs = MAP_PANEL_TABS, tab, onTabChange
       ref={dock}
       aria-label={label}
       data-map-dock=""
-      className={`surface-light hidden h-full shrink-0 border-r border-line bg-paper text-xs text-ink md:flex ${folded ? DOCK_WIDTH_CLASS.folded : DOCK_WIDTH_CLASS.open}`}
+      className={`surface-light hidden h-full shrink-0 border-r border-line bg-paper text-[13px] leading-[18px] text-ink md:flex ${folded ? DOCK_WIDTH_CLASS.folded : DOCK_WIDTH_CLASS.open}`}
     >
-      <div className={`flex shrink-0 flex-col gap-0.5 bg-paper px-px py-1.5 ${folded ? 'w-[55px]' : 'w-14 border-r border-line'}`}>
+      <div className={`map-scroll flex shrink-0 flex-col items-center gap-1.5 overflow-y-auto bg-paper py-2 ${folded ? 'w-[79px]' : 'w-[80px] border-r border-line'}`}>
         {folded && (
-          <button ref={opener} type="button" onClick={() => fold(false)} aria-label={t('panel.expand')} title={t('panel.expand')} className={`h-[30px] w-[52px] ${FOLD_CLASS}`}>
-            <PanelLeftOpen className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />
+          <button ref={opener} type="button" onClick={() => fold(false)} aria-label={t('panel.expand')} title={t('panel.expand')} className={`h-9 w-[72px] shrink-0 [@media(pointer:coarse)]:h-11 ${FOLD_CLASS}`}>
+            <PanelLeftOpen className="h-5 w-5" strokeWidth={1.7} aria-hidden="true" />
           </button>
         )}
         <div
@@ -110,7 +110,7 @@ export default function MapDock({ label, tabs = MAP_PANEL_TABS, tab, onTabChange
           aria-label={t('panel.sections_aria')}
           data-tour="map-tabs"
           onKeyDown={onKeyDown}
-          className="flex flex-col gap-0.5"
+          className="flex flex-col gap-1.5"
         >
           {tabs.map((item) => {
             const on = tab === item;
@@ -133,7 +133,7 @@ export default function MapDock({ label, tabs = MAP_PANEL_TABS, tab, onTabChange
                 }}
                 className={`${RAIL_ITEM_CLASS} ${on ? 'bg-[rgb(var(--terra)/0.11)] font-semibold text-terra-800' : 'text-ink-muted hover:bg-paper-sunken hover:text-ink'}`}
               >
-                <Icon className="h-[17px] w-[17px]" strokeWidth={1.7} aria-hidden="true" />
+                <Icon className="h-6 w-6" strokeWidth={1.7} aria-hidden="true" />
                 {t(`panels.${item}`)}
               </button>
             );
@@ -150,12 +150,11 @@ export default function MapDock({ label, tabs = MAP_PANEL_TABS, tab, onTabChange
             id={`${id}-panel-${item}`}
             aria-labelledby={`${id}-tab-${item}`}
             hidden={tab !== item}
-            className={tab === item ? 'map-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3.5 py-2.5 leading-4' : 'hidden'}
+            className={tab === item ? 'map-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 pb-4 pt-3' : 'hidden'}
           >
-            <div className="mb-1.5 flex items-start">
+            <div className="flex items-start">
               <div className="min-w-0 flex-1">
-                <h2 className="text-sm font-semibold leading-[18px] text-ink">{panels[item].title}</h2>
-                {panels[item].subtitle && <p className="text-ink-muted">{panels[item].subtitle}</p>}
+                <h2 className="text-lg font-semibold leading-6 text-ink">{panels[item].title}</h2>
               </div>
               <button
                 type="button"
@@ -163,12 +162,13 @@ export default function MapDock({ label, tabs = MAP_PANEL_TABS, tab, onTabChange
                 onClick={() => fold(true)}
                 aria-label={t('panel.collapse')}
                 title={t('panel.collapse')}
-                className={`-mr-1.5 -mt-1 h-[26px] w-[26px] shrink-0 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 ${FOLD_CLASS}`}
+                className={`-mr-2 -mt-0.5 h-7 w-7 shrink-0 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 ${FOLD_CLASS}`}
               >
                 <PanelLeftClose className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />
               </button>
             </div>
-            {panels[item].body}
+            {panels[item].subtitle && <p className="mt-0.5 text-ink-muted">{panels[item].subtitle}</p>}
+            <div className="mt-3">{panels[item].body}</div>
           </div>
         ))}
       </div>

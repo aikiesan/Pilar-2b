@@ -16,7 +16,7 @@ import { MAP_PALETTES } from '@/lib/mapMetrics';
 import { useMapPalette } from '@/hooks/useMapPalette';
 import { FEEDSTOCK_GROUPS, feedstockSource, feedstockUnit, isFeedstock, type FeedstockGroup, type FeedstockVariable } from '@/lib/feedstock';
 import MonitorTotal from './MonitorTotal';
-import { CheckRow } from './panelParts';
+import { SwitchRow } from './panelParts';
 import type { CropPick } from './useCropMap';
 import type { FeedstockOff, FeedstockPick } from './useFeedstockView';
 import type { MonitorYears } from './useMonitorYears';
@@ -209,7 +209,7 @@ export default function MonitorControls({
       )}
       {time?.info.partial && painted && <p className="text-[0.8125rem] text-ink-muted">{ty('snis_note')}</p>}
       {hasSatellite && !feedVar && (
-        <CheckRow label={tPanel('satellite')} on={pick.satellite} onToggle={() => onChange({ satellite: !pick.satellite })} />
+        <SwitchRow label={tPanel('satellite')} on={pick.satellite} onToggle={() => onChange({ satellite: !pick.satellite })} />
       )}
       <p className="text-[0.8125rem] text-ink-muted">
         {t('source_label')}:{' '}

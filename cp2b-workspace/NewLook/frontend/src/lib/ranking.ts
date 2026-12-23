@@ -20,7 +20,7 @@ export type RankingMeasure = 'total' | SplitSector;
 export const isRankingMeasure = (value: unknown): value is RankingMeasure =>
   (RANKING_MEASURES as readonly unknown[]).includes(value);
 
-export const RANKING_PAGE_SIZE = 15;
+export const RANKING_PAGE_SIZE = 10;
 
 export interface RankedMunicipality {
   code: string;

@@ -8,16 +8,28 @@
  * sites, so this tab links to it and promises no route from here.
  */
 import { useTranslations } from 'next-intl';
-import { Truck } from 'lucide-react';
+import { Gauge, MapPin, Radius, Truck, Wheat, type LucideIcon } from 'lucide-react';
 import { Link } from '@/navigation';
 import { loginHref } from '@/lib/authRedirect';
 import { GATHER_RADII, type GatherRadius } from '@/lib/gather';
 import type { MapToolAccess } from '@/lib/mapToolAccess';
 import { currentMapSearch, parseMapToolParams, writeMapToolParams } from '@/lib/mapTools';
-import { CARD_PRIMARY } from './cardParts';
-import { HAIRLINE } from './panelParts';
-import PlantChoices, { ChoiceRow, ChoiceTitle, type PlantChoicesProps } from './PlantChoices';
-import { PANEL_BUTTON } from './PotentialPanel';
+import { ChoiceButtons, IconTile, Section } from './panelParts';
+import PlantChoices, { type PlantChoicesProps } from './PlantChoices';
+import { PANEL_BUTTON, PANEL_LINK } from './PotentialPanel';
+
+const ACCOUNT_LINK =
+  'flex min-h-10 items-center justify-center rounded-lg font-semibold focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terra-600 [@media(pointer:coarse)]:min-h-11';
+
+/** The three reaches as circles that grow with the radius. */
+function Reach({ radius }: { radius: GatherRadius }) {
+  return (
+    <svg viewBox="0 0 36 36" aria-hidden="true" className="h-9 w-9 text-terra-600">
+      <circle cx="18" cy="18" r={5 + radius / 9} fill="currentColor" fillOpacity="0.12" stroke="currentColor" strokeWidth="1.5" />
+      <circle cx="18" cy="18" r="2" fill="currentColor" />
+    </svg>
+  );
+}
 
 export interface ProjectPanelProps extends PlantChoicesProps {
   access: MapToolAccess;
@@ -58,17 +70,34 @@ export default function ProjectPanel({ access, national = false, noBiomethane = 
     // Back from sign-in to the same plant and choices.
     const search = currentMapSearch();
     const next = `/map?${writeMapToolParams(search, { tool: 'gather', gather: parseMapToolParams(search).gather })}`;
+    const steps: readonly { icon: LucideIcon; title: string; about: string }[] = [
+      { icon: MapPin, title: t('place'), about: t('steps.place') },
+      { icon: Radius, title: t('reach'), about: t('steps.reach') },
+      { icon: Wheat, title: t('use'), about: t('steps.use') },
+      { icon: Gauge, title: t('steps.result_title'), about: t('steps.result') },
+    ];
     return (
       <>
-        <p>{t('about')}</p>
+        <ol className="-mt-3">
+          {steps.map(({ icon, title, about }, i) => (
+            <li key={title} className="flex items-center gap-3 border-b border-line py-3">
+              <IconTile icon={icon} hue="pale" size="lg" />
+              <span>
+                <strong className="block text-sm font-semibold">{`${i + 1}. ${title}`}</strong>
+                <span className="text-ink-muted">{about}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
         {access === 'sign_in' ? (
           <>
-            <p className="mb-2 mt-2 text-ink-muted">{tm('gather.signed_out_body')}</p>
-            <Link href={loginHref(next)} className={CARD_PRIMARY}>{tm('gather.sign_in')}</Link>
+            <p className="mb-2.5 mt-4">{t('sign_in_line')}</p>
+            <Link href={loginHref(next)} className={`${ACCOUNT_LINK} bg-terra-600 text-white hover:bg-terra-800`}>{tm('gather.sign_in')}</Link>
+            <Link href="/register" className={`${ACCOUNT_LINK} mt-2 border border-gray-300 text-ink hover:bg-paper-sunken`}>{t('ask_access')}</Link>
           </>
         ) : (
           <>
-            <p className="mt-2 font-semibold">{tm('mapTools.pending_title')}</p>
+            <p className="mt-4 font-semibold">{tm('mapTools.pending_title')}</p>
             <p className="text-ink-muted">{tm('mapTools.pending_body')}</p>
           </>
         )}
@@ -76,26 +105,35 @@ export default function ProjectPanel({ access, national = false, noBiomethane = 
     );
   }
   return (
-    <div>
-      {noBiomethane && <p className="mb-2">{t('mg')}</p>}
-      <ChoiceTitle>{t('place')}</ChoiceTitle>
-      <div aria-live="polite">
-        {place && <p>{place}</p>}
-        <p className="text-ink-muted">{place ? t('move') : t('click')}</p>
-      </div>
-      <div className="mt-3">
-        <ChoiceTitle aside={t('straight')}>{t('reach')}</ChoiceTitle>
-        <ChoiceRow label={t('reach')} value={radius} options={GATHER_RADII} onChange={onRadius} text={(r) => tm('gather.radius_option', { radius: r })} />
-      </div>
-      <PlantChoices {...choices} />
-      <hr className={HAIRLINE} />
-      <p className="flex gap-2 text-ink-muted">
-        <Truck className="h-4 w-4 shrink-0" strokeWidth={1.7} aria-hidden="true" />
+    <>
+      {noBiomethane && <p className="mb-3">{t('mg')}</p>}
+      <Section step={1} title={t('place')}>
+        <div className="flex items-center gap-2.5 rounded-[10px] border border-dashed border-line-strong bg-paper-sunken p-2.5">
+          <IconTile icon={MapPin} hue="pale" />
+          <div aria-live="polite" className="min-w-0">
+            {place && <p className="font-semibold">{place}</p>}
+            <p className={place ? 'text-ink-muted' : ''}>{place ? t('move') : t('click')}</p>
+          </div>
+        </div>
+      </Section>
+      <Section step={2} title={t('reach')} aside={t('straight')}>
+        <ChoiceButtons
+          look="tall"
+          columns="grid-cols-3"
+          label={t('reach')}
+          value={String(radius)}
+          onChange={(value) => onRadius(Number(value) as GatherRadius)}
+          options={GATHER_RADII.map((r) => ({ value: String(r), label: tm('gather.radius_option', { radius: r }), icon: <Reach radius={r} /> }))}
+        />
+      </Section>
+      <PlantChoices {...choices} numbered />
+      <p className="mt-4 flex gap-2 border-t border-line pt-3 text-ink-muted">
+        <Truck className="h-[18px] w-[18px] shrink-0" strokeWidth={1.7} aria-hidden="true" />
         <span>
           {t('road')}{' '}
-          <button type="button" onClick={onTruck} aria-label={`${t('road_open')}: ${tm('mapTools.items.truck.name')}`} className="font-semibold text-terra-800 underline underline-offset-2 hover:text-ink focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-terra-600 [@media(pointer:coarse)]:min-h-11">{t('road_open')}</button>
+          <button type="button" onClick={onTruck} aria-label={`${t('road_open')}: ${tm('mapTools.items.truck.name')}`} className={PANEL_LINK}>{t('road_open')}</button>
         </span>
       </p>
-    </div>
+    </>
   );
 }

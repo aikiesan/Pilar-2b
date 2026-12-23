@@ -46,6 +46,7 @@ import type { FilterCriteria, BiomassType, ResidueType, VisualizationMode } from
 import type { MunicipalityCollection, MunicipalityFeature, DisplayMetric, CodigestionCluster } from '@/types/geospatial';
 import { MAP_SCENARIOS, DEFAULT_MAP_SCENARIO, SERVED_SOURCE_TIER, applyScenarioToProps, isServedScenario, type MapScenarioKey } from '@/data/scenarioFactors';
 import { DISPLAY_METRICS, getMetricSpec, computeAdaptiveBreaks } from '@/lib/mapMetrics';
+import { paintedTotal, residuesWithoutData } from '@/lib/paintedTotal';
 import { useMapPalette } from '@/hooks/useMapPalette';
 import { useCvdPalette } from '@/hooks/useCvdPalette';
 import { cropClassColors, cropFillFor } from '@/lib/cropClasses';
@@ -1576,6 +1577,21 @@ export default function MapComponent({
     return computeAdaptiveBreaks(values);
   }, [filteredData, displayMetric, biomassType, selectedResidues, mapScenario, scope]);
 
+  // The Potencial tab's total: the same polygons, accessor and choices as the colours above. It keeps
+  // the reader's own metric while Municípios or Projeto paints biomethane.
+  const scopeFeatures = useMemo(
+    () => (filteredData?.features ?? []).filter((f) => ufOf(f.properties?.ibge_code) === scope),
+    [filteredData, scope],
+  );
+  const panelTotal = useMemo(
+    () => paintedTotal(scopeFeatures, displayMetric, { biomassType, selectedResidues, scenario: mapScenario }),
+    [scopeFeatures, displayMetric, biomassType, selectedResidues, mapScenario],
+  );
+  const residuesWithoutMetric = useMemo(
+    () => residuesWithoutData((scaledData?.features ?? []).filter((f) => ufOf(f.properties?.ibge_code) === scope), displayMetric, mapScenario),
+    [scaledData, displayMetric, mapScenario, scope],
+  );
+
   // ── Bivariate analysis ──────────────────────────────────────────────────────
   const analysisDef = analysisShown && isAnalysisId(analysisShown) ? ANALYSES[analysisShown] : null;
   const registryShown = analysisShown !== null && isRegistryRef(analysisShown);
@@ -2473,7 +2489,6 @@ export default function MapComponent({
   const dock = isMounted && desktop && (
     <DesktopLeftPanel
       place={placeName}
-      level={feed.active ? 'municipality' : bz.state.level}
       national={monitorOnly}
       pending={pending(() => openTab('monitor'))}
       tab={panelTab}
@@ -2499,7 +2514,8 @@ export default function MapComponent({
         enabledCategories: availableResidueCategories,
         unavailableResidues: isMgScope ? MG_DISABLED_RESIDUES : undefined,
         scopeUf: isMgScope ? 'MG' : 'SP',
-        municipalityCount: activeScopeCount,
+        residuesWithoutMetric,
+        total: data && !monitorOnly ? panelTotal : undefined,
         totalMunicipalities: activeScopeTotal,
         betaMunicipalityCount: !isMgScope && showNationalBeta ? betaCount : 0,
         painting: cropFill

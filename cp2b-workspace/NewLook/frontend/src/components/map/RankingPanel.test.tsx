@@ -1,4 +1,4 @@
-/** The Municípios tab: fifteen a page, by origin, and the page of the picked place. */
+/** The Municípios tab: ten a page, by origin, and the page of the picked place. */
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { axe } from 'jest-axe';
 import RankingPanel, { type RankingPanelProps } from './RankingPanel';
@@ -14,18 +14,30 @@ const setup = (props: Partial<RankingPanelProps> = {}) => {
 };
 const listed = () => within(screen.getByRole('list')).getAllByRole('button').map((b) => b.textContent);
 
-it('shows fifteen a page, each with position, name and value', async () => {
+it('shows ten a page, each with position, name and value', async () => {
   const { container } = setup();
-  expect(screen.getByText('20 municípios')).toBeInTheDocument();
-  expect(listed()).toHaveLength(15);
+  expect(screen.getByRole('heading', { name: 'Os 10 maiores' })).toBeInTheDocument();
+  expect(screen.getByText('1 a 10 de 20')).toBeInTheDocument();
+  expect(listed()).toHaveLength(10);
   expect(listed()[0]).toBe('1Cidade 1120');
-  expect(listed()[14]).toBe('15Cidade 1536');
-  expect(screen.getByRole('button', { name: 'Municípios anteriores' })).toBeDisabled();
-  fireEvent.click(screen.getByRole('button', { name: 'Próximos municípios' }));
-  expect(listed()).toHaveLength(5);
-  expect(screen.getByText('16 a 20')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Próximos municípios' })).toBeDisabled();
+  expect(listed()[9]).toMatch(/^10Cidade 1066/);
+  expect(screen.getByRole('button', { name: 'Anteriores' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Próximos 10' }));
+  expect(listed()).toHaveLength(10);
+  expect(screen.getByRole('heading', { name: 'Do 11º ao 20º' })).toBeInTheDocument();
+  expect(screen.getByText('11 a 20 de 20')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /^Próximo/ })).toBeDisabled();
   expect(await axe(container)).toHaveNoViolations();
+});
+
+it('offers on the next button only as many as are left', () => {
+  setup({ rows: rows.slice(0, 13) });
+  expect(screen.getByRole('button', { name: 'Próximos 3' })).toBeEnabled();
+});
+
+it('says the scenario the values are of', () => {
+  setup({ scenarioLabel: 'Real' });
+  expect(screen.getByText('Biometano, cenário Real')).toBeInTheDocument();
 });
 
 it('opens a place, changes the origin, and goes to the page of a place picked on the map', () => {
@@ -37,8 +49,9 @@ it('opens a place, changes the origin, and goes to the page of a place picked on
   again({ picked: '3500017' });
   expect(screen.getByRole('button', { name: /Cidade 18/ })).toHaveAttribute('aria-current', 'true');
   // The reader may still turn the page.
-  fireEvent.click(screen.getByRole('button', { name: 'Municípios anteriores' }));
-  expect(listed()).toHaveLength(15);
+  fireEvent.click(screen.getByRole('button', { name: 'Anteriores' }));
+  expect(listed()).toHaveLength(10);
+  expect(listed()[0]).toMatch(/^1Cidade 1/);
 });
 
 it.each([

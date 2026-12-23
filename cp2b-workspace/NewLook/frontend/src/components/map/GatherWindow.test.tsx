@@ -37,7 +37,7 @@ function renderWindow(props: Partial<GatherWindowProps>) {
 describe('GatherWindow', () => {
   it('signed out: asks to sign in, back to this point, and offers no radius', () => {
     renderWindow({ access: 'sign_in', point })
-    expect(screen.getByText('Entre para usar o Reunir')).toBeInTheDocument()
+    expect(screen.getByText('Entre para usar Reunir biomassa')).toBeInTheDocument()
     const link = screen.getByRole('link', { name: 'Entrar' })
     expect(decodeURIComponent(link.getAttribute('href')!)).toContain('tool=gather&lat=-21.1800&lng=-47.8100&radius=50')
     expect(screen.queryByRole('group', { name: 'Raio' })).not.toBeInTheDocument()
@@ -69,7 +69,7 @@ describe('GatherWindow', () => {
   it('idle: says to click the map, at the chosen radius', () => {
     renderWindow({ radius: 25 })
     expect(screen.getByText(/num raio de 25 km/)).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Reunir' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Reunir biomassa' })).toBeInTheDocument()
   })
 
   it('changes the radius from the buttons, and not to the one already on', () => {
@@ -102,7 +102,7 @@ describe('GatherWindow', () => {
 
   it('closes', () => {
     const { onClose } = renderWindow({})
-    fireEvent.click(screen.getByRole('button', { name: 'Fechar Reunir' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar Reunir biomassa' }))
     expect(onClose).toHaveBeenCalled()
   })
 })

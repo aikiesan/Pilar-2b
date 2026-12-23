@@ -152,7 +152,6 @@
     "units": {
       "t_year": "t/year",
       "m3_year": "m³/year",
-      "nm3_ch4_year": "Nm³ CH₄/year",
       "mwh_year": "MWh/year",
       "km": "km",
       "km2": "km²",
@@ -374,7 +373,7 @@
       "clear_filter": "Show all classes"
     },
     "opacity": {
-      "label": "Map Opacity"
+      "label": "Map opacity"
     },
     "municipalities": {
       "visible": "Visible Municipalities"
@@ -486,7 +485,10 @@
         "urban": "Urban",
         "aquaculture": "Aquaculture",
         "forest": "Forestry"
-      }
+      },
+      "step_sector": "1. Choose the sector",
+      "step_product": "2. Choose the product",
+      "step_time": "3. See it over time"
     },
     "profilePanel": {
       "detail_aria": "Details for the municipality of {name}",
@@ -697,8 +699,6 @@
       "references_note": "Each residue has its own analyses and scientific references"
     },
     "stat_strip": {
-      "theoretical": "theoretical",
-      "municipalities": "municipalities",
       "mg_beta": "+{count} MG municipalities in beta, not included in the total"
     },
     "basemaps": {
@@ -806,28 +806,18 @@
       "title": "Biomass · {state}",
       "expand": "Expand panel",
       "collapse": "Collapse panel",
-      "layers_on": "{count, plural, =0 {No layer on} one {# layer on} other {# layers on}}",
       "copy_link": "Copy link",
       "copied": "Copied",
       "sections_aria": "Panel sections",
-      "brazil_by": {
-        "municipality": "Brazil, by municipality",
-        "rgint": "Brazil, by intermediate region",
-        "uf": "Brazil, by state"
-      },
-      "analyses_hint": "Pick one",
-      "place_by_municipality": "{state}, by municipality",
+      "brazil_by": {},
       "show": "Show",
       "origin": "Origin",
       "all_origins": "All",
-      "residue": "Residue",
-      "all_residues": "All",
-      "residues_picked": "{count} chosen",
-      "residue_note": "The map counts only the residues ticked here.",
+      "residue": "Residues",
+      "residues_picked": "{count, plural, one {# residue chosen} other {# residues chosen}}",
       "no_data_in": "no data in {uf}",
       "drawing": "Drawing",
       "viz_colors": "Colours",
-      "scale": "Scale",
       "painting": "The map now shows: {what}.",
       "back_to_potential": "Back to the potential",
       "potential_brazil": "The potential is calculated for São Paulo and Minas Gerais. For the whole country, use the Monitor.",
@@ -835,9 +825,7 @@
       "no_data": "no data",
       "only_sp": "SP only",
       "only_sp_mg": "SP and MG",
-      "on_of": "{on} of {total}",
       "about": "About: {name}",
-      "layers_title": "Basemap and layers",
       "divide_by": "Divide by",
       "levels": {
         "municipality": "Municipality",
@@ -855,31 +843,81 @@
       "empty_view": "No value in {place} this year.",
       "analysis_groups": {
         "click": "Click a municipality",
-        "ready": "Ready questions",
-        "more": "More tools"
+        "ready": "Ready questions"
       },
-      "analysis": {
-        "land": "Land use around a point",
-        "compare": "Compare two municipalities",
-        "similar": "Similar municipalities",
-        "truck": "Truck reach",
-        "gather": "Gather biomass",
-        "cross": "Cross two datasets",
-        "mix": "C/N mix"
-      },
+      "analysis": {},
       "analyses_brazil": "In Brazil, only some work.",
       "mix_none": "Do not show",
       "on_map_now": "On the map now",
       "year_on_map": "on the map: {year}",
       "sources_failed": "The list of sources did not load.",
       "data_page": "Data page",
-      "sources_hint": "Where the map’s data comes from",
       "pending_state": "Calculation in development for this state.",
       "pending_region": "Calculation in development for the states of this region.",
       "pending_region_some": "Calculated for {states}. Calculation in development for the other states of this region.",
       "see_monitor": "Open the Monitor",
       "analyses_elsewhere": "The analyses work in São Paulo and Minas Gerais.",
-      "none_in_region": "none in the region"
+      "none_in_region": "none in the region",
+      "lines": {
+        "potential": "How much each municipality could give",
+        "monitor": "What each place produces, year by year",
+        "municipalities": "From largest to smallest, in biomethane",
+        "project": "Set up a plant in four steps",
+        "layers": "What shows on top of the map",
+        "analyses": "Pick a tool and use it on the map",
+        "sources": "Where each figure on the map comes from"
+      },
+      "pick_residues": "Choose residues",
+      "close_residues": "Close the list",
+      "residues_none": "None ticked: the map counts them all.",
+      "no_metric": "no {metric} data",
+      "biomass_same": "Biomass is the same in both scenarios",
+      "total": {
+        "biomass_tons": "tonnes of biomass a year",
+        "biogas_m3": "m³ of biogas a year",
+        "methane_m3": "m³ of methane a year",
+        "biomethane_m3": "m³ of biomethane a year",
+        "bioenergy_mwh": "MWh of bioenergy a year"
+      },
+      "total_none": "No {metric} data in {state}",
+      "total_from": "{count} of {total} municipalities with a value",
+      "scale_metric": "{metric} (default)",
+      "basemap": "Map background",
+      "put_on_map": "Put on the map",
+      "on_count": "{on, plural, one {# on} other {# on}}",
+      "mix": "C/N mix",
+      "analysis_about": {
+        "land": "What grows near a point",
+        "compare": "Two municipalities side by side",
+        "similar": "The 12 most like it",
+        "truck": "How far it gets in 30, 60 or 90 min",
+        "gather": "How much a plant there would collect",
+        "mix": "The balance of each place’s residue",
+        "cross": "Pick the two questions",
+        "lacuna": "Much methane, no plant",
+        "siting": "Much methane near a pipeline",
+        "codigestao": "Crops and cattle in the same place",
+        "coleta": "What is lost in collection"
+      },
+      "in_potential": "In Potential",
+      "in_monitor": "In the Monitor",
+      "in_layers": "In the layers",
+      "source_names": {
+        "cp2b_v51": "Biogas potential",
+        "ibge_malha_municipal": "Municipal boundaries",
+        "ibge_pam": "Crops",
+        "ibge_ppm": "Herds",
+        "snis": "Waste and sewage",
+        "ibge_censo_2022": "Population",
+        "ibge_regioes_intermediarias": "Intermediate regions",
+        "mapbiomas_uso": "Land use",
+        "mapbiomas_infraestrutura": "Plants, gas and power",
+        "mapbiomas_territorios": "Protected areas and settlements",
+        "sp_etes": "Sewage treatment",
+        "sp_rodovias_estaduais": "São Paulo highways",
+        "land_cover": "Crops seen by satellite",
+        "truck": "Truck routes"
+      }
     },
     "mobile": {
       "close_layers": "Close layers",
@@ -1007,7 +1045,7 @@
         },
         "viz": {
           "title": "How it is drawn",
-          "body": "Choropleth paints each municipality. Dots spreads the potential in dots of equal value, coloured by origin, and Symbols draws a circle whose area is the potential."
+          "body": "Colours paints each municipality. Dots spreads the potential in dots of equal value, coloured by origin, and Symbols draws a circle whose area is the potential."
         },
         "tabs": {
           "title": "Seven tabs",
@@ -1015,14 +1053,14 @@
         },
         "scenario": {
           "title": "Real or Ideal",
-          "body": "Real is the accessible potential, after losses and logistics (CP2b N4). Ideal is the mobilizable potential before them (N3). Color-blind switches to a palette safe for color vision deficiency."
+          "body": "Real is the accessible potential, after losses and logistics (CP2b N4). Ideal is the mobilizable potential before them (N3). Biomass is the same in both."
         },
         "scope": {
           "title": "Place",
           "body": "Choose where to look: Brazil, a region, a state or a municipality. The green dot marks the states whose biogas potential is calculated; in the others, the Monitor shows the biomass."
         },
         "basemap": {
-          "title": "Basemap",
+          "title": "Map background",
           "body": "Switch the background between streets, satellite and terrain, depending on what you want to see."
         },
         "legend": {
@@ -1043,7 +1081,7 @@
         },
         "tools": {
           "title": "Analyses",
-          "body": "Six tools that answer a click on the map: the land around, comparing two municipalities, crossing data, gathering biomethane, finding similar ones and truck reach."
+          "body": "Tools that answer a click on the map, such as Land around, Compare two and Find similar, and ready questions, such as Where is a plant missing?"
         },
         "ranking": {
           "title": "Who has the most",
@@ -1077,7 +1115,7 @@
         "loss": "Loss to Real"
       },
       "lacuna": {
-        "title": "Potential without a plant",
+        "title": "Where is a plant missing?",
         "axes": "methane × plants",
         "question": "Where is there methane and no biogas plant?",
         "answer": "much methane and no plant."
@@ -1089,13 +1127,13 @@
         "answer": "much methane and the nearest pipelines."
       },
       "codigestao": {
-        "title": "Co-digestion partners",
+        "title": "Mix residues",
         "axes": "agricultural × livestock",
         "question": "Where do agricultural and livestock residues meet?",
         "answer": "much agricultural and much livestock residue."
       },
       "coleta": {
-        "title": "Where collection loses",
+        "title": "Where it is lost",
         "axes": "Ideal × loss",
         "question": "Where is the most Ideal potential lost before Real?",
         "answer": "much Ideal potential and the largest loss to Real."
@@ -1159,7 +1197,7 @@
           "description": "What the land within 10, 20 or 50 km of a point is used for"
         },
         "compare": {
-          "name": "Compare",
+          "name": "Compare two",
           "description": "Two municipalities side by side, without leaving the map"
         },
         "cross": {
@@ -1167,7 +1205,7 @@
           "description": "Four maps that cross two figures, such as methane and plants"
         },
         "gather": {
-          "name": "Gather",
+          "name": "Gather biomass",
           "description": "How much biomethane a plant at a point would gather within 25, 50 or 100 km"
         },
         "similar": {
@@ -1186,8 +1224,8 @@
     },
     "compare": {
       "window_aria": "Compare two municipalities",
-      "title": "Compare",
-      "close": "Close Compare",
+      "title": "Compare two",
+      "close": "Close Compare two",
       "idle": "Click a municipality on the map, or find it in the search. The first one you pick is A, the second B.",
       "pick_b": "Click a second municipality",
       "one_hint": "Click A again on the map to take it out. A third pick replaces B.",
@@ -1296,9 +1334,9 @@
       "sign_in": "Sign in"
     },
     "gather": {
-      "name": "Gather",
+      "name": "Gather biomass",
       "window_aria": "Gather residues within a radius",
-      "close": "Close Gather",
+      "close": "Close Gather biomass",
       "title": "A plant at {place}",
       "title_point": "A plant at this point",
       "meta": "{count, plural, =0 {No municipalities} one {# municipality} other {# municipalities}} within {radius} km",
@@ -1318,8 +1356,8 @@
       "without_data": "{count, plural, one {# municipality} other {# municipalities}} in the circle with no biomethane in this scenario.",
       "straight_line": "Counts each municipality whose centre is within the radius, in a straight line. Hauling along real roads comes with Truck reach.",
       "move_hint": "Click another point on the map to move the plant.",
-      "signed_out_title": "Sign in to use Gather",
-      "signed_out_body": "Gather uses data open to approved accounts. Sign in, or ask for access.",
+      "signed_out_title": "Sign in to use Gather biomass",
+      "signed_out_body": "Gather biomass uses data open to approved accounts. Sign in, or ask for access.",
       "sign_in": "Sign in"
     },
     "similar": {
@@ -1443,7 +1481,9 @@
       "fell": "Fell most",
       "place_since": "Since {year}",
       "place_none": "no value in {year}",
-      "reported": "{count, plural, one {# municipality} other {# municipalities}} reported in {year}"
+      "reported": "{count, plural, one {# municipality} other {# municipalities}} reported in {year}",
+      "total_of": "{unit} of {name} in {year}",
+      "total_of_residue": "{unit} of {name} residue in {year}"
     },
     "ranking": {
       "subtitle": "Biomethane, {scenario} scenario",
@@ -1454,9 +1494,9 @@
       "count": "{count, plural, one {# municipality} other {# municipalities}}",
       "unit": "M m³/year",
       "unit_aria": "million m³ a year",
-      "range": "{from} to {to}",
-      "prev": "Previous municipalities",
-      "next": "Next municipalities",
+      "range": "{from} to {to} of {total}",
+      "prev": "Previous",
+      "next": "{count, plural, one {Next one} other {Next #}}",
       "brazil": "The ranking works in São Paulo.",
       "none": "{state} has no biomethane calculated yet in the Real and Ideal scenarios. The ranking works in São Paulo.",
       "loading": "Loading the municipalities",
@@ -1481,11 +1521,14 @@
         "rank": "Position",
         "pipeline": "Pipeline"
       },
-      "legend": "Biomethane (m³/year)"
+      "legend": "Biomethane (m³/year)",
+      "what": "Count what?",
+      "top": "{count, plural, one {The largest} other {The # largest}}",
+      "slice": "No. {from} to {to}"
     },
     "project": {
       "subtitle": "One plant in this place",
-      "place": "Place",
+      "place": "Choose the place",
       "click": "Click the map to place the plant",
       "move": "Click the map to change it",
       "reach": "How far to collect",
@@ -1513,7 +1556,17 @@
       "empty": "No biomethane within {radius} km with these choices.",
       "close": "Remove the plant from the map",
       "counted": "{count, plural, =0 {None is counted: {without} without data} other {# counted; {without} without data}}",
-      "within_none": "No municipality within {radius} km"
+      "within_none": "No municipality within {radius} km",
+      "any": "one or more",
+      "steps": {
+        "place": "One click on the map",
+        "reach": "25, 50 or 100 km around",
+        "use": "Crops, cattle or city",
+        "result_title": "See the result",
+        "result": "Biomethane a year and power"
+      },
+      "sign_in_line": "Sign in with an approved account to set up yours.",
+      "ask_access": "Ask for access"
     },
     "place": {
       "open": "Choose the place on the map: {place}",

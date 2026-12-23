@@ -11,20 +11,19 @@ import { useTranslations } from 'next-intl';
 import { Play, Square } from 'lucide-react';
 import { prefersReducedMotion } from '@/lib/mapMotion';
 import { nextYear, type YearBar } from '@/lib/monitorYears';
-import { PanelRow } from './panelParts';
 import { useAmount } from './useAmount';
 
-const fillOf = (on: boolean) => (on ? 'bg-terra-800' : 'bg-terra-800/30 group-enabled:group-hover:bg-terra-800/60');
+const fillOf = (on: boolean) => (on ? 'bg-terra-600' : 'bg-terra-300 group-enabled:group-hover:bg-terra-400');
 
 function Bar({ share, on }: { share: number | null; on: boolean }) {
   return share === null ? null : (
-    <span className={`block w-full rounded-[1px] ${fillOf(on)}`} style={{ height: `max(2px, ${(share * 100).toFixed(1)}%)` }} data-bar="" />
+    <span className={`block w-full rounded-t-sm ${fillOf(on)}`} style={{ height: `max(2px, ${(share * 100).toFixed(1)}%)` }} data-bar="" />
   );
 }
 
 function Ends({ bars }: { bars: readonly YearBar[] }) {
   return (
-    <p aria-hidden="true" className="flex justify-between text-[11px] leading-[14px] tabular-nums text-ink-muted">
+    <p aria-hidden="true" className="flex justify-between mt-0.5 text-xs leading-4 tabular-nums text-ink-muted">
       <span>{bars[0].year}</span>
       <span>{bars[bars.length - 1].year}</span>
     </p>
@@ -41,7 +40,7 @@ export function BarsPicture({ bars, marked, unit }: { bars: readonly YearBar[]; 
   const words = (b: { value: number }) => `${amount.text(b.value)} ${amount.unit}`;
   return (
     <div role="img" aria-label={t('series_aria', { first: words(first), from: first.year, last: words(last), to: last.year })}>
-      <div className="flex h-8 items-end gap-px">
+      <div className="flex h-11 items-end gap-[3px]">
         {bars.map((b) => (
           <span key={b.year} className="flex h-full flex-1 items-end"><Bar share={b.share} on={marked.includes(b.year)} /></span>
         ))}
@@ -85,7 +84,8 @@ export default function YearBars({ bars, year, unit, playing, onYear, onPlay }: 
 
   return (
     <div>
-      <PanelRow label={tc('year')}>
+      <div className="flex min-h-7 items-center gap-1.5">
+        <span aria-hidden="true" className="text-ink-muted">{tc('year')}</span>
         <output aria-live={playing ? 'off' : 'polite'} className="font-medium tabular-nums text-ink">{year ?? ''}</output>
         {/* Nothing moves by itself for a reader who asked for less motion: the bars do the same, one press at a time. */}
         {!prefersReducedMotion() && (
@@ -98,8 +98,8 @@ export default function YearBars({ bars, year, unit, playing, onYear, onPlay }: 
             {t(playing ? 'stop' : 'play')}
           </button>
         )}
-      </PanelRow>
-      <div role="radiogroup" aria-label={t('bars_aria')} onKeyDown={onKeyDown} className="flex h-8 items-end gap-px [@media(pointer:coarse)]:h-11">
+      </div>
+      <div role="radiogroup" aria-label={t('bars_aria')} onKeyDown={onKeyDown} className="flex h-11 items-end gap-[3px]">
         {bars.map((b) => {
           const label = b.value === null ? t('bar_none', { year: b.year }) : t('bar', { year: b.year, value: amount.text(b.value), unit: amount.unit });
           return (
