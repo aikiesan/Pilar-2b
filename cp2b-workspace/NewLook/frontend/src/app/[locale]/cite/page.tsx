@@ -88,9 +88,9 @@ export default function CitePage() {
             </a>
           </li>
           <li>
-            {t('license_data_label')} <strong>Creative Commons CC BY 4.0</strong> {t('license_data_note')} —{' '}
-            <a className="underline" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">
-              creativecommons.org/licenses/by/4.0
+            {t('license_data_label')} <strong>Creative Commons CC BY-NC 4.0</strong> {t('license_data_note')} —{' '}
+            <a className="underline" href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener noreferrer">
+              creativecommons.org/licenses/by-nc/4.0
             </a>
           </li>
           <li>

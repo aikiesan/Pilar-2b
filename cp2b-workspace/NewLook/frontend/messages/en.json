@@ -1563,7 +1563,7 @@
     "technology_routes": {},
     "cite": {
       "title": "How to Cite PILAR-2b",
-      "subtitle": "Platform developed by CP2b / NIPE-UNICAMP. When using the platform’s data, maps or results in academic, technical or commercial work, please cite it using one of the formats below.",
+      "subtitle": "Platform developed by CP2b / NIPE-UNICAMP. When using the platform’s data, maps or results in academic or technical work, please cite it using one of the formats below.",
       "copy": "Copy",
       "copied": "Copied!",
       "copyright_title": "Copyright & registration",
@@ -1571,7 +1571,7 @@
       "license_title": "License",
       "license_source_label": "Source code:",
       "license_data_label": "Data and documentation:",
-      "license_data_note": "(attribution)",
+      "license_data_note": "(attribution, non-commercial; third-party data keep the licence of each source)",
       "license_repo_label": "Repository / CITATION.cff:",
       "why_title": "Why cite",
       "why": "Citation ensures scientific traceability, enables reproducibility of the analyses, gives due credit to FAPESP-funded research, and acknowledges the INPI-registered software. It also helps sustain the open development of the platform.",
@@ -2196,7 +2196,7 @@
         },
         "reuse": {
           "q": "Can I reuse the data and the code?",
-          "a": "Yes. The code is licensed under GPL-3.0 and the data under CC BY 4.0, which allows any use, commercial included, as long as the source is credited. See <cite>How to cite</cite>."
+          "a": "Yes. The code is licensed under GPL-3.0 and the data under CC BY-NC 4.0: you may use and adapt them as long as you cite PILAR-2b and the use is not commercial. Third-party data keep the licence of each source. See <cite>How to cite</cite>."
         },
         "accessibility": {
           "q": "Is the platform accessible?",
@@ -2510,8 +2510,8 @@
     },
     "cite": {
       "heading": "Use it, cite it",
-      "body": "The data may be used freely, commercial use included, as long as the source is cited.",
-      "licence": "Code GPL-3.0 · Data CC BY 4.0",
+      "body": "The data may be used for non-commercial purposes, as long as PILAR-2b is cited.",
+      "licence": "Code GPL-3.0 · Data CC BY-NC 4.0",
       "cta": "How to cite"
     },
     "partners": {
@@ -2652,7 +2652,7 @@
       "access_api_lede": "The API is open and answers in JSON. The residue appears under the code {code}.",
       "access_api_residues": "Every residue with its chemical characterization",
       "access_api_references": "Every reference, with its residue code",
-      "access_licence": "Code GPL-3.0 · Data CC BY 4.0. Cite the source when you use it.",
+      "access_licence": "Code GPL-3.0 · Data CC BY-NC 4.0. Cite the source when you use it.",
       "access_paused": "Files with municipal figures are paused during the beta while the database is validated. The map, panels and API keep serving everything.",
       "statistics_heading": "Chemical characterization",
       "statistics_lede": "Means and ranges from the science base, by published study.",
@@ -3568,7 +3568,7 @@
       "potential_formula": "Potential = Generation × FDE × BMP",
       "potential_formula_note": "Generation comes from official sources per municipality; the BMP (methane potential) comes from the science base, per residue.",
       "sections_heading": "In this section",
-      "licence": "Code GPL-3.0 · Data and documentation CC BY 4.0.",
+      "licence": "Code GPL-3.0 · Data and documentation CC BY-NC 4.0.",
       "cite_cta": "How to cite PILAR-2b"
     },
     "fde": {
