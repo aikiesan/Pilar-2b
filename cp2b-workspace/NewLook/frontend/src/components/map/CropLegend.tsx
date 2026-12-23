@@ -14,7 +14,7 @@ import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useFormat } from '@/hooks/useFormat';
-import { cropLegendRows, type CropLegendRow, type PaintMap } from '@/lib/cropClasses';
+import { cropLegendRows, tooFewToClass, type CropLegendRow, type PaintMap } from '@/lib/cropClasses';
 import { changeLegendRows, type ChangeMap } from '@/lib/monitorYears';
 import { useAmount } from './useAmount';
 
@@ -45,6 +45,7 @@ export default function CropLegend({ map, colors, title, scopeLabel, noValueLabe
   const unit = map.unit === '1' ? '' : ` ${unitWord}`;
 
   const label = (row: CropLegendRow): string => {
+    if (row.kind === 'few') return t('legend.few');
     if (row.kind === 'zero') return t('legend.zero');
     if (row.kind === 'novalue') return noValueLabel ?? tm('legend.novalue');
     if (row.from === null && row.to !== null) return `< ${format.compact(row.to)}${unit}`;
@@ -53,7 +54,7 @@ export default function CropLegend({ map, colors, title, scopeLabel, noValueLabe
   };
   const rows = cropLegendRows(map, colors);
 
-  return <LegendFrame title={title} scopeLabel={scopeLabel} rows={rows.map((row) => ({ color: row.color, label: label(row), apart: row.kind === 'zero' }))} />;
+  return <LegendFrame title={title} scopeLabel={scopeLabel} note={tooFewToClass(map) ? t('legend.few_note') : undefined} rows={rows.map((row) => ({ color: row.color, label: label(row), apart: row.kind === 'zero' }))} />;
 }
 
 /** The card, header, fold and swatch rows both of the Monitor's legends use. */

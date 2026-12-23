@@ -23,6 +23,8 @@ import type { MonitorYears } from './useMonitorYears';
 
 export interface MonitorBinding {
   crops: Array<{ code: string; has_residue: boolean }>;
+  /** Crops without a value in the place, off in the list with this reason. */
+  missingCrops?: { codes: ReadonlySet<string>; why: string };
   pick: CropPick;
   years: number[];
   preliminaryYears: number[];
@@ -107,7 +109,7 @@ export function PaletteRadios() {
 }
 
 export default function MonitorControls({
-  crops, pick, years, preliminaryYears, allowNone, hasSatellite = false, loading = false, onChange, onClear, feed, time,
+  crops, missingCrops, pick, years, preliminaryYears, allowNone, hasSatellite = false, loading = false, onChange, onClear, feed, time,
 }: Omit<MonitorBinding, 'onOpen'>) {
   const t = useTranslations('Map.monitor_bar');
   const tm = useTranslations('monitor');
@@ -124,8 +126,8 @@ export default function MonitorControls({
     else onClear();
   };
   const cropOptions = crops.map((c) => (
-    <option key={c.code} value={c.code}>
-      {cropLabel(c.code)}
+    <option key={c.code} value={c.code} disabled={missingCrops?.codes.has(c.code)}>
+      {missingCrops?.codes.has(c.code) ? `${cropLabel(c.code)} (${missingCrops.why})` : cropLabel(c.code)}
     </option>
   ));
 

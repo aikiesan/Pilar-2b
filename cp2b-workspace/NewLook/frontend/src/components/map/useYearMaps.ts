@@ -35,7 +35,7 @@ export function useYearMaps(
   const at = (year: number | null) => (request && year !== null ? { ...request, year } : null);
   useMapValues(release, at(upcoming(years, request?.year ?? null, motion)));
   // The same totals the panel shows (useMonitorYears): one request for both.
-  const series = useTimeseries(release, request && { crop: request.crop, metric: request.metric, ...seriesScope(request.uf) });
+  const series = useTimeseries(release, request && { crop: request.crop, metric: request.metric, ...seriesScope(request.region ?? request.uf) });
   const points = series.data && (series.data.series.find((s) => s.source === request?.source)?.points ?? []);
   const own = dataYears(points, years, preliminaryYears);
   const latest = useMapValues(release, at(own.last ?? latestFinal(years, preliminaryYears)));
@@ -47,7 +47,7 @@ export function useYearMaps(
   // Between two crops the classes may come after the values: what was painted stays until both are in.
   const [last, setLast] = useState(fixed);
   if (fixed && fixed !== last) setLast(fixed);
-  const kept = request && values.data && last?.level === request.level && last.uf === request.uf && last.release_id === release ? last : undefined;
+  const kept = request && values.data && last?.level === request.level && last.uf === request.uf && last.region === request.region && last.release_id === release ? last : undefined;
   const data = fixed ?? kept;
 
   return {

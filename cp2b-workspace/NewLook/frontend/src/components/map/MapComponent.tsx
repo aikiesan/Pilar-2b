@@ -17,6 +17,7 @@ import MapTour, { MapTourButton } from './MapTour';
 import { MapContainer, TileLayer, ScaleControl, ZoomControl, useMap } from 'react-leaflet';
 import type { LatLngExpression } from 'leaflet';
 import dynamic from 'next/dynamic';
+import type { Geometry } from 'geojson';
 import { CircleAlert, Loader2 } from 'lucide-react';
 import type { LandAroundPoint, LandAroundRadius } from '@/lib/landAround';
 import { gatherAround, gatherShareOf, narrowGather, placeOf, type GatherRadius, type GatherTake } from '@/lib/gather';
@@ -83,16 +84,23 @@ import { type ColorMode } from '@/types/geospatial';
 import type { InfrastructureLayerStatus } from './InfrastructureLayer';
 import { BRAZIL_LAYER_IDS, hasSymbolKey, NATIONAL_INFRA_LAYERS } from '@/lib/mapLayers';
 import {
+  BRAZIL_STATES,
   SAO_PAULO_UF,
   SCOPE_BRAZIL,
   getState,
+  hasBiogas,
+  inScope,
+  isRegion,
+  placeOfScope,
   scopeView,
+  statesOf,
   ufOf,
   type MapScope,
 } from '@/data/brazilStates';
-import ScopeSwitcher from './ScopeSwitcher';
+import NotCalculated from './NotCalculated';
+import PlaceBar from './PlaceBar';
+import PlaceSheet from './PlaceSheet';
 import { useTopRowClearance } from './mapWindowShell';
-import MapMunicipalitySearch from './MapMunicipalitySearch';
 import MapLegend from './MapLegend';
 import MapLoadingSkeleton from './MapLoadingSkeleton';
 import { useMinWidth } from './useMinWidth';
@@ -109,7 +117,6 @@ import { MONITOR_PARAMS } from '@/features/monitor/lib/state';
 import { CLASS_COLOR } from '@/features/monitor/lib/classes';
 import { BBP_LAYER_CLASS } from '@/features/monitor/components/BbpBiomassLayer';
 import BbpLegend from '@/features/monitor/components/BbpLegend';
-import MunicipalitySearch from '@/features/monitor/components/MunicipalitySearch';
 import SidePanel from '@/features/monitor/components/SidePanel';
 import { CP2B_LINK_PARAMS, parseScopeParam, scopeParamValue } from './mapScopeParam';
 import { flyMapTo } from '@/lib/mapFlight';
@@ -453,35 +460,40 @@ export default function MapComponent({
   const urlAnalysisRef = readAnalysisRef(urlAnalysis);
   const initialScope = parseScopeParam(urlScope, new URLSearchParams(initialSearch), MONITOR_ENABLED);
   const [scope, setScope] = useState<MapScope>(initialScope);
-  // Brazil draws the bbp biomass layer from the Monitor API; every CP2B request is off there.
-  const brazil = scope === SCOPE_BRAZIL;
-  /** The state in view; undefined in Brasil. The Monitor's classes and the point layers follow it. */
-  const scopeUf = brazil ? undefined : scope === '31' ? 'MG' : 'SP';
-  // A map opened in Brazil stays on screen while SP's collection loads on the first switch.
-  const [openedInBrazil] = useState(initialScope === SCOPE_BRAZIL);
-  const { data, loading, error } = useGeospatialData(!brazil);
+  // Which view: the CP2B map where the biogas potential is calculated (SP and MG); everywhere else only the
+  // Monitor (bz), whose layer comes from the Monitor API, with every CP2B request off.
+  const monitorOnly = !hasBiogas(scope);
+  // Which place: the country, whose Monitor has levels and preliminary years to choose, or ...
+  const country = scope === SCOPE_BRAZIL;
+  /** ... one state ("PR") or region ("sul"); undefined in Brasil. The Monitor's classes and the layers follow it. */
+  const place = placeOfScope(scope);
+  /** The state whose CP2B map is on. */
+  const biogasUf = monitorOnly ? undefined : scope === '31' ? 'MG' : 'SP';
+  // A map opened on the Monitor stays on screen while SP's collection loads on the first switch.
+  const [openedOnMonitor] = useState(monitorOnly);
+  const { data, loading, error } = useGeospatialData(!monitorOnly);
   // The Monitor's years, in every scope: the change between the first and the last on the map, or the years playing.
   const [changeOn, setChangeOn] = useState(() => MONITOR_ENABLED && readURLParam('change') === '1');
   const [playing, setPlaying] = useState(false);
   const yearMotion = { change: changeOn, playing };
-  const bz = useBrazilView(brazil, initialSearch, yearMotion);
+  const bz = useBrazilView(monitorOnly, initialSearch, yearMotion, scope);
   // The Biomass Monitor bar in SP and MG: no crop (the biogas view) until one is picked; nothing
   // is asked of the Monitor before that. Brasil binds the bar to its own view (bz).
-  const cropMap = useCropMap(MONITOR_ENABLED && !brazil, initialSearch, scopeUf, yearMotion);
+  const cropMap = useCropMap(MONITOR_ENABLED && !monitorOnly, initialSearch, biogasUf, yearMotion);
   // Herds, aquaculture and urban waste (PPM, SNIS): national data, so one pick serves every scope and
   // survives a switch. It paints in place of a crop; the two never show together.
-  const feed = useFeedstockView(MONITOR_ENABLED, initialSearch, scopeUf, yearMotion);
+  const feed = useFeedstockView(MONITOR_ENABLED, initialSearch, place, yearMotion);
   const monitorView: YearsOf | null = feed.active
     ? { release: null, data: feed.data, first: feed.first, latest: feed.latest, years: feed.years, preliminaryYears: NO_YEARS }
-    : brazil || cropMap.active
-      ? (({ values, release, years, preliminaryYears }) => ({ release, data: values.data, first: values.first, latest: values.latest, years, preliminaryYears }))(brazil ? bz : cropMap)
+    : monitorOnly || cropMap.active
+      ? (({ values, release, years, preliminaryYears }) => ({ release, data: values.data, first: values.first, latest: values.latest, years, preliminaryYears }))(monitorOnly ? bz : cropMap)
       : null;
-  const monitorYears = useMonitorYears(monitorView, scopeUf, changeOn);
-  const yearOn = feed.active ? feed.pick.year : brazil ? bz.state.year : cropMap.pick.year;
-  const showYear = (year: number) => (feed.active ? feed.set({ year }) : brazil ? bz.update({ year }) : cropMap.update({ year }));
+  const monitorYears = useMonitorYears(monitorView, place, changeOn);
+  const yearOn = feed.active ? feed.pick.year : monitorOnly ? bz.state.year : cropMap.pick.year;
+  const showYear = (year: number) => (feed.active ? feed.set({ year }) : monitorOnly ? bz.update({ year }) : cropMap.update({ year }));
   useYearPlayer({
     playing,
-    settled: feed.active ? feed.data?.year === yearOn : (brazil ? bz : cropMap).values.settled,
+    settled: feed.active ? feed.data?.year === yearOn : (monitorOnly ? bz : cropMap).values.settled,
     year: yearOn,
     next: nextYear(monitorYears.bars, yearOn),
     onYear: showYear,
@@ -519,13 +531,18 @@ export default function MapComponent({
   useEffect(() => {
     if (!MONITOR_ENABLED || typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
-    if (initialScope === SCOPE_BRAZIL) {
-      if (!CP2B_LINK_PARAMS.some((key) => params.has(key))) return;
+    const before = params.toString();
+    if (openedOnMonitor) {
       CP2B_LINK_PARAMS.forEach((key) => params.delete(key));
-    } else {
-      if (params.get('scope')) return;
-      params.set('scope', scopeParamValue(initialScope));
+      // The Monitor's own parameter for the pick is `area`: a state's old link by `m` is read into it (useBrazilView).
+      const m = params.get('m');
+      if (m !== null && initialScope !== SCOPE_BRAZIL) {
+        params.delete('m');
+        if (!params.has('area')) params.set('area', m);
+      }
     }
+    if (!params.get('scope')) params.set('scope', scopeParamValue(initialScope));
+    if (params.toString() === before) return;
     window.history.replaceState(null, '', `${window.location.pathname}?${params.toString()}`);
     // Once, on mount: the scope the link opened in.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -542,14 +559,14 @@ export default function MapComponent({
   const { data: clusterData, loading: clusterLoading } = useCodigestionClusters({
     radiusKm: 30,
     minBiomass: 1000,
-    enabled: vizPick === 'clusters' && !brazil,
+    enabled: vizPick === 'clusters' && !monitorOnly,
   });
-  const { data: cnMatrix } = useResidueCNMatrix(!brazil);
+  const { data: cnMatrix } = useResidueCNMatrix(!monitorOnly);
   // Separate state so we can pass it to the hook before visibleLayerIds is computed
   const [intermediateRegionsEnabled, setIntermediateRegionsEnabled] = useState(false);
   const { data: intermediateRegionsGeoJSON } = useIntermediateRegionsGeoJSON({
     enrich: true,
-    enabled: intermediateRegionsEnabled && !brazil,
+    enabled: intermediateRegionsEnabled && !monitorOnly,
   });
   const isMounted = useIsClient();
 
@@ -593,14 +610,15 @@ export default function MapComponent({
   const [panelTab, setPanelTab] = useState<MapPanelTab>(() =>
     rankingOn
       ? 'municipalities'
-      : initialScope !== SCOPE_BRAZIL && parseMapToolParams(initialSearch).tool === 'gather'
+      : !openedOnMonitor && parseMapToolParams(initialSearch).tool === 'gather'
       ? 'project'
-      : initialScope === SCOPE_BRAZIL || cropMap.pick.crop !== null || feed.pick.variable !== null
+      : openedOnMonitor || cropMap.pick.crop !== null || feed.pick.variable !== null
       ? 'monitor'
       : urlRegistryLink || urlAnalysisRef !== null || isMapToolAvailable(parseMapToolParams(initialSearch).tool) ? 'analyses' : 'potential');
   // The years play only while the Monitor's tab shows the view they started on: anything that takes it
-  // away (another tab, another scope, the ranking on phones, a cleared crop) ends them for good.
-  const stage = [scope, panelTab, rankingOn, monitorActive].join();
+  // away (another tab, another scope, the ranking on phones, a cleared crop) or draws it otherwise (Brasil's level, its
+  // preliminary years) ends them for good.
+  const stage = [scope, panelTab, rankingOn, monitorActive, monitorOnly && bz.state.level, monitorOnly && bz.state.prelim].join();
   const [playedOn, setPlayedOn] = useState(stage);
   if (playedOn !== stage) {
     setPlayedOn(stage);
@@ -611,10 +629,10 @@ export default function MapComponent({
   const roomy = useMinWidth(1024);
   const panelFolded = panelFoldedPick ?? (desktop && !roomy);
   // SP and MG ask the Monitor for nothing until its tab is on screen (or a link names a crop).
-  const openCropMap = cropMap.open;
+  const { open: openCropMap, pick: cropPick, active: cropOn } = cropMap;
   useEffect(() => {
-    if (desktop && !panelFolded && !brazil && panelTab === 'monitor') openCropMap();
-  }, [desktop, panelFolded, brazil, panelTab, openCropMap]);
+    if (desktop && !panelFolded && !monitorOnly && panelTab === 'monitor') openCropMap();
+  }, [desktop, panelFolded, monitorOnly, panelTab, openCropMap]);
   // The bivariate analysis painting the map, if any (?a=<id>). Any other map
   // choice (metric, mode, theme, filter) ends it: the two never mix.
   const [activeAnalysis, setActiveAnalysis] = useState<MapAnalysisRef | null>(urlAnalysisRef);
@@ -682,7 +700,7 @@ export default function MapComponent({
   const isTypologyMode = colorMode === 'tipologia' || colorMode === 'regime';
   const isCnMode = colorMode === 'cn_profile';
   const { typologyMap, isLoading: typologyLoading } =
-    useTypologyProfiles(hasBetaAccess && (isTypologyMode || isCnMode) && !brazil);
+    useTypologyProfiles(hasBetaAccess && (isTypologyMode || isCnMode) && !monitorOnly);
 
   // SP only — MG rows carry a null cn_harm and are simply absent here, which the
   // layer paints as no-data rather than as a value.
@@ -735,7 +753,7 @@ export default function MapComponent({
   const [activeTool, setActiveTool] = useState<MapToolId | null>(
     // Brazil has no tools (they read the CP2B collection): a scope=br link that names one opens without it,
     // and the tool-URL effect then drops its parameters.
-    initialScope === SCOPE_BRAZIL
+    openedOnMonitor
       ? null
       : isMapToolAvailable(initialTools.tool)
       ? initialTools.tool
@@ -747,7 +765,7 @@ export default function MapComponent({
   // Potencial or the Monitor had on it; their choices wait in the state below and come back after.
   const gatherOpen = activeTool === 'gather';
   // Phones keep Reunir's own window and colours; the ranking is a tab of their bottom bar.
-  const biomethaneView = !brazil && (rankingOn || (desktop && gatherOpen));
+  const biomethaneView = !monitorOnly && (rankingOn || (desktop && gatherOpen));
   const measure: RankingMeasure = gatherOpen && desktop ? 'total' : rankBy;
   const ranked = useMemo(
     () => (biomethaneView && data ? rankMunicipalities(data.features, scope, measure, mapScenario) : NO_ROWS),
@@ -762,14 +780,14 @@ export default function MapComponent({
   const visualizationMode: VisualizationMode = measured ? 'choropleth' : vizPick;
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const want = { view: rankingOn && !brazil ? 'municipalities' : null, by: rankingOn && !brazil && rankBy !== 'total' ? rankBy : null };
+    const want = { view: rankingOn && !monitorOnly ? 'municipalities' : null, by: rankingOn && !monitorOnly && rankBy !== 'total' ? rankBy : null };
     if (params.get('view') === want.view && params.get('by') === want.by) return;
     for (const [key, value] of Object.entries(want)) {
       if (value) params.set(key, value);
       else params.delete(key);
     }
     window.history.replaceState(null, '', `${window.location.pathname}?${params.toString()}`);
-  }, [rankingOn, rankBy, brazil]);
+  }, [rankingOn, rankBy, monitorOnly]);
   // ── The picked place ─────────────────────────────────────────────────────
   // One slot at the map's top right (a sheet on phones): a pick opens the
   // short card, and the card opens the full profile in its place. A click on
@@ -777,7 +795,7 @@ export default function MapComponent({
   // clears the pick, so the slot never holds two things.
   const [placeView, setPlaceView] = useState<'card' | 'profile'>('card');
   // In Brazil the pick is the Monitor's `area`; in SP and MG it is the CP2B feature (`m`).
-  const pickedCode = brazil
+  const pickedCode = monitorOnly
     ? bz.selectedCode
     : selectedMunicipality?.properties?.ibge_code != null ? String(selectedMunicipality.properties.ibge_code) : null;
   // The view follows the pick during render, not in an effect (React's advice for state that follows other state).
@@ -863,8 +881,8 @@ export default function MapComponent({
   const crossOn = activeTool === 'cross';
   const activeRegistryId = activeAnalysis && isRegistryRef(activeAnalysis) ? registryId(activeAnalysis) : null;
   // Asked for only where they can show: Cruzar, the panel (flag on), or a link.
-  const registryList = useRegistryAnalyses((crossOn || MAP_ANALYSES_ENABLED || activeRegistryId !== null) && !brazil);
-  const registryDetail = useRegistryAnalysis(activeRegistryId, activeRegistryId !== null && !brazil);
+  const registryList = useRegistryAnalyses((crossOn || MAP_ANALYSES_ENABLED || activeRegistryId !== null) && !monitorOnly);
+  const registryDetail = useRegistryAnalysis(activeRegistryId, activeRegistryId !== null && !monitorOnly);
   // The API's 404 (or a list without it) reads the same as a malformed link.
   const registryHidden = activeRegistryId !== null && (
     (registryDetail.isSuccess && registryDetail.data === null)
@@ -995,26 +1013,75 @@ export default function MapComponent({
     window.history.replaceState(null, '', `${window.location.pathname}?${params.toString()}`);
   }, []);
 
-  const handleScopeChange = useCallback((next: MapScope) => {
+  // One way to select a municipality, whether by a click, the search or the URL:
+  // the profile opens, the outline follows, and the URL keeps it (?m=<ibge>).
+  const selectMunicipality = useCallback((feature: MunicipalityFeature | null, frame = false) => {
+    setSelectedMunicipality(feature);
+    if (feature && frame) setFitKey((k) => k + 1);
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const code = feature?.properties?.ibge_code;
+    if (code != null && code !== '') params.set('m', String(code)); else params.delete('m');
+    params.delete('q');
+    window.history.replaceState(null, '', `${window.location.pathname}?${params.toString()}`);
+  }, []);
+
+  // Phones: opening the ranking ends the analysis and the colour mode on the map; leaving it brings them back.
+  const beforeRanking = useRef<{ analysis: MapAnalysisRef | null; colorMode: ColorMode } | null>(null);
+
+  const { update: updateBrazil, selectedArea: brazilPicked } = bz;
+  /** Another place, or the same one asked for whole. `pick`: a municipality to open there; without it, the one picked now goes along. */
+  const handleScopeChange = useCallback((next: MapScope, pick?: string) => {
+    if (next === scope && !pick) {
+      // "Estado inteiro", or a place chosen again: the place itself, with no municipality picked in it.
+      if (monitorOnly) updateBrazil({ area: null });
+      else if (activeTool === 'cross') setCrossPick(null);
+      else selectMunicipality(null);
+      return;
+    }
+    const toMonitor = !hasBiogas(next);
     const nextResidues = sanitizeResiduesForScope(next, residuesPick);
-    // Brazil has no tools (they read the CP2B collection): the open one closes.
-    if (next === SCOPE_BRAZIL && activeTool) closeTool();
-    // Brasil has no potential of its own: the Monitor is what it paints.
-    if (next === SCOPE_BRAZIL) setPanelTab((tab) => (tab === 'potential' ? 'monitor' : tab));
-    // The co-digestion cluster panel is SP data: it does not stay over the Brazil map.
-    if (next === SCOPE_BRAZIL) { setShowClusterPanel(false); setSelectedClusterId(null); }
-    // The picked municipality goes along when it exists where the reader goes:
-    // SP or MG into Brasil (Brasil switches to municipalities, as a search pick
-    // does), and Brasil back into the state that holds it. SP and MG hold none
-    // of each other's, so between them the pick ends.
-    const carried =
-      scope === SCOPE_BRAZIL
-        ? bz.selectedArea?.level === 'municipality' ? bz.selectedArea.code : null
-        : selectedMunicipality?.properties?.ibge_code != null ? String(selectedMunicipality.properties.ibge_code) : null;
-    pendingPick.current = next !== SCOPE_BRAZIL && carried?.startsWith(next) ? carried : null;
-    if (next === SCOPE_BRAZIL && carried) bz.update({ level: 'municipality', area: carried });
+    // The tools read the CP2B collection: the open one closes where there is none, and a searched municipality takes its place.
+    if (activeTool && (toMonitor || pick)) closeTool();
+    if (next === SCOPE_BRAZIL) {
+      // Brasil has no potential of its own: the Monitor is what it paints.
+      setPanelTab((tab) => (tab === 'potential' ? 'monitor' : tab));
+    } else if (toMonitor) {
+      // A state or region without a calculation opens on what it has.
+      setPanelTab((tab) => (tab === 'layers' || tab === 'sources' ? tab : 'monitor'));
+      setRankingOn(false);
+    }
+    // The phones' ranking ends where there is none. What it had put aside is kept in memory, not in this
+    // place's link: São Paulo or Minas Gerais shows it again on the way back.
+    if (toMonitor && !desktop && rankingOn) {
+      const before = beforeRanking.current;
+      beforeRanking.current = null;
+      setRankingOn(false);
+      setPanelTab('monitor');
+      if (before) {
+        setColorMode(before.colorMode);
+        if (before.analysis && !activeAnalysis) setActiveAnalysis(before.analysis);
+      }
+    }
+    // The co-digestion cluster panel is SP data: it does not stay over the Monitor's map.
+    if (toMonitor) { setShowClusterPanel(false); setSelectedClusterId(null); }
+    // The picked municipality goes along when the next place holds it (Brasil switches to
+    // municipalities to show it). SP and MG hold none of each other's, so between them the pick ends.
+    const now = monitorOnly
+      ? brazilPicked?.level === 'municipality' ? brazilPicked.code : null
+      : selectedMunicipality?.properties?.ibge_code != null ? String(selectedMunicipality.properties.ibge_code) : null;
+    const carried = pick ?? (now !== null && inScope(next, now) ? now : null);
+    pendingPick.current = toMonitor ? null : carried;
+    if (toMonitor) {
+      // The crop on the map goes along too; the place shows its largest one if it has none of it.
+      const { crop, qty, year, satellite } = cropPick;
+      const painted = !monitorOnly && cropOn && crop
+        ? { crop, qty, source: satellite ? ('mapbiomas' as const) : ('pam' as const), ...(year === null ? {} : { year }) }
+        : {};
+      updateBrazil({ ...painted, area: carried, ...(next === SCOPE_BRAZIL && carried ? { level: 'municipality' as const } : {}) });
+    }
     // Projeto stays open into São Paulo or Minas Gerais, so its tool opens with it.
-    if (next !== SCOPE_BRAZIL && desktop && panelTab === 'project') setActiveTool('gather');
+    if (!toMonitor && !pick && desktop && panelTab === 'project') setActiveTool('gather');
     setScope(next);
     setSelectedMunicipality(null);
     setHoveredMunicipality(null);
@@ -1025,18 +1092,20 @@ export default function MapComponent({
       if (MONITOR_ENABLED) params.set('scope', scopeParamValue(next));
       else if (next === SAO_PAULO_UF) params.delete('scope');
       else params.set('scope', next);
-      // Each scope's view stays in memory for a way back, but only the shown scope's
-      // parameters stay in the link: a Brazil link carries no CP2B view (mode, r, type,
+      // Each view stays in memory for a way back, but only the shown one's
+      // parameters stay in the link: a Monitor link carries no CP2B view (mode, r, type,
       // metric, a, tool, q), and an SP or MG link no Monitor view, so the two never mix.
       params.delete('m');
-      if (next === SCOPE_BRAZIL) {
+      if (toMonitor) {
         CP2B_LINK_PARAMS.forEach((key) => params.delete(key));
+        // The rest of the view follows when the place has loaded; a reload before that keeps the city.
+        if (carried) params.set('area', carried); else params.delete('area');
       } else {
         MONITOR_PARAMS.forEach((key) => params.delete(key));
         params.delete('q');
-        // Back from Brazil, the link lost the CP2B view on the way in: it is written again
+        // Back from the Monitor's map, the link lost the CP2B view on the way in: it is written again
         // from memory. Between SP and MG the link still has it and keeps it.
-        if (scope === SCOPE_BRAZIL) {
+        if (monitorOnly) {
           params.set('mode', vizPick);
           if (typePick !== 'total') params.set('type', typePick);
           if (metricPick !== 'biomass_tons') params.set('metric', metricPick);
@@ -1048,7 +1117,7 @@ export default function MapComponent({
       }
       window.history.replaceState(null, '', `${window.location.pathname}?${params.toString()}`);
     }
-  }, [residuesPick, activeTool, closeTool, setScope, scope, vizPick, typePick, metricPick, activeAnalysis, bz, selectedMunicipality, desktop, panelTab]);
+  }, [residuesPick, activeTool, closeTool, setScope, scope, monitorOnly, vizPick, typePick, metricPick, activeAnalysis, updateBrazil, brazilPicked, cropPick, cropOn, selectedMunicipality, selectMunicipality, desktop, panelTab, rankingOn]);
 
   const handleVisualizationModeChange = (mode: VisualizationMode) => {
     setVisualizationMode(mode);
@@ -1102,19 +1171,6 @@ export default function MapComponent({
   };
 
   // ── Municipality interaction callbacks (Phase 2) ──────────────────────────
-  // One way to select a municipality, whether by a click, the search or the URL:
-  // the profile opens, the outline follows, and the URL keeps it (?m=<ibge>).
-  const selectMunicipality = useCallback((feature: MunicipalityFeature | null, frame = false) => {
-    setSelectedMunicipality(feature);
-    if (feature && frame) setFitKey((k) => k + 1);
-    if (typeof window === 'undefined') return;
-    const params = new URLSearchParams(window.location.search);
-    const code = feature?.properties?.ibge_code;
-    if (code != null && code !== '') params.set('m', String(code)); else params.delete('m');
-    params.delete('q');
-    window.history.replaceState(null, '', `${window.location.pathname}?${params.toString()}`);
-  }, []);
-
   // A pick the reader made: the card opens and its heading takes focus once it
   // is drawn (the effect below). A pick from a list inside the profile stays there.
   const pickByReader = useCallback((feature: MunicipalityFeature, frame = false, view: 'card' | 'profile' = 'card') => {
@@ -1145,7 +1201,6 @@ export default function MapComponent({
   // full panel), with the same rules as SP's: the card opens, focus
   // goes to its heading, and the map's own click on the same DOM event is not
   // "outside".
-  const updateBrazil = bz.update;
   const pickBrazil = useCallback((code: string, domEvent?: Event, patch?: { level: 'municipality' }, view: 'card' | 'profile' = 'card') => {
     lastUnitEvent.current = domEvent ?? null;
     revealProfile.current = true;
@@ -1155,10 +1210,10 @@ export default function MapComponent({
 
   // Closing the place gives the focus back to the map, not to the page's top.
   const closePlace = useCallback(() => {
-    if (brazil) updateBrazil({ area: null });
+    if (monitorOnly) updateBrazil({ area: null });
     else selectMunicipality(null);
     document.querySelector<HTMLElement>('.pilar-primary-map .leaflet-container')?.focus({ preventScroll: true });
-  }, [brazil, updateBrazil, selectMunicipality]);
+  }, [monitorOnly, updateBrazil, selectMunicipality]);
 
   // With a tool open, a click on a municipality goes to the tool, never to the
   // profile.
@@ -1211,7 +1266,7 @@ export default function MapComponent({
       if (gatherOn && (!gatherAt || tab === 'potential' || tab === 'monitor' || tab === 'municipalities')) closeTool();
     };
     if (tab === 'project') {
-      if (!brazil && !gatherOn) selectTool('gather');
+      if (!monitorOnly && !gatherOn) selectTool('gather');
     } else if (tab === 'municipalities') {
       if (activeTool && !compareBrief) closeTool();
       setRankingOn(true);
@@ -1230,8 +1285,6 @@ export default function MapComponent({
     }
   };
 
-  // Phones: opening the ranking ends the analysis and the colour mode on the map; leaving it brings them back.
-  const beforeRanking = useRef<{ analysis: MapAnalysisRef | null; colorMode: ColorMode } | null>(null);
   const openPhoneRanking = () => {
     beforeRanking.current = { analysis: activeAnalysis, colorMode };
     openTab('municipalities');
@@ -1286,9 +1339,12 @@ export default function MapComponent({
       // "/" goes to the map's own search, the only one on this page.
       if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey) {
         const search = document.querySelector<HTMLInputElement>('[data-tour="map-search"] input');
-        if (!search) return;
+        // On phones the search is inside the place sheet, behind its button.
+        const sheet = search ? null : document.querySelector<HTMLButtonElement>('[data-tour="map-search"] button');
+        if (!search && !sheet) return;
         e.preventDefault();
-        search.focus();
+        search?.focus();
+        sheet?.click();
         return;
       }
       if (e.key === 'e' || e.key === 'E') {
@@ -1526,7 +1582,7 @@ export default function MapComponent({
   const compareAllowed = compareOn && toolAccess === 'allowed';
   // Compare reads the pipelines and plants too (a public endpoint) and the land
   // cover (signed-in only).
-  const siting = useSitingIndicators((Boolean(analysisDef?.needsSiting) || compareAllowed || biomethaneView) && !brazil);
+  const siting = useSitingIndicators((Boolean(analysisDef?.needsSiting) || compareAllowed || biomethaneView) && !monitorOnly);
   const compareLandCover = useMunicipalityLandCover(LATEST_LAND_COVER_YEAR, compareAllowed && !compareBrief);
   const compareDistanceKm = useMemo(() => {
     if (comparePair.length < 2 || !data) return null;
@@ -1576,24 +1632,41 @@ export default function MapComponent({
   const changed = monitorYears.changed;
   const spPaint = measured ? undefined : feed.active ? feed.data : cropMap.active ? cropMap.values.data : undefined;
   const cropFill = useMemo(() => {
-    if (brazil || !spPaint) return null;
+    if (monitorOnly || !spPaint) return null;
     const fill = changed ? changeFillFor(changed) : cropFillFor(spPaint, cropColors);
     if (!fill) return null;
     const prefix = scope === '31' ? '31' : '35';
     return (code: string) => (code.startsWith(prefix) ? fill(code) : undefined);
-  }, [brazil, spPaint, cropColors, scope, changed]);
+  }, [monitorOnly, spPaint, cropColors, scope, changed]);
   // Brasil: the bbp layer painted with the same colours, by the feedstock when one is picked.
   const brazilPaint = feed.active ? feed.data : bz.values.data;
   const brazilFill = useMemo(
-    () => (!brazil ? undefined : changed ? changeFillFor(changed) : cropFillFor(brazilPaint, cropColors) ?? undefined),
-    [brazil, brazilPaint, cropColors, changed],
+    () => (!monitorOnly ? undefined : changed ? changeFillFor(changed) : cropFillFor(brazilPaint, cropColors) ?? undefined),
+    [monitorOnly, brazilPaint, cropColors, changed],
   );
   // The feedstock is served per municipality: Brasil shows it at that level.
   const updateBrazilView = bz.update;
   const brazilLevel = bz.state.level;
   useEffect(() => {
-    if (brazil && feed.active && brazilLevel !== 'municipality') updateBrazilView({ level: 'municipality' });
-  }, [brazil, feed.active, brazilLevel, updateBrazilView]);
+    if (country && feed.active && brazilLevel !== 'municipality') updateBrazilView({ level: 'municipality' });
+  }, [country, feed.active, brazilLevel, updateBrazilView]);
+  // A state's or region's outline, for the layers whose features do not say which state they are in.
+  const outlines = bz.states.data;
+  const within = useMemo(
+    () => (country || !monitorOnly || !outlines ? undefined : { ufs: statesOf(scope).map((s) => s.sigla), outlines: outlines.features.map((f) => f.geometry as Geometry) }),
+    [country, monitorOnly, outlines, scope],
+  );
+  // The municipalities the map already has, for the search when the national list is not to be had.
+  const brazilUnits = bz.unitsByCode;
+  const knownMunicipalities = useMemo(
+    () =>
+      data
+        ? data.features
+            .filter((f) => isPublicMapMunicipality(f.properties?.ibge_code))
+            .map((f) => ({ code: String(f.properties.ibge_code), name: f.properties.name }))
+        : [...brazilUnits.values()].flatMap((unit) => (unit.level === 'municipality' && unit.name ? [{ code: unit.code, name: unit.name }] : [])),
+    [data, brazilUnits],
+  );
   const tMonitor = useTranslations('monitor');
   const cropTitle = (pick: CropPick) =>
     pick.crop
@@ -1630,7 +1703,7 @@ export default function MapComponent({
   const pickFeed = (patch: Partial<FeedstockPick>) => {
     setPlaying(false);
     if (activeAnalysis) handleAnalysisChange(null);
-    if (!brazil) toChoropleth();
+    if (!monitorOnly) toChoropleth();
     if (patch.variable) clearCropOnly();
     feed.set(patch);
   };
@@ -1721,7 +1794,7 @@ export default function MapComponent({
   // The sites and the routes need an approved sign-in. The choropleth stays,
   // quieter, so the roads read over it.
   const truckAllowed = truckOn && toolAccess === 'allowed';
-  const truckSites = useTruckSites(truckAllowed && !brazil);
+  const truckSites = useTruckSites(truckAllowed && !monitorOnly);
   const truckReach = useTruckReach(truckSite, truckAllowed);
   const truckSiteList = truckAllowed && truckSites.data?.available ? truckSites.data.sites : NO_TRUCK_SITES;
   const truckData = truckAllowed && isTruckReachData(truckReach.data) && truckReach.data.site.site_id === truckSite
@@ -1791,7 +1864,7 @@ export default function MapComponent({
   // refetch, so the map stays mounted (view, tools and selection intact).
   // A map opened in Brazil stays mounted when SP's collection loads for the
   // first time (a status line says so instead).
-  if (loading && !openedInBrazil) return <MapLoadingSkeleton />;
+  if (loading && !openedOnMonitor) return <MapLoadingSkeleton />;
 
   // Data problems no longer blank the whole page: the base map (OSM tiles,
   // independent of our backend) always renders, with an alert banner floating
@@ -1836,15 +1909,14 @@ export default function MapComponent({
       </p>
     </div>
   ));
-  // The search finds every municipality of the state, not only those the
-  // filters left painted: a city without the selected residue still exists,
-  // and picking it outlines it and opens its profile all the same.
-  const searchFeatures = (scaledData ?? data)?.features.filter((f) => {
-    const code = f.properties?.ibge_code;
-    return isPublicMapMunicipality(code) && (scope === SCOPE_BRAZIL || ufOf(code) === scope);
-  }) ?? [];
   const activeScopeTotal = isMgScope ? MG_MUNICIPALITY_COUNT : SP_MUNICIPALITY_COUNT;
-  const activeStateName = getState(scope)?.nome ?? 'São Paulo'; // i18n-exempt: proper noun
+  const placeName = country ? t('place.country') : isRegion(scope) ? t(`place.regions.${scope}`) : getState(scope)?.nome ?? 'São Paulo'; // i18n-exempt: proper noun
+
+  /** What the biogas tabs say in a state or region whose calculation is still to come. */
+  const pending = (onMonitor: () => void) => (monitorOnly && !country ? <NotCalculated scope={scope} onMonitor={onMonitor} /> : undefined);
+  const missingCrops = monitorOnly && !country
+    ? { codes: bz.missingCrops, why: isRegion(scope) ? t('panel.none_in_region') : t('panel.none_in', { uf: place ?? '' }) }
+    : undefined;
 
   const activeBasemap = BASEMAPS[basemap];
 
@@ -1917,7 +1989,7 @@ export default function MapComponent({
   // Built only while a crop is painted and a municipality picked (no hook here:
   // this part of the render runs after the loading returns).
   const cropUnits = new Map<string, AreaProps>();
-  if (!brazil && (cropMap.active || feed.active) && pickedCode) {
+  if (!monitorOnly && (cropMap.active || feed.active) && pickedCode) {
     (data?.features ?? []).forEach((feature) => {
       const code = feature.properties?.ibge_code;
       if (code == null || code === '') return;
@@ -1931,7 +2003,7 @@ export default function MapComponent({
       });
     });
   }
-  const cropArea = pickedCode && !brazil && !measured && (cropMap.active || feed.active) ? cropUnits.get(pickedCode) : undefined;
+  const cropArea = pickedCode && !monitorOnly && !measured && (cropMap.active || feed.active) ? cropUnits.get(pickedCode) : undefined;
   const pickCropUnit = (code: string) => {
     const feature = data?.features.find((f) => String(f.properties?.ibge_code) === code);
     if (feature) pickByReader(feature as MunicipalityFeature, true, 'profile');
@@ -2006,19 +2078,21 @@ export default function MapComponent({
     const shownCrop = shown && 'crop' in shown ? shown : undefined;
     const shownFeed = shown && 'variable' in shown ? shown : undefined;
     const actions = { onOpenProfile: () => showPlaceView('profile'), onClose: closePlace, sheet };
-    const area = brazil ? shownBrazilArea : cropArea;
+    const area = monitorOnly ? shownBrazilArea : cropArea;
     if (area && feed.active && feed.pick.variable) {
       return (
         <FeedstockResult
           variable={feed.pick.variable}
           data={shownFeed}
-          area={brazil ? { ...area, name: bz.areaName(area, area.code) } : area}
-          unitsByCode={brazil ? bz.unitsByCode : cropUnits}
+          area={monitorOnly ? { ...area, name: bz.areaName(area, area.code) } : area}
+          unitsByCode={monitorOnly ? bz.unitsByCode : cropUnits}
           {...actions}
         />
       );
     }
-    if (brazil) {
+    if (monitorOnly) {
+      // A state clicked on the country's map can be opened as a place of its own.
+      const stateOfUnit = country && area?.level === 'uf' ? BRAZIL_STATES.find((s) => s.sigla === area.code)?.code : undefined;
       return area && bz.release !== null ? (
         <CropResult
           release={bz.release}
@@ -2029,6 +2103,7 @@ export default function MapComponent({
           failed={Boolean(bz.values.error)}
           unitsByCode={bz.unitsByCode}
           preliminaryYears={bz.preliminaryYears}
+          onSeeState={stateOfUnit ? () => handleScopeChange(stateOfUnit) : undefined}
           {...actions}
         />
       ) : null;
@@ -2088,9 +2163,10 @@ export default function MapComponent({
   const feedBinding = { pick: feed.active ? feed.pick : { variable: null, year: null }, years: feed.years, off: feed.off, onChange: pickFeed };
   // The Biomass Monitor's controls, bound to the scope's view: Brasil's (bz, always a crop) or SP/MG's
   // (cropMap, a crop or none).
-  const barBinding = brazil
+  const barBinding = monitorOnly
     ? {
         crops: bz.crops.data?.crops ?? [],
+        missingCrops,
         pick: { crop: bz.state.crop, qty: bz.state.qty, year: bz.state.year, satellite: bz.state.source === 'mapbiomas' } as CropPick,
         hasSatellite: bz.hasSatellite,
         years: bz.years,
@@ -2142,7 +2218,7 @@ export default function MapComponent({
         map={feed.data}
         colors={cropColors}
         title={feedTitle({ ...feed.pick, year: feed.data.year })}
-        scopeLabel={tMonitor('levels_long.brazil')}
+        scopeLabel={country ? tMonitor('levels_long.brazil') : placeName}
         noValueLabel={tBar('no_data')}
       />
     ) : bz.values.data && !bz.values.data.unavailable ? (
@@ -2150,7 +2226,7 @@ export default function MapComponent({
         map={bz.values.data}
         colors={cropColors}
         title={cropTitle({ crop: bz.values.data.crop, qty: bz.values.data.metric, year: bz.values.data.year, satellite: false })}
-        scopeLabel={tMonitor('levels_long.brazil')}
+        scopeLabel={country ? tMonitor('levels_long.brazil') : placeName}
       />
     ) : (
       <BbpLegend
@@ -2164,58 +2240,69 @@ export default function MapComponent({
     ));
   const spCropLegend =
     cropFill && changeLegend ? changeLegend : cropFill && feed.active && feed.data ? (
-      <CropLegend map={feed.data} colors={cropColors} title={feedTitle({ ...feed.pick, year: feed.data.year })} scopeLabel={activeStateName} noValueLabel={tBar('no_data')} />
+      <CropLegend map={feed.data} colors={cropColors} title={feedTitle({ ...feed.pick, year: feed.data.year })} scopeLabel={placeName} noValueLabel={tBar('no_data')} />
     ) : cropFill && cropMap.values.data ? (
-      <CropLegend map={cropMap.values.data} colors={cropColors} title={cropTitle({ ...cropMap.pick, crop: cropMap.values.data.crop, qty: cropMap.values.data.metric, year: cropMap.values.data.year })} scopeLabel={activeStateName} />
+      <CropLegend map={cropMap.values.data} colors={cropColors} title={cropTitle({ ...cropMap.pick, crop: cropMap.values.data.crop, qty: cropMap.values.data.metric, year: cropMap.values.data.year })} scopeLabel={placeName} />
     ) : null;
 
-  // The municipality search: in the header's bar from md up, first in the row over the map on phones. Brazil: the Monitor's, over the bbp municipal names.
-  const searchBox = brazil ? (
-    <MunicipalitySearch variant={desktop ? 'bar' : 'row'} areas={bz.searchAreas} onPick={(code) => pickBrazil(code, undefined, { level: 'municipality' })} />
-  ) : (
-    <MapMunicipalitySearch
-      bar={desktop}
-      features={searchFeatures}
-      selected={highlighted}
-      onSelect={(feature) => {
-        // With Compare open the search fills A or B, as a click does.
-        if (compareOn) {
-          if (toolAccess === 'allowed' && feature?.properties?.ibge_code != null) searchCompare(String(feature.properties.ibge_code));
-          return;
+  // A municipality from the place control. In the state on screen it goes to the open tool, as a click
+  // does; anywhere else the map goes to its state, where it opens.
+  const openMunicipality = (code: string) => {
+    const uf = ufOf(code);
+    if (uf !== scope) {
+      revealProfile.current = true;
+      setPlaceView('card');
+      handleScopeChange(uf, code);
+      return;
+    }
+    if (monitorOnly) { pickBrazil(code); return; }
+    const feature = featureOf(code) as MunicipalityFeature | undefined;
+    if (!feature) {
+      // The collection is still on its way: opened when it is in.
+      if (!data) pendingPick.current = code;
+      return;
+    }
+    switch (activeTool) {
+      case 'compare':
+        if (toolAccess === 'allowed') searchCompare(code);
+        return;
+      case 'gather': {
+        // The plant goes to the municipality's centre.
+        const centre = centroidOf(feature);
+        if (toolAccess === 'allowed' && centre) {
+          setGatherHub(null);
+          setGatherPoint({ lat: centre.lat, lng: centre.lng });
         }
-        // With Gather open it puts the plant at the municipality's centre.
-        if (gatherOn) {
-          const centre = feature ? centroidOf(feature) : null;
-          if (toolAccess === 'allowed' && centre) {
-            setGatherHub(null);
-            setGatherPoint({ lat: centre.lat, lng: centre.lng });
-          }
-          return;
-        }
-        // With Find similar open it picks the municipality, as a click does.
-        if (similarOn) {
-          if (toolAccess === 'allowed' && feature?.properties?.ibge_code != null) pickSimilar(String(feature.properties.ibge_code));
-          return;
-        }
-        // With Cruzar open it marks the municipality's cell, and the map
-        // outlines it and goes there, as for a profile picked by search.
-        if (crossOn) {
-          if (feature?.properties?.ibge_code != null) {
-            setCrossPick(String(feature.properties.ibge_code));
-            setFitKey((k) => k + 1);
-          }
-          return;
-        }
-        // Picking a municipality opens its profile, which takes the
-        // place of the open tool's window.
+        return;
+      }
+      case 'similar':
+        if (toolAccess === 'allowed') pickSimilar(code);
+        return;
+      case 'cross':
+        // Its cell is marked, and the map outlines it and goes there.
+        setCrossPick(code);
+        setFitKey((k) => k + 1);
+        return;
+      default:
         if (activeTool) closeTool();
-        if (feature) pickByReader(feature, true);
-        else selectMunicipality(null);
-      }}
-      onClear={() => (crossOn ? setCrossPick(null) : selectMunicipality(null))}
-    />
-  );
-
+        pickByReader(feature, true);
+    }
+  };
+  const pickedUnit = monitorOnly
+    ? brazilArea?.level === 'municipality' ? { code: brazilArea.code, name: bz.areaName(brazilArea, brazilArea.code) } : null
+    : highlighted ? { code: String(highlighted.properties.ibge_code), name: highlighted.properties.name } : null;
+  const placeControl = {
+    scope,
+    picked: pickedUnit,
+    monitor: MONITOR_ENABLED,
+    fallback: knownMunicipalities,
+    onScope: (next: MapScope) => handleScopeChange(next),
+    onMunicipality: openMunicipality,
+    onClear: () => {
+      if (crossOn) setCrossPick(null);
+      else if (pickedCode !== null) closePlace();
+    },
+  };
   // ── The legends ─────────────────────────────────────────────────────────
   /* Typology / regime legend — BETA. Counts come from the rows actually
             painted, not from a hardcoded list and not from the whole table: the
@@ -2224,7 +2311,7 @@ export default function MapComponent({
             the same disagreement one scope down — SP showed "Pecuário 599" over
             a map that is overwhelmingly sugarcane (SP's real split is 354
             cana / 77 pecuário). Click a class to isolate it. */
-  const typologyLegend = !brazil && isTypologyMode && !fillHiddenByTool && Object.keys(typologyMap).length > 0 && (() => {
+  const typologyLegend = !monitorOnly && isTypologyMode && !fillHiddenByTool && Object.keys(typologyMap).length > 0 && (() => {
           const isTip = colorMode === 'tipologia';
           const order = isTip ? TIPOLOGIA_ORDER : REGIME_ORDER;
           const colors: Record<string, string> = isTip ? TIPOLOGIA_COLORS : REGIME_COLORS;
@@ -2279,7 +2366,7 @@ export default function MapComponent({
           );
         })();
   // C/N profile: shown when the cn_profile colour mode is active.
-  const cnLegend = !brazil && colorMode === 'cn_profile' && (
+  const cnLegend = !monitorOnly && colorMode === 'cn_profile' && (
           <div className="bg-paper px-3 py-2 map-card rounded-xl border border-line text-xs">
             <p className="font-semibold text-gray-700 mb-1.5">{t('cnLegend.title')}</p>
             {CN_LEGEND_ROWS.map(({ color, labelKey }) => (
@@ -2294,18 +2381,18 @@ export default function MapComponent({
         );
   // With Cruzar open to an approved account the reading sits in its window
   // instead; anyone else sees the window's gate, so the map keeps its key.
-  const analysisLegend = !brazil && showMunicipalityFill && analysisView && !(crossOn && (registryShown || toolAccess === 'allowed')) && visualizationMode === 'choropleth' && (
+  const analysisLegend = !monitorOnly && showMunicipalityFill && analysisView && !(crossOn && (registryShown || toolAccess === 'allowed')) && visualizationMode === 'choropleth' && (
             <BivariateLegend
               view={analysisView}
               result={analysisResult}
               loading={analysisWaiting && !analysisFailed}
               failed={analysisFailed}
               palette={daltonic ? 'cvd' : 'default'}
-              stateLabel={activeStateName}
+              stateLabel={placeName}
               onClose={() => handleAnalysisChange(null)}
             />
         );
-  const scaleLegend = spCropLegend ?? (<MapLegend displayMetric={displayMetric} daltonic={daltonic} showNationalBeta={showNationalBeta} scenario={mapScenario} scaleBreaks={scaleBreaks} scopeLabel={activeStateName} betaScope={isMgScope} perYear={measured} />);
+  const scaleLegend = spCropLegend ?? (<MapLegend displayMetric={displayMetric} daltonic={daltonic} showNationalBeta={showNationalBeta} scenario={mapScenario} scaleBreaks={scaleBreaks} scopeLabel={placeName} betaScope={isMgScope} perYear={measured} />);
   // The phones' legend button wears the colours it opens.
   const chipRamp = changed
     ? `linear-gradient(to right, ${Object.values(CHANGE_COLORS).reverse().join(',')})`
@@ -2323,18 +2410,19 @@ export default function MapComponent({
             />
   );
   // Every layer drawn with a symbol, so the legend explains all of them and only them.
-  const shownLayerIds = visibleLayerIds.filter((id) => !brazil || BRAZIL_LAYER_IDS.has(id));
+  const shownLayerIds = visibleLayerIds.filter((id) => !monitorOnly || BRAZIL_LAYER_IDS.has(id));
   const keyedLayerIds = shownLayerIds.filter(hasSymbolKey);
-  const paintsScale = !brazil && showMunicipalityFill && !analysisShown && visualizationMode !== 'clusters';
+  const shownNational = NATIONAL_INFRA_LAYERS.filter(({ id }) => BRAZIL_LAYER_IDS.has(id) && visibleLayerIds.includes(id));
+  const paintsScale = !monitorOnly && showMunicipalityFill && !analysisShown && visualizationMode !== 'clusters';
   // From md up they stack in one place: the painted scale first, then what is drawn over it.
-  const mainLegend = brazil
+  const mainLegend = monitorOnly
     ? brazilLegend
     : analysisLegend || (paintsScale ? (visualizationMode !== 'choropleth' ? magnitudeLegend : colorMode === 'biogas' ? scaleLegend : null) : null);
-  const hasLegend = Boolean(mainLegend || typologyLegend || cnLegend || keyedLayerIds.length > 0 || (showMapBiomasLegend && !brazil));
+  const hasLegend = Boolean(mainLegend || typologyLegend || cnLegend || keyedLayerIds.length > 0 || (showMapBiomasLegend && !monitorOnly));
   const legendSource = !measured && feed.active && feed.pick.variable
     ? tBar(`sources.${feedstockSource(feed.pick.variable)}`)
-    : brazil || spCropLegend
-      ? tBar((brazil ? bz.state.source : cropMap.pick.satellite ? 'mapbiomas' : 'pam') === 'mapbiomas' ? 'sources.mapbiomas' : 'source')
+    : monitorOnly || spCropLegend
+      ? tBar((monitorOnly ? bz.state.source : cropMap.pick.satellite ? 'mapbiomas' : 'pam') === 'mapbiomas' ? 'sources.mapbiomas' : 'source')
       : undefined;
   const legendDock = desktop && hasLegend ? (
     <MapLegendDock open={legendOpen} onOpenChange={setLegendOpen} source={mainLegend ? legendSource : undefined} sourceLayer={mainLegend && !analysisLegend ? 'municipalities' : undefined}>
@@ -2342,13 +2430,13 @@ export default function MapComponent({
       {typologyLegend}
       {cnLegend}
       {keyedLayerIds.length > 0 && <BiomassLayerLegend layerIds={keyedLayerIds} />}
-      {showMapBiomasLegend && !brazil && <MapBiomasLegend visible />}
+      {showMapBiomasLegend && !monitorOnly && <MapBiomasLegend visible />}
     </MapLegendDock>
   ) : null;
 
   // ── The docked panel (md up) ────────────────────────────────────────────
   // On phones the ribbon, the menu and the sheet hold the same controls.
-  const monitorPaints = brazil ? (feed.active ? feed.data : bz.values.data) : cropFill ? spPaint : undefined;
+  const monitorPaints = monitorOnly ? (feed.active ? feed.data : bz.values.data) : cropFill ? spPaint : undefined;
   const monitorOn: MonitorSource | null = !monitorPaints
     ? null
     : monitorPaints.source === 'mapbiomas'
@@ -2359,7 +2447,7 @@ export default function MapComponent({
     openTab('potential');
   };
   // The Monitor did not answer: said where its controls are, with a way to ask again.
-  const monitorError = feed.error ?? (brazil ? null : cropMap.error);
+  const monitorError = feed.error ?? (monitorOnly ? null : cropMap.error);
   // Cruzar is where a question is read: open it, then choose.
   const openQuestion = (ref: MapAnalysisRef | null) => {
     if (!crossOn) selectTool('cross');
@@ -2378,15 +2466,16 @@ export default function MapComponent({
       pickByReader(feature as MunicipalityFeature, true);
     },
     loading: !data || !rankingOn,
-    place: activeStateName,
-    national: brazil,
+    place: placeName,
+    national: monitorOnly,
     onJump: toSaoPaulo,
   };
   const dock = isMounted && desktop && (
     <DesktopLeftPanel
-      place={brazil ? 'Brasil' : activeStateName} // i18n-exempt: proper noun
+      place={placeName}
       level={feed.active ? 'municipality' : bz.state.level}
-      national={brazil}
+      national={monitorOnly}
+      pending={pending(() => openTab('monitor'))}
       tab={panelTab}
       onTabChange={openTab}
       folded={panelFolded}
@@ -2416,12 +2505,13 @@ export default function MapComponent({
         painting: cropFill
           ? { what: feed.active ? feedTitle(feed.pick) : cropTitle(cropMap.pick), onBack: clearCrop }
           : undefined,
-        onJump: brazil ? toSaoPaulo : undefined,
+        onJump: monitorOnly ? toSaoPaulo : undefined,
       }}
       monitor={MONITOR_ENABLED ? {
-        uf: scopeUf,
-        place: brazil ? 'Brasil' : activeStateName, // i18n-exempt: proper noun
+        uf: place,
+        place: placeName,
         crops: barBinding.crops,
+        missingCrops: missingCrops?.codes,
         pick: barBinding.pick,
         years: barBinding.years,
         preliminaryYears: barBinding.preliminaryYears,
@@ -2429,13 +2519,13 @@ export default function MapComponent({
         loading: barBinding.loading,
         onChange: barBinding.onChange,
         feed: feedBinding,
-        level: brazil ? { value: bz.state.level, onChange: (level) => bz.update({ level, area: null }) } : undefined,
-        prelim: brazil ? { on: bz.state.prelim, onToggle: () => bz.update({ prelim: !bz.state.prelim }) } : undefined,
-        empty: !brazil && (feed.active ? feed.data : cropMap.values.data)?.counts?.with_value === 0,
-        onBack: !brazil && (cropMap.active || feed.active) ? backToPotential : undefined,
+        level: country ? { value: bz.state.level, onChange: (level) => bz.update({ level, area: null }) } : undefined,
+        prelim: country ? { on: bz.state.prelim, onToggle: () => bz.update({ prelim: !bz.state.prelim }) } : undefined,
+        empty: !country && (feed.active ? feed.data : (monitorOnly ? bz : cropMap).values.data)?.counts?.with_value === 0,
+        onBack: !monitorOnly && (cropMap.active || feed.active) ? backToPotential : undefined,
         notice: (
           <>
-            {brazil && <BrazilNotice view={bz} />}
+            {monitorOnly && <BrazilNotice view={bz} />}
             {monitorError && <StateNote error={monitorError} onRetry={feed.error ? undefined : cropMap.retry} />}
           </>
         ),
@@ -2446,7 +2536,7 @@ export default function MapComponent({
       project={{
         ...plantChoices,
         access: toolAccess,
-        national: brazil,
+        national: monitorOnly,
         noBiomethane: gatherOn && Boolean(data) && !measured,
         place: gatherAt && gatherFeature ? `${gatherPlace}, ${ufAbbreviation(String(gatherFeature.properties.ibge_code)) ?? ''}` : null,
         radius: gatherRadius,
@@ -2458,16 +2548,17 @@ export default function MapComponent({
         onJump: toSaoPaulo,
       }}
       layers={{
-        layers: brazil ? brazilLayers : namedLayers,
+        layers: monitorOnly ? brazilLayers : namedLayers,
         onLayerToggle: handleLayerToggle,
-        scope: scopeUf ?? 'BR',
+        scope: place ?? SCOPE_BRAZIL,
         basemap,
         onBasemapChange: setBasemap,
         opacity,
         onOpacityChange: handleOpacityChange,
       }}
       analyses={{
-        uf: scopeUf,
+        uf: biogasUf,
+        elsewhere: monitorOnly && !country,
         tools: toolsOnOffer,
         activeTool,
         // Reunir's controls are Projeto's tab.
@@ -2477,10 +2568,10 @@ export default function MapComponent({
         registry: registryViews,
         colorMode,
         onColorMode: setColorMode,
-        onJump: brazil ? toSaoPaulo : undefined,
+        onJump: monitorOnly ? toSaoPaulo : undefined,
       }}
       sources={{
-        layerIds: namedLayers.filter((l) => !brazil || BRAZIL_LAYER_IDS.has(l.id)).map((l) => l.id),
+        layerIds: namedLayers.filter((l) => !monitorOnly || BRAZIL_LAYER_IDS.has(l.id)).map((l) => l.id),
         visibleLayerIds: shownLayerIds,
         potentialOn: paintsScale && !cropFill,
         monitorOn,
@@ -2488,16 +2579,6 @@ export default function MapComponent({
       }}
     />
   );
-  const scopeSwitcher = (
-    <ScopeSwitcher
-      scope={scope}
-      onScopeChange={handleScopeChange}
-      count={brazil || loading ? undefined : activeScopeCount}
-      brazilEnabled={MONITOR_ENABLED}
-      bar={desktop}
-    />
-  );
-
   return (
     <div className="flex w-full h-full">
       {/* ── The docked panel (md up): beside the map, never over it. The wrapper holds its space
@@ -2525,10 +2606,10 @@ export default function MapComponent({
       >
         {/* ── The picked place (md up): the short card, or the full profile in the same slot.
             Brazil: the picked unit, with the same rules. ── */}
-        {isMounted && placeOpen && (brazil ? brazilArea !== undefined : selectedMunicipality !== null) && (
+        {isMounted && placeOpen && (monitorOnly ? brazilArea !== undefined : selectedMunicipality !== null) && (
           placeView === 'card' ? placeCard(false) : (
             <MapInfoWindow>
-              {brazil
+              {monitorOnly
                 ? brazilPanel({ onMinimize: () => showPlaceView('card') })
                 : cropPanel({ onMinimize: () => showPlaceView('card') }) ?? (
                   <MunicipalityProfilePanel
@@ -2560,7 +2641,7 @@ export default function MapComponent({
           />
         )}
         {/* Projeto: the plant's answer. Closing takes the plant off the map; the tab waits for another click. */}
-        {isMounted && desktop && !brazil && gatherOn && gatherAt && gatherPlan && (
+        {isMounted && desktop && !monitorOnly && gatherOn && gatherAt && gatherPlan && (
           <ProjectCard
             place={gatherPlace}
             radius={gatherRadius}
@@ -2575,7 +2656,7 @@ export default function MapComponent({
           />
         )}
         {/* Nothing picked and no tool open: the Monitor says who is largest, or who changed most. */}
-        {isMounted && desktop && !placeOpen && !activeTool && !analysisShown && monitorData && (brazil ? bz.unitsByCode.size > 0 : cropFill) && (
+        {isMounted && desktop && !placeOpen && !activeTool && !analysisShown && monitorData && (monitorOnly ? bz.unitsByCode.size > 0 : cropFill) && (
           <MonitorTopCard
             what={paintedName}
             unit={monitorData.unit}
@@ -2585,12 +2666,12 @@ export default function MapComponent({
             changed={changed}
             span={monitorYears.span}
             nameOf={(code) => {
-              if (!brazil) return data?.features.find((f) => String(f.properties?.ibge_code) === code)?.properties.name ?? code;
+              if (!monitorOnly) return data?.features.find((f) => String(f.properties?.ibge_code) === code)?.properties.name ?? code;
               const unit = bz.unitsByCode.get(code);
               return bz.areaName(unit, code) + (unit?.uf && monitorData.level !== 'uf' ? `, ${unit.uf}` : '');
             }}
             onPick={(code) => {
-              if (brazil) return pickBrazil(code);
+              if (monitorOnly) return pickBrazil(code);
               const feature = data?.features.find((f) => String(f.properties?.ibge_code) === code);
               if (feature) pickByReader(feature as MunicipalityFeature, true);
             }}
@@ -2601,7 +2682,7 @@ export default function MapComponent({
         {/* Data-issue banner: floats over the (always-rendered) base map.
             Keeps the raw error message + reload affordance the old
             full-screen card had, without hiding the map. */}
-        {!brazil && (error || noData) && (
+        {!monitorOnly && (error || noData) && (
           <div
             role="alert"
             className="surface-light absolute top-16 left-1/2 z-[1001] w-[min(92%,560px)] -translate-x-1/2 border border-line border-l-2 border-l-terra-900 bg-paper p-4 shadow-xl md:top-16"
@@ -2629,7 +2710,7 @@ export default function MapComponent({
         )}
 
         {/* SP's collection loading after a map opened in Brazil. */}
-        {!brazil && loading && (
+        {!monitorOnly && loading && (
           <p
             role="status"
             className="surface-light absolute top-16 left-1/2 z-[1001] flex -translate-x-1/2 items-center gap-2 rounded-lg border border-line-strong bg-paper px-3 py-2 text-sm text-ink"
@@ -2658,28 +2739,27 @@ export default function MapComponent({
           </div>
         )}
 
-        {/* ── The scope and the search. From md up they are in the site header
+        {/* ── The place and the search, one control. From md up it is in the site header
             (MapTopBar). Phones keep them in a row over the map, under the
             ribbon, with the tools, the basemap and the guide. ── */}
         {desktop ? (
           <MapTopBar>
-            <div data-tour="map-scope" className="flex shrink-0 border-r border-line-strong">{scopeSwitcher}</div>
-            {searchBox}
+            <PlaceBar {...placeControl} />
           </MapTopBar>
         ) : (
           <div ref={topRowRef} className="pointer-events-none absolute top-14 left-2 right-2 z-[1000] flex flex-nowrap items-start justify-between gap-2 [&>*]:pointer-events-auto">
             <div className="flex min-w-0 flex-1 flex-wrap items-start gap-2">
-              {searchBox}
-              <div data-tour="map-scope">{scopeSwitcher}</div>
+              <PlaceSheet {...placeControl} />
               {/* The click tools: each answers a click on the map in its own way.
-                  Brazil: muted, labelled "SP e MG", one click goes to São Paulo. */}
-              {isMounted && (
+                  Brazil: muted, labelled "SP e MG", one click goes to São Paulo. A state or region
+                  without them keeps the row for its own name. */}
+              {isMounted && (country || !monitorOnly) && (
                 <div data-tour="map-tools">
                   <MapToolsMenu
                     tools={toolsOnOffer}
                     active={activeTool}
                     onSelect={selectTool}
-                    scopeLock={brazil ? { label: t('mapTools.scope_lock'), action: t('mapTools.scope_lock_action'), onJump: toSaoPaulo } : undefined}
+                    scopeLock={monitorOnly ? { label: t('mapTools.scope_lock'), action: t('mapTools.scope_lock_action'), onJump: toSaoPaulo } : undefined}
                   />
                 </div>
               )}
@@ -2696,14 +2776,14 @@ export default function MapComponent({
           </div>
         )}
         {/* Layer alerts (md up), at the map's top left. Status only: clicks go through to the map. */}
-        {!brazil && infrastructureAlerts.length > 0 && (
+        {!monitorOnly && infrastructureAlerts.length > 0 && (
           <div className="pointer-events-none absolute left-3 top-3 z-[500] hidden max-w-xs space-y-2 md:block">{infraAlertCards}</div>
         )}
 
         {/* First visit: Metaninho offers the guided tour. */}
         {isMounted && (
           <MapTour
-            prepare={brazil ? toSaoPaulo : undefined}
+            prepare={monitorOnly ? toSaoPaulo : undefined}
             onShowTab={(tab) => {
               openTab(tab);
               // The guide only passes through the ranking: what comes next is about the reader's own map.
@@ -2714,15 +2794,15 @@ export default function MapComponent({
         )}
 
         {/* Keyboard instructions for the interactive map (WCAG 2.1.1). */}
-        <p id="map-keyboard-help" className="sr-only">{t(brazil ? 'map_keyboard_help_br' : 'map_keyboard_help')}</p>
+        <p id="map-keyboard-help" className="sr-only">{t(monitorOnly ? 'map_keyboard_help_br' : 'map_keyboard_help')}</p>
 
         {/* ARIA attributes live on a wrapper div: react-leaflet's MapContainer
             forwards unknown props to Leaflet's options, not the DOM. */}
         <div
           role="application"
-          aria-label={brazil ? t('brazil.map_aria') : t('map_aria_label', { state: activeStateName })}
+          aria-label={country ? t('brazil.map_aria') : monitorOnly ? t('brazil.map_aria_place', { place: placeName }) : t('map_aria_label', { state: placeName })}
           aria-describedby="map-keyboard-help"
-          className={`pilar-primary-map ${brazil ? BBP_LAYER_CLASS : ''}`}
+          className={`pilar-primary-map ${monitorOnly ? BBP_LAYER_CLASS : ''}`}
           style={MAP_CONTAINER_STYLE}
         >
         <MapContainer
@@ -2779,7 +2859,7 @@ export default function MapComponent({
 
           {/* Brazil: the bbp biomass layer in place of every CP2B layer. The
               basemap tiles stay; the layer draws no frame of its own. */}
-          {brazil && (
+          {monitorOnly && (
             <BbpBiomassLayer
               frame={false}
               geometry={bz.geometry.data}
@@ -2793,7 +2873,7 @@ export default function MapComponent({
               insets={desktop
                 ? { left: 0, right: rightClear || SLOT_CLEAR, top: 64 }
                 : { left: 0, right: 0, top: 170, bottomShare: BRAZIL_SHEET_SHARE }}
-              label={t('brazil.map_aria')}
+              label={country ? t('brazil.map_aria') : t('brazil.map_aria_place', { place: placeName })}
               oceanLabel=""
               gridLabel={bz.gridLabel}
               tooltip={brazilTooltip}
@@ -2805,13 +2885,20 @@ export default function MapComponent({
 
           {/* Brasil: the national infrastructure layers over the bbp map (each is small; the
               largest is 1,712 transmission lines). */}
-          {brazil && NATIONAL_INFRA_LAYERS.map(({ id }) =>
-            BRAZIL_LAYER_IDS.has(id) && visibleLayerIds.includes(id) ? (
-              <InfrastructureLayer key={id} layerType={id} onStatus={handleInfrastructureStatus} pane="infrastructure" />
+          {country && shownNational.map(({ id }) => (
+            <InfrastructureLayer key={id} layerType={id} onStatus={handleInfrastructureStatus} pane="infrastructure" />
+          ))}
+          {/* A state or region: only what is in it. A state's points are asked for by state; the rest is cut to the
+              outline, so it waits for that. */}
+          {monitorOnly && !country && shownNational.map(({ id, scoped }) =>
+            scoped && !isRegion(scope) ? (
+              <InfrastructureLayer key={`${id}-${scope}`} layerType={id} uf={place} onStatus={handleInfrastructureStatus} pane="infrastructure" />
+            ) : within ? (
+              <InfrastructureLayer key={`${id}-${scope}`} layerType={id} within={within} onStatus={handleInfrastructureStatus} pane="infrastructure" />
             ) : null
           )}
 
-          {!brazil && (<>
+          {!monitorOnly && (<>
           {/* Municipality Layer */}
           {showMunicipalityFill && displayData && (
             <>
@@ -2897,7 +2984,7 @@ export default function MapComponent({
               <InfrastructureLayer
                 key={id}
                 layerType={id}
-                uf={scoped ? scopeUf : uf}
+                uf={scoped ? biogasUf : uf}
                 bbox={bbox}
                 onStatus={handleInfrastructureStatus}
                 pane="infrastructure"
@@ -2984,7 +3071,7 @@ export default function MapComponent({
         {/* Overlays — all absolute-positioned within the map area */}
         {/* Phones: under the top row. From md up the alerts ride inside the top
             row (below), so they sit under the controls however the row wraps. */}
-        {!brazil && infrastructureAlerts.length > 0 && (
+        {!monitorOnly && infrastructureAlerts.length > 0 && (
           <div className="absolute top-28 right-4 z-[450] max-w-sm space-y-2 md:hidden">
             {infraAlertCards}
           </div>
@@ -3008,12 +3095,12 @@ export default function MapComponent({
             profile in the sheet it always had. From md up both are in the
             result slot (above). */}
         {isMounted && !desktop && (
-          <MapPresence show={placeView === 'card' && (brazil ? brazilArea !== undefined : selectedMunicipality !== null)}>
+          <MapPresence show={placeView === 'card' && (monitorOnly ? brazilArea !== undefined : selectedMunicipality !== null)}>
             {placeCard(true)}
           </MapPresence>
         )}
         {/* Brazil on phones: the bbp panel in the same sheet chrome. */}
-        {isMounted && !desktop && brazil && (
+        {isMounted && !desktop && monitorOnly && (
           <MapPresence show={placeView === 'profile' && brazilArea !== undefined}>
             <aside
               aria-label={t('info.label')}
@@ -3028,7 +3115,7 @@ export default function MapComponent({
         )}
         {/* SP and MG on phones with a crop painted: the crop's panel in the
             same sheet chrome as Brasil's. */}
-        {isMounted && !desktop && !brazil && cropArea && (
+        {isMounted && !desktop && !monitorOnly && cropArea && (
           <MapPresence show={placeView === 'profile'}>
             <aside
               aria-label={t('info.label')}
@@ -3041,7 +3128,7 @@ export default function MapComponent({
             </aside>
           </MapPresence>
         )}
-        {isMounted && !desktop && !brazil && !cropArea && (
+        {isMounted && !desktop && !monitorOnly && !cropArea && (
           <MapPresence show={placeView === 'profile' && selectedMunicipality !== null}>
             <MunicipalityProfilePanel
               municipality={selectedMunicipality}
@@ -3077,7 +3164,7 @@ export default function MapComponent({
             loading={analysisWaiting && !analysisFailed}
             failed={analysisFailed}
             palette={daltonic ? 'cvd' : 'default'}
-            stateLabel={activeStateName}
+            stateLabel={placeName}
             picked={crossPicked}
             registry={registryViews}
             unavailable={analysisUnavailable}
@@ -3158,7 +3245,7 @@ export default function MapComponent({
           </MapPresence>
         )}
 
-        {isMounted && !brazil && (
+        {isMounted && !monitorOnly && (
           <CodigestionDetailPanel
             cluster={showClusterPanel && selectedClusterId
               ? (clusterData?.clusters?.find(c => c.cluster_id === selectedClusterId) ?? null)
@@ -3168,11 +3255,11 @@ export default function MapComponent({
           />
         )}
 
-        {isMounted && DATA_EXPORT_ENABLED && !brazil && (
+        {isMounted && DATA_EXPORT_ENABLED && !monitorOnly && (
           <ExportControl data={displayData} visible={showExport} onClose={() => setShowExport(false)} />
         )}
 
-        {!brazil && visualizationMode === 'clusters' && clusterLoading && isMounted && (
+        {!monitorOnly && visualizationMode === 'clusters' && clusterLoading && isMounted && (
           <div role="status" className="surface-light absolute bottom-24 left-1/2 z-[500] flex -translate-x-1/2 items-center gap-2 border border-line bg-paper px-3 py-2 text-xs text-ink shadow-md">
             <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> {t('clusters_loading')}
           </div>
@@ -3209,7 +3296,7 @@ export default function MapComponent({
         {/* Phones: the choropleth legend collapses to a chip (tap to expand) so it
             doesn't crowd the screen. From md up every legend is in MapLegendDock. */}
         {/* Brazil: the bbp key. */}
-        {brazil && (
+        {monitorOnly && (
           <>
             {!desktop && (
               <div data-tour="map-legend" className="md:hidden">
@@ -3240,7 +3327,7 @@ export default function MapComponent({
           </>
         )}
         {analysisLegend && <div data-tour="map-legend">{analysisLegend}</div>}
-        {!brazil && showMunicipalityFill && !analysisShown && visualizationMode !== 'clusters' && (
+        {!monitorOnly && showMunicipalityFill && !analysisShown && visualizationMode !== 'clusters' && (
           visualizationMode === 'choropleth' ? (
             colorMode === 'biogas' ? (
               <>
@@ -3276,7 +3363,7 @@ export default function MapComponent({
           )
         )}
 
-        {isMounted && !desktop && <MapBiomasLegend visible={showMapBiomasLegend && !brazil} />}
+        {isMounted && !desktop && <MapBiomasLegend visible={showMapBiomasLegend && !monitorOnly} />}
 
         </div>
         )}{/* end bottom-right overlay stack */}
@@ -3310,7 +3397,8 @@ export default function MapComponent({
           onScenarioChange={setMapScenario}
           daltonic={daltonic}
           onToggleDaltonic={toggleDaltonic}
-          filters={brazil && !desktop ? <BrazilControls view={bz} /> : undefined}
+          filters={monitorOnly && !desktop ? <BrazilControls view={bz} missingCrops={missingCrops} whole={country} /> : undefined}
+          municipalitiesOn={rankingOn}
           municipalities={desktop ? undefined : (close) => (
             <RankingPanel
               {...ranking}

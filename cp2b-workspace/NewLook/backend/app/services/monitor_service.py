@@ -27,6 +27,8 @@ import statistics
 import unicodedata
 from typing import Any, Iterable
 
+from app.services.regions import region_ufs
+
 CROPS = (
     "soybean",
     "sugarcane",
@@ -621,6 +623,58 @@ def _bbu_rows(
     return cur.fetchall()
 
 
+def _region_rows(
+    cur, rel: dict, ufs: list[str], crop: str, metric: str, source: str, extra: tuple[str, list]
+) -> list[dict]:
+    """A region's yearly totals: the sum of its states' rows of `biomass_by_unit`.
+
+    A year in which no state has a value has no row. The states' ranges are not
+    added up: bbp gives no range for a region.
+    """
+    frm, params = _from(cur, rel, "biomass_by_unit")
+    cur.execute(
+        "SELECT year, sum(value_ref) AS value_ref, NULL::float8 AS value_min, "
+        "NULL::float8 AS value_max, min(rule) AS rule, 'sum_of_municipal' AS aggregation, "
+        f"min(residue_basis) AS residue_basis {frm} AND scale = %s AND unit = ANY(%s) "
+        f"AND crop = %s AND {_BBU_METRIC_SQL[metric]} AND {_BBU_SOURCE_SQL[source]}"
+        f"{extra[0]} GROUP BY year HAVING count(value_ref) > 0 ORDER BY year",
+        params + [_BBU_SCALE["uf"], ufs, crop] + list(extra[1]),
+    )
+    return cur.fetchall()
+
+
+def get_place_crops(cur, release: str | None, ufs: list[str]) -> dict:
+    """What a state or a region grows: each crop's years with a value there, of either source,
+    and its declared area in the last final year. A crop it never had is `null`, never 0."""
+    rel = resolve_release(cur, release)
+    if not _published(cur, rel, "biomass_by_unit"):
+        raise _not_in_release("the crops of a place")
+    prelim = set(_preliminary_years(cur, rel))
+    final = [y for y in range(rel["year_start"], rel["year_end"] + 1) if y not in prelim]
+    year = final[-1] if final else rel["year_end"]
+    frm, params = _from(cur, rel, "biomass_by_unit")
+    cur.execute(
+        "SELECT crop, min(year)::int AS first, max(year)::int AS last, "
+        "sum(value_ref) FILTER (WHERE source = 'pam' AND year = %s) AS area_ha "
+        f"{frm} AND scale = %s AND unit = ANY(%s) AND {_BBU_METRIC_SQL['area']} "
+        "AND value_ref > 0 GROUP BY crop",
+        [year] + params + [_BBU_SCALE["uf"], ufs],
+    )
+    found = {r["crop"]: r for r in cur.fetchall()}
+    return {
+        **envelope(rel),
+        "year": year,
+        "crops": [
+            {
+                "code": crop,
+                "years": [found[crop]["first"], found[crop]["last"]] if crop in found else None,
+                "area_ha": found[crop]["area_ha"] if crop in found else None,
+            }
+            for crop in CROPS
+        ],
+    }
+
+
 def _bbu_any(cur, rel: dict, crop: str, metric: str) -> dict | None:
     """Any PAM row of this metric for the crop, at any scale, or None when bbp has none.
 
@@ -685,20 +739,28 @@ def get_timeseries(
         raise MonitorError(400, "bad_param", "crop is required")
     if crop not in CROPS:
         raise MonitorError(404, "unknown_crop", f"no crop {crop}")
-    level = _validate_level(level)
+    ufs: list[str] | None = None
+    if level == "region":
+        # A region has no rows of its own: its totals are the sum of its states'.
+        ufs = region_ufs(code)
+        if ufs is None:
+            raise MonitorError(404, "unknown_area", f"no region with code {code}")
+    else:
+        level = _validate_level(level)
     if metric not in METRICS:
         raise MonitorError(400, "bad_param", f"metric must be one of {', '.join(METRICS)}")
     y0, y1 = _year(year_from, "year_from"), _year(year_to, "year_to")
     if y0 is not None and y1 is not None and y0 > y1:
         raise MonitorError(400, "bad_param", "year_from is after year_to")
-    code = _check_area(cur, rel, level, code)
+    if ufs is None:
+        code = _check_area(cur, rel, level, code)
 
     bbu = _published(cur, rel, "biomass_by_unit")
     if not bbu:
         if metric == "residue":
             raise _not_in_release("residue")
-        if level == "brazil":
-            raise _not_in_release("Brazil totals")
+        if level in ("brazil", "region"):
+            raise _not_in_release("Brazil totals" if level == "brazil" else "region totals")
         if metric == "production" and level != "municipality":
             raise _not_in_release(f"production at {level} level")
 
@@ -730,9 +792,11 @@ def get_timeseries(
     aggregation = "none" if level == "municipality" else "sum_of_municipal"
 
     def bbu_series(source: str, rule: str, label_key: str) -> dict:
-        rows = _bbu_rows(
-            cur, rel, level, crop, metric, source, code=code, extra=(yr_sql, yr_params)
-        )
+        extra = (yr_sql, yr_params)
+        if ufs is not None:
+            rows = _region_rows(cur, rel, ufs, crop, metric, source, extra)
+        else:
+            rows = _bbu_rows(cur, rel, level, crop, metric, source, code=code, extra=extra)
         return _bbu_series(rows, source, rule, label_key, prelim, aggregation, metric == "residue")
 
     if metric == "residue":
@@ -802,7 +866,7 @@ def get_timeseries(
                 "points": [],
                 "unavailable": "not_in_release",
             }
-    elif bbu:  # area or production at uf, rgint or brazil
+    elif bbu:  # area or production at uf, region, rgint or brazil
         obs_rule = "mapbiomas_zonal_sum" if metric == "area" else "obs_area_x_dec_yield"
         obs_label = "observed" if metric == "area" else "obs_area_x_yield"
         obs = bbu_series("mapbiomas", obs_rule, obs_label)
@@ -833,8 +897,8 @@ def get_timeseries(
         obs["unavailable"] = "no_class"
     out["series"] = [obs, dec]
 
-    # bbp computes no ratio for Brazil as a whole, so it stays null there.
-    if metric == "area" and level != "brazil":
+    # bbp computes no ratio for Brazil as a whole or a region, so it stays null there.
+    if metric == "area" and level not in ("brazil", "region"):
         ufrm, uparams = _from(cur, rel, "unit_ratios")
         cur.execute(
             f"SELECT year, ratio {ufrm} AND scale = %s AND unit = %s AND crop = %s"

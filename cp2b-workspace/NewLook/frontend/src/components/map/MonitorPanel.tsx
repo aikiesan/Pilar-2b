@@ -13,6 +13,7 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { Beef, Building2, ChevronLeft, ChevronRight, Fish, Trees, Wheat, type LucideIcon } from 'lucide-react';
+import { isRegion } from '@/data/brazilStates';
 import { useEmptyFeedstocks } from '@/features/monitor/api/queries';
 import type { MapLevel, Metric } from '@/features/monitor/api/types';
 import { cropKey } from '@/features/monitor/lib/keys';
@@ -40,11 +41,13 @@ const QUANTITIES: readonly Metric[] = ['area', 'production', 'residue'];
 const LEVELS: readonly MapLevel[] = ['municipality', 'rgint', 'uf'];
 
 export interface MonitorPanelProps {
-  /** The state in view; undefined in Brasil. */
-  uf?: 'SP' | 'MG';
+  /** The state ("PR") or region ("sul") in view; undefined in Brasil. */
+  uf?: string;
   /** The scope's name ("São Paulo"). */
   place: string;
   crops: Array<{ code: string; has_residue: boolean }>;
+  /** Crops without a value in the place: in the list, off. */
+  missingCrops?: ReadonlySet<string>;
   pick: CropPick;
   years: number[];
   preliminaryYears: number[];
@@ -100,7 +103,7 @@ function YearRow({ years, value, preliminary, onChange }: { years: number[]; val
 }
 
 export default function MonitorPanel({
-  uf, place, crops, pick, years, preliminaryYears, hasSatellite, loading = false, onChange, feed,
+  uf, place, crops, missingCrops, pick, years, preliminaryYears, hasSatellite, loading = false, onChange, feed,
   level, prelim, empty = false, onBack, notice, time,
 }: MonitorPanelProps) {
   const t = useTranslations('Map.monitor_bar');
@@ -119,14 +122,15 @@ export default function MonitorPanel({
   const empties = useEmptyFeedstocks(uf && opened === CHECKED ? FEEDSTOCK_GROUPS[CHECKED] : [], uf);
 
   const cropLabel = (code: string) => (tm.has(`crops.${cropKey(code)}`) ? tm(`crops.${cropKey(code)}`) : code);
+  const noneHere = !uf ? undefined : isRegion(uf) ? tp('none_in_region') : tp('none_in', { uf });
   const whyOff = (v: FeedstockVariable): string | undefined => {
     const off = feed.off[v];
     if (off) return tp(WHY_OFF[off]);
-    return empties.has(v) && uf ? tp('none_in', { uf }) : undefined;
+    return empties.has(v) ? noneHere : undefined;
   };
   const optionsOf = (sector: Sector): Choice<string>[] =>
     sector === 'crops'
-      ? crops.map((c) => ({ value: c.code, label: cropLabel(c.code) }))
+      ? crops.map((c) => ({ value: c.code, label: cropLabel(c.code), off: missingCrops?.has(c.code) ? noneHere : undefined }))
       : FEEDSTOCK_GROUPS[sector].map((v) => ({ value: v, label: t(`feedstock.${v}`), off: whyOff(v) }));
   const choose = (value: string) => (isFeedstock(value) ? feed.onChange({ variable: value, year: null }) : onChange({ crop: value }));
 

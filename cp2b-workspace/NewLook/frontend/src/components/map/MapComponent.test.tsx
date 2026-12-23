@@ -109,12 +109,28 @@ const mockUseReleases = jest.fn();
 // The feedstock route (PR #84): herds, aquaculture, SNIS, outside bbp. Santos has 1,200 head, São Paulo a
 // served zero, and a code outside SP (Alta Floresta d'Oeste) the largest herd.
 const mockUseFeedstockMap = jest.fn();
+const mockUsePlaceCrops = jest.fn();
+let mockCropYears = false;
+let mockPlaceLoading = false;
 jest.mock('@/features/monitor/api/queries', () => {
   const answer = (data: unknown) => ({ data, isLoading: false, error: null, refetch: jest.fn() });
   const releases = jest.requireActual('@/features/monitor/__fixtures__/releases.json');
   const crops = jest.requireActual('@/features/monitor/__fixtures__/crops.json');
   const uf = jest.requireActual('@/features/monitor/__fixtures__/geometry_level_uf.json');
   const map = jest.requireActual('@/features/monitor/__fixtures__/map_crop_soybean_level_uf_metric_area_source_mapbiomas_year_2024.json');
+  // The 27 states, and Londrina for what is seen by municipality.
+  const londrina = { level: 'municipality', code: '4113700', name: 'Londrina', uf: 'PR', cd_uf: '41', rgint: '4104' };
+  const outlines = { ...uf, features: [...uf.features, { ...uf.features[0], properties: londrina }] };
+  const municipalities = {
+    areas: [
+      ['4113700', 'Londrina'], ['3548500', 'Santos'], ['3543402', 'Ribeirão Preto'], ['3106200', 'Belo Horizonte'], ['2927408', 'Salvador'],
+    ].map(([code, name]) => ({ code, name })),
+  };
+  const everywhere = { crops: crops.crops.map((c: { code: string }) => ({ code: c.code, years: [1974, 2024], area_ha: 1 })) };
+  const inParana = {
+    crops: everywhere.crops.map((c: { code: string }) => (c.code === 'cotton' ? { ...c, years: null, area_ha: null } : c)),
+  };
+  const cropYears = { series: ['pam', 'mapbiomas'].map((source) => ({ source, points: [2022, 2023, 2024].map((year) => ({ year, value: year })) })) };
   // The answer names what was asked for, the same object for the same question.
   const maps = new Map<string, unknown>();
   const mapFor = (request: object) => {
@@ -128,10 +144,17 @@ jest.mock('@/features/monitor/api/queries', () => {
       return answer(enabled ? releases : undefined);
     },
     useCrops: (release: number | null) => answer(release === null ? undefined : crops),
-    useGeometry: (release: number | null) => answer(release === null ? undefined : uf),
-    useAreas: (release: number | null) => answer(release === null ? undefined : { areas: [] }),
+    useGeometry: (release: number | null) => answer(release === null ? undefined : outlines),
+    useAreas: (release: number | null, level: string) =>
+      answer(release === null ? undefined : level === 'municipality' ? municipalities : { areas: [] }),
+    // Paraná has no cotton; every other place has every crop.
+    usePlaceCrops: (release: number | null, place: string | undefined) => {
+      mockUsePlaceCrops(release, place);
+      return answer(release === null || place === undefined || mockPlaceLoading ? undefined : place === 'PR' ? inParana : everywhere);
+    },
     useMapValues: (release: number | null, request: unknown) => answer(release === null || !request ? undefined : mapFor(request as object)),
-    useTimeseries: () => ({ data: undefined, isLoading: true, error: null, refetch: jest.fn() }),
+    // A crop's years are still loading, except where a test plays them.
+    useTimeseries: () => mockCropYears ? answer(cropYears) : ({ data: undefined, isLoading: true, error: null, refetch: jest.fn() }),
     useMunicipalityPoints: () => answer(undefined),
     useFeedstockSeries: (request: { variable: string } | null) =>
       answer(request === null ? undefined : { points: [2022, 2023, 2024].map((year) => ({ year, value: year, with_value: 2, preliminary: false })) }),
@@ -316,8 +339,8 @@ jest.mock('./SectorSymbolLayer', () => ({
 
 jest.mock('./InfrastructureLayer', () => ({
   __esModule: true,
-  default: ({ layerType }: any) => (
-    <div data-testid={`infrastructure-layer-${layerType}`}>{layerType}</div>
+  default: ({ layerType, uf, within }: any) => (
+    <div data-testid={`infrastructure-layer-${layerType}`} data-uf={uf ?? ''} data-within={within ? within.ufs.join() : ''}>{layerType}</div>
   ),
 }));
 
@@ -463,6 +486,22 @@ const createMunicipalityCollection = (features: MunicipalityFeature[]): Municipa
   type: 'FeatureCollection',
   features,
 });
+
+/** Another place, chosen as the reader does: the header's menu from md up, the sheet on phones. */
+const goTo = (name: string) => {
+  fireEvent.click(screen.getByRole('button', { name: /^Escolher o lugar no mapa/ }));
+  const option = { name: new RegExp(`^([A-Z]{2}, )?${name}`) };
+  if (mockDesktop) {
+    fireEvent.click(screen.getAllByRole('option', option)[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Ver no mapa' }));
+    return;
+  }
+  const sheet = within(screen.getByRole('dialog', { name: 'Lugar do mapa' }));
+  fireEvent.click(sheet.getByRole('tab', { name: name === 'Brasil' ? 'Região' : 'Estado' }));
+  fireEvent.click(sheet.getAllByRole('option', option)[0]);
+  fireEvent.click(sheet.getByRole('button', { name: 'Fechar' }));
+};
+const linkParams = () => new URLSearchParams(window.location.search);
 
 describe('MapComponent', () => {
   beforeEach(() => {
@@ -1189,10 +1228,9 @@ describe('MapComponent', () => {
       act(() => { jest.advanceTimersByTime(1500); });
 
       await waitFor(() => {
-        expect(screen.getByRole('button', { name: /Escopo.*São Paulo/i })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /^Escolher o lugar no mapa: São Paulo/ })).toBeInTheDocument();
       });
-      fireEvent.click(screen.getByRole('button', { name: /Escopo.*São Paulo/i }));
-      fireEvent.click(screen.getByRole('option', { name: /Minas Gerais/i }));
+      goTo('Minas Gerais');
 
       await waitFor(() => {
         expect(window.location.search).toContain('scope=31');
@@ -1429,8 +1467,9 @@ describe('MapComponent', () => {
       // The tour's Monitor step has nothing to point at: no ribbon on phones, no anchor on the section.
       expect(document.querySelector('[data-tour="map-themes"]')).toBeNull();
       expect(mockUseReleases).not.toHaveBeenCalledWith(true);
-      fireEvent.click(screen.getByRole('button', { name: /São Paulo/ }));
-      expect(screen.queryByRole('option', { name: /Brasil/ })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /^Escolher o lugar no mapa: São Paulo/ }));
+      expect(screen.getByRole('option', { name: /^Minas Gerais/ })).toBeInTheDocument();
+      expect(screen.queryByRole('option', { name: /Brasil|Paraná/ })).not.toBeInTheDocument();
     });
 
     it('opens São Paulo when the link names no scope, and asks the Monitor for nothing', async () => {
@@ -1447,7 +1486,7 @@ describe('MapComponent', () => {
     });
 
     it.each([['sp', true], ['br', true], ['sp', false]])(
-      'orders the row: scope then search from md up, search, scope and tools on phones (%s, desktop %s)',
+      'has one place control: the path, then the search from md up; before the tools on phones (%s, desktop %s)',
       async (scope, desktop) => {
         mockMonitorEnabled = true;
         mockDesktop = desktop;
@@ -1457,13 +1496,17 @@ describe('MapComponent', () => {
 
         const at = (selector: string) => document.querySelector(selector) as HTMLElement;
         await waitFor(() => expect(at('[data-tour="map-tools"]')).not.toBeNull());
-        const isSearch = (el: Element) => el.matches('[data-tour="map-search"]') || el.querySelector('input, [data-tour="map-search"]') !== null;
-        const group = at('[data-tour="map-scope"]').parentElement as HTMLElement;
-        const items = Array.from(group.children);
-        expect(isSearch(items[desktop ? 1 : 0])).toBe(true);
-        expect(items[desktop ? 0 : 1]).toBe(at('[data-tour="map-scope"]'));
-        expect(items).toHaveLength(desktop ? 2 : 3);
-        expect(group.contains(at('[data-tour="map-tools"]'))).toBe(!desktop);
+        expect(document.querySelectorAll('[data-tour="map-scope"]')).toHaveLength(1);
+        expect(document.querySelectorAll('[data-tour="map-search"]')).toHaveLength(1);
+        const follows = (a: HTMLElement, b: HTMLElement) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+        if (desktop) {
+          expect(follows(at('[data-tour="map-scope"]'), at('[data-tour="map-search"]'))).toBe(true);
+          expect(at('[data-tour="map-search"]').querySelector('input')).not.toBeNull();
+        } else {
+          // One button carries both.
+          expect(at('[data-tour="map-search"]').contains(at('[data-tour="map-scope"]'))).toBe(true);
+          expect(follows(at('[data-tour="map-search"]'), at('[data-tour="map-tools"]'))).toBe(true);
+        }
       },
     );
 
@@ -1561,8 +1604,8 @@ describe('MapComponent', () => {
       act(() => { jest.advanceTimersByTime(1500); });
       await waitFor(() => expect(mockUseFeedstockMap).toHaveBeenCalledWith({ variable: 'suino_total', year: 2023, uf: 'SP' }));
 
-      fireEvent.click(await screen.findByRole('button', { name: /São Paulo/ }));
-      fireEvent.click(screen.getByRole('option', { name: /Brasil/ }));
+      await screen.findByRole('button', { name: /^Escolher o lugar no mapa/ });
+      goTo('Brasil');
       expect(await screen.findByTestId('bbp-layer')).toBeInTheDocument();
       await waitFor(() => {
         const br = new URLSearchParams(window.location.search);
@@ -1575,8 +1618,7 @@ describe('MapComponent', () => {
     it.each([
       ['another tab', () => fireEvent.click(screen.getByRole('button', { name: 'tab layers' }))],
       ['another scope', () => {
-        fireEvent.click(screen.getByRole('button', { name: /^Escopo/ }));
-        fireEvent.click(screen.getByRole('option', { name: /Brasil/ }));
+        goTo('Brasil');
       }],
     ])('stops playing the years on %s, and does not start again by itself', async (_where, leave) => {
       mockMonitorEnabled = true;
@@ -1642,8 +1684,8 @@ describe('MapComponent', () => {
       act(() => { jest.advanceTimersByTime(1500); });
       await waitFor(() => expect(screen.getByTestId('municipality-highlight')).toHaveAttribute('data-ibge', '3548500'));
 
-      fireEvent.click(await screen.findByRole('button', { name: /São Paulo/ }));
-      fireEvent.click(screen.getByRole('option', { name: /Brasil/ }));
+      await screen.findByRole('button', { name: /^Escolher o lugar no mapa/ });
+      goTo('Brasil');
       expect(await screen.findByTestId('bbp-layer')).toBeInTheDocument();
       await waitFor(() => {
         const br = new URLSearchParams(window.location.search);
@@ -1717,8 +1759,8 @@ describe('MapComponent', () => {
       render(<MapComponent />);
       act(() => { jest.advanceTimersByTime(1500); });
 
-      fireEvent.click(await screen.findByRole('button', { name: /São Paulo/ }));
-      fireEvent.click(screen.getByRole('option', { name: /Brasil/ }));
+      await screen.findByRole('button', { name: /^Escolher o lugar no mapa/ });
+      goTo('Brasil');
       expect(await screen.findByTestId('bbp-layer')).toBeInTheDocument();
       expect(new URLSearchParams(window.location.search).get('scope')).toBe('br');
     });
@@ -1729,15 +1771,15 @@ describe('MapComponent', () => {
       render(<MapComponent />);
       act(() => { jest.advanceTimersByTime(1500); });
 
-      fireEvent.click(await screen.findByRole('button', { name: /São Paulo/ }));
-      fireEvent.click(screen.getByRole('option', { name: /Brasil/ }));
+      await screen.findByRole('button', { name: /^Escolher o lugar no mapa/ });
+      goTo('Brasil');
       expect(await screen.findByTestId('bbp-layer')).toBeInTheDocument();
       const br = new URLSearchParams(window.location.search);
       expect(br.get('scope')).toBe('br');
       for (const key of ['mode', 'type', 'r', 'metric', 'a', 'tool', 'q', 'm']) expect(br.has(key)).toBe(false);
 
-      fireEvent.click(await screen.findByRole('button', { name: /Brasil/ }));
-      fireEvent.click(screen.getByRole('option', { name: /São Paulo/ }));
+      await screen.findByRole('button', { name: /^Escolher o lugar no mapa/ });
+      goTo('São Paulo');
       await waitFor(() => expect(new URLSearchParams(window.location.search).get('scope')).toBe('sp'));
       const sp = new URLSearchParams(window.location.search);
       expect(sp.get('mode')).toBe('choropleth');
@@ -1767,13 +1809,13 @@ describe('MapComponent', () => {
       render(<MapComponent />);
       act(() => { jest.advanceTimersByTime(1500); });
 
-      fireEvent.click(await screen.findByRole('button', { name: /São Paulo/ }));
-      fireEvent.click(screen.getByRole('option', { name: /Brasil/ }));
+      await screen.findByRole('button', { name: /^Escolher o lugar no mapa/ });
+      goTo('Brasil');
       expect(await screen.findByTestId('bbp-layer')).toBeInTheDocument();
       expect(new URLSearchParams(window.location.search).has('a')).toBe(false);
 
-      fireEvent.click(await screen.findByRole('button', { name: /Brasil/ }));
-      fireEvent.click(screen.getByRole('option', { name: /São Paulo/ }));
+      await screen.findByRole('button', { name: /^Escolher o lugar no mapa/ });
+      goTo('São Paulo');
       await waitFor(() => expect(new URLSearchParams(window.location.search).get('a')).toBe('lacuna'));
       expect(await screen.findByTestId('desktop-left-panel')).toHaveAttribute('data-active-analysis', 'lacuna');
       mockAnalysesEnabled = false;
@@ -1883,6 +1925,301 @@ describe('MapComponent', () => {
     });
   });
 
+  describe('A place without the biogas calculation, and the search', () => {
+    beforeEach(() => {
+      mockMonitorEnabled = true;
+      mockDesktop = true;
+      mockToolAccess = 'allowed';
+      mockUsePlaceCrops.mockClear();
+      mockUseGeospatialData.mockClear();
+      mockUseGeospatialData.mockImplementation((on: boolean) => ({
+        data: on
+          ? createMunicipalityCollection([
+              createMunicipalityFeature({ name: 'Santos', ibge_code: '3548500' }),
+              createMunicipalityFeature({ name: 'Ribeirão Preto', ibge_code: '3543402' }),
+              createMunicipalityFeature({ name: 'Belo Horizonte', ibge_code: '3106200' }),
+            ])
+          : undefined,
+        loading: false,
+        error: null,
+      }));
+    });
+    afterEach(() => { mockDesktop = false; mockMonitorEnabled = false; mockCropYears = false; mockPlaceLoading = false; mockUseGeospatialData.mockReset(); });
+    const open = async (query: string) => {
+      window.history.replaceState(null, '', `/map?${query}`);
+      render(<MapComponent />);
+      act(() => { jest.advanceTimersByTime(1500); });
+      return screen.findByTestId('desktop-left-panel');
+    };
+    const search = (text: string) => {
+      const input = screen.getByRole('combobox', { name: 'Buscar região, estado ou município' });
+      fireEvent.focus(input);
+      fireEvent.change(input, { target: { value: text } });
+      fireEvent.keyDown(input, { key: 'Enter' });
+    };
+
+    it.each([['pr', 'Paraná'], ['sul', 'Sul'], ['df', 'Distrito Federal']])('opens %s on the Monitor and asks for no biogas number', async (scope, name) => {
+      const panel = await open(`scope=${scope}`);
+      expect(await screen.findByTestId('bbp-layer')).toBeInTheDocument();
+      expect(panel).toHaveAccessibleName(`Biomassa · ${name}`);
+      expect(panel).toHaveAttribute('data-tab', 'monitor');
+      expect(screen.queryByTestId('municipality-layer')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('map-legend')).not.toBeInTheDocument();
+      for (const mock of [mockUseGeospatialData, mockUseSitingIndicators, mockUseLandCover]) expect(mock).not.toHaveBeenCalledWith(true);
+      expect(linkParams().get('scope')).toBe(scope);
+      expect(within(screen.getByTestId('map-legend-box')).getByText(new RegExp(name))).toBeInTheDocument();
+      // Only the country is divided by region or state.
+      expect(screen.queryByRole('combobox', { name: 'Dividir por' })).not.toBeInTheDocument();
+    });
+
+    it('says the calculation is not ready in Potencial, Municípios and Projeto, one click from the Monitor', async () => {
+      mockRealPanel = true;
+      try {
+        window.history.replaceState(null, '', '/map?scope=pr');
+        render(<MapComponent />);
+        act(() => { jest.advanceTimersByTime(1500); });
+        for (const name of ['Potencial', 'Municípios', 'Projeto']) {
+          fireEvent.click(await screen.findByRole('tab', { name }));
+          const page = within(screen.getByRole('tabpanel'));
+          expect(page.getByText('Cálculo em desenvolvimento para este estado.')).toBeInTheDocument();
+          fireEvent.click(page.getByRole('button', { name: 'Abrir o Monitor' }));
+          expect(screen.getByRole('tab', { name: 'Monitor' })).toHaveAttribute('aria-selected', 'true');
+        }
+        expect(mockUseGeospatialData).not.toHaveBeenCalledWith(true);
+      } finally {
+        mockRealPanel = false;
+      }
+    });
+
+    it('greys the crops the state never had, and keeps the ones it has', async () => {
+      await open('scope=pr');
+      const page = within(screen.getByTestId('panel-monitor'));
+      expect(page.getByRole('radio', { name: /^Algodão/ })).toHaveAttribute('aria-disabled', 'true');
+      expect(page.getByRole('radio', { name: /^Soja/ })).not.toHaveAttribute('aria-disabled', 'true');
+    });
+
+    it('opens a state on the Monitor with the crop the reader had in São Paulo', async () => {
+      const panel = await open('scope=sp&crop=soybean&mode=choropleth');
+      fireEvent.click(screen.getByRole('button', { name: 'tab analyses' }));
+      goTo('Brasil');
+      goTo('Paraná');
+      await waitFor(() => expect(linkParams().get('scope')).toBe('pr'));
+      expect(panel).toHaveAttribute('data-tab', 'monitor');
+      expect(linkParams().get('crop')).toBe('soybean');
+      expect(linkParams().has('mode')).toBe(false);
+      goTo('Brasil');
+      goTo('São Paulo');
+      // São Paulo comes back as it was left.
+      await waitFor(() => expect(linkParams().get('mode')).toBe('choropleth'));
+      expect(linkParams().get('crop')).toBe('soybean');
+    });
+
+    it('goes from a searched city to its state, and picks it there', async () => {
+      await open('scope=sp');
+      search('londrina');
+      await waitFor(() => expect(linkParams().get('area')).toBe('4113700'));
+      expect(linkParams().get('scope')).toBe('pr');
+      expect(linkParams().has('m')).toBe(false);
+      expect(within(await screen.findByTestId('map-result-card')).getByRole('heading', { name: 'Londrina, PR' })).toBeInTheDocument();
+      expect(await screen.findByTestId('bbp-layer')).toHaveAttribute('data-selected', '4113700');
+    });
+
+    it('goes from Brasil to São Paulo with the searched city picked', async () => {
+      await open('scope=br');
+      search('santos');
+      await waitFor(() => expect(linkParams().get('m')).toBe('3548500'));
+      expect(linkParams().get('scope')).toBe('sp');
+      expect(await screen.findByTestId('municipality-highlight')).toHaveAttribute('data-ibge', '3548500');
+    });
+
+    it('keeps the picked city on the way to a wider place, and drops it with "Estado inteiro"', async () => {
+      await open('scope=pr&area=4113700');
+      goTo('Toda a região');
+      await waitFor(() => expect(linkParams().get('scope')).toBe('sul'));
+      expect(linkParams().get('area')).toBe('4113700');
+      goTo('Paraná');
+      goTo('Estado inteiro');
+      await waitFor(() => expect(linkParams().has('area')).toBe(false));
+      expect(linkParams().get('scope')).toBe('pr');
+    });
+
+    it('drops the city when the new place does not hold it', async () => {
+      await open('scope=pr&area=4113700');
+      goTo('Santa Catarina');
+      await waitFor(() => expect(linkParams().get('scope')).toBe('sc'));
+      expect(linkParams().has('area')).toBe(false);
+    });
+
+    it('opens an old link to a municipality of another state there', async () => {
+      await open('m=4113700');
+      await waitFor(() => expect(linkParams().get('area')).toBe('4113700'));
+      expect(linkParams().get('scope')).toBe('pr');
+      expect(linkParams().has('m')).toBe(false);
+    });
+
+    it('fills Comparar, places the plant, and picks for Parecidos', async () => {
+      await open('scope=sp&tool=compare');
+      search('santos');
+      search('ribeirao preto');
+      expect(await screen.findByTestId('compare-layer')).toHaveAttribute('data-pair', '3548500,3543402');
+      fireEvent.click(screen.getByRole('button', { name: 'tab project' }));
+      search('santos');
+      expect((await screen.findByTestId('gather-layer')).dataset.point).toMatch(/^-23\.\d+,-46\.\d+$/);
+      fireEvent.click(within(screen.getByTestId('panel-analyses')).getByRole('button', { name: 'Municípios parecidos' }));
+      search('santos');
+      await waitFor(() => expect(linkParams().get('of')).toBe('3548500'));
+      expect(linkParams().get('scope')).toBe('sp');
+      expect(screen.queryByTestId('map-result-card')).not.toBeInTheDocument();
+    });
+
+    it('marks the searched city in Cruzar, and Escape in the empty search lets it go', async () => {
+      await open('scope=sp&tool=cross');
+      search('santos');
+      expect(await screen.findByTestId('municipality-highlight')).toHaveAttribute('data-ibge', '3548500');
+      expect(linkParams().get('tool')).toBe('cross');
+      expect(linkParams().has('m')).toBe(false);
+      fireEvent.keyDown(screen.getByRole('combobox', { name: 'Buscar região, estado ou município' }), { key: 'Escape' });
+      await waitFor(() => expect(screen.queryByTestId('municipality-highlight')).not.toBeInTheDocument());
+      expect(linkParams().get('tool')).toBe('cross');
+    });
+
+    it('closes the phones\' ranking sheet when the Monitor bar takes the map', async () => {
+      mockDesktop = false;
+      window.history.replaceState(null, '', '/map?scope=sp');
+      render(<MapComponent />);
+      act(() => { jest.advanceTimersByTime(1500); });
+      fireEvent.click(await screen.findByRole('button', { name: 'Municípios' }));
+      expect(screen.getByRole('button', { name: 'Fechar o ranking' })).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Biomass Monitor' }));
+      expect(screen.queryByRole('button', { name: 'Fechar o ranking' })).not.toBeInTheDocument();
+    });
+
+    it('on phones, keeps the row for the place where the tools do not work', async () => {
+      mockDesktop = false;
+      window.history.replaceState(null, '', '/map?scope=pr');
+      render(<MapComponent />);
+      act(() => { jest.advanceTimersByTime(1500); });
+      expect(await screen.findByRole('button', { name: /^Escolher o lugar no mapa/ })).toBeInTheDocument();
+      expect(await screen.findByTestId('bbp-layer')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /SP e MG/ })).not.toBeInTheDocument();
+    });
+
+    it.each(['the old link', 'the search'])('keeps the city in the link while its state loads, from %s', async (from) => {
+      mockPlaceLoading = true;
+      if (from === 'the old link') await open('m=4113700');
+      else {
+        await open('scope=sp');
+        search('londrina');
+      }
+      await waitFor(() => expect(linkParams().get('scope')).toBe('pr'));
+      expect(linkParams().get('area')).toBe('4113700');
+      expect(linkParams().has('crop')).toBe(false);
+    });
+
+    describe.each(['Brasil', 'Rio de Janeiro'])('on phones, from the open ranking to %s', (place) => {
+      beforeEach(() => { mockDesktop = false; mockAnalysesEnabled = true; });
+      afterEach(() => { mockAnalysesEnabled = false; });
+      it('ends the ranking there, and gives São Paulo its analysis back later', async () => {
+        window.history.replaceState(null, '', '/map?scope=sp&a=lacuna');
+        render(<MapComponent />);
+        act(() => { jest.advanceTimersByTime(1500); });
+        fireEvent.click(await screen.findByRole('button', { name: 'Municípios' }));
+        expect(linkParams().get('view')).toBe('municipalities');
+        expect(linkParams().has('a')).toBe(false);
+
+        goTo(place);
+        if (place === 'Brasil') {
+          fireEvent.click(await screen.findByRole('button', { name: 'bbp click' }));
+          await waitFor(() => expect(linkParams().get('area')).toBe('MT'));
+        }
+        const link = window.location.search;
+        fireEvent.click(await screen.findByRole('button', { name: 'Mapa' }));
+        expect(window.location.search).toBe(link);
+        expect(linkParams().has('a')).toBe(false);
+        expect(linkParams().has('view')).toBe(false);
+        fireEvent.click(screen.getByRole('button', { name: 'Mapa' }));
+
+        goTo('São Paulo');
+        await waitFor(() => expect(linkParams().get('a')).toBe('lacuna'));
+        expect(linkParams().has('view')).toBe(false);
+        expect(screen.queryByRole('button', { name: 'Fechar o ranking' })).not.toBeInTheDocument();
+      });
+    });
+
+    it('keeps the ranking open from São Paulo to Minas Gerais, which has one', async () => {
+      mockDesktop = false;
+      window.history.replaceState(null, '', '/map?scope=sp');
+      render(<MapComponent />);
+      act(() => { jest.advanceTimersByTime(1500); });
+      fireEvent.click(await screen.findByRole('button', { name: 'Municípios' }));
+      goTo('Minas Gerais');
+      expect(await screen.findByRole('button', { name: 'Fechar o ranking' })).toBeInTheDocument();
+      expect(linkParams().get('scope')).toBe('mg');
+    });
+
+    it.each([
+      ['Dividir por', () => fireEvent.change(screen.getByRole('combobox', { name: 'Dividir por' }), { target: { value: 'uf' } })],
+      ['the preliminary years', () => fireEvent.click(screen.getByRole('checkbox', { name: /preliminar/ }))],
+    ])('stops playing the years in Brasil for good when the reader changes %s', async (_what, change) => {
+      mockCropYears = true;
+      await open('scope=br&crop=soybean');
+      fireEvent.click(await screen.findByRole('button', { name: 'Ver os anos' }));
+      expect(screen.queryByRole('button', { name: 'Ver os anos' })).not.toBeInTheDocument();
+      change();
+      expect(await screen.findByRole('button', { name: 'Ver os anos' })).toBeInTheDocument();
+      if (_what === 'Dividir por') fireEvent.change(screen.getByRole('combobox', { name: 'Dividir por' }), { target: { value: 'municipality' } });
+      expect(screen.getByRole('button', { name: 'Ver os anos' })).toBeInTheDocument();
+    });
+
+    it('leaves the tool for a city of another state', async () => {
+      await open('scope=sp&tool=compare');
+      search('londrina');
+      await waitFor(() => expect(linkParams().get('scope')).toBe('pr'));
+      expect(linkParams().has('tool')).toBe(false);
+      expect(screen.queryByTestId('compare-layer')).not.toBeInTheDocument();
+    });
+
+    it('draws a layer only where the place is', async () => {
+      await open('scope=pr');
+      fireEvent.click(screen.getByTestId('layer-toggle-biogas_plant'));
+      expect(await screen.findByTestId('infrastructure-layer-biogas_plant')).toHaveAttribute('data-uf', 'PR');
+      fireEvent.click(screen.getByTestId('layer-toggle-gas_pipeline_transport'));
+      expect(await screen.findByTestId('infrastructure-layer-gas_pipeline_transport')).toHaveAttribute('data-within', 'PR');
+      expect(screen.getByTestId('layer-toggle-highway_federal')).toBeDisabled();
+      goTo('Toda a região');
+      await waitFor(() => expect(screen.getByTestId('infrastructure-layer-biogas_plant').dataset.within?.split(',').sort()).toEqual(['PR', 'RS', 'SC']));
+    });
+
+    it('offers the state clicked in Brasil as a place to open', async () => {
+      await open('scope=br&level=uf');
+      fireEvent.click(await screen.findByRole('button', { name: 'bbp click' }));
+      fireEvent.click(within(await screen.findByTestId('map-result-card')).getByRole('button', { name: 'Ver este estado' }));
+      await waitFor(() => expect(linkParams().get('scope')).toBe('mt'));
+      expect(linkParams().has('area')).toBe(false);
+    });
+
+    it('greys the crops in the phones\' Mapa sheet, with no levels to choose', async () => {
+      mockDesktop = false;
+      window.history.replaceState(null, '', '/map?scope=pr');
+      render(<MapComponent />);
+      act(() => { jest.advanceTimersByTime(1500); });
+      fireEvent.click(await screen.findByRole('button', { name: /^Mapa$/ }));
+      const crops = await screen.findByLabelText('Cultura');
+      expect(within(crops).getByRole('option', { name: /^Algodão/ })).toBeDisabled();
+      expect(screen.queryByRole('group', { name: 'Nível' })).not.toBeInTheDocument();
+    });
+
+    it('opens the place sheet with "/" on phones', async () => {
+      mockDesktop = false;
+      window.history.replaceState(null, '', '/map?scope=pr');
+      render(<MapComponent />);
+      act(() => { jest.advanceTimersByTime(1500); });
+      await screen.findByTestId('bbp-layer');
+      fireEvent.keyDown(window, { key: '/' });
+      expect(await screen.findByRole('dialog', { name: 'Lugar do mapa' })).toBeInTheDocument();
+    });
+  });
+
   describe('Docked panel and result card (md and up)', () => {
     beforeEach(() => {
       mockDesktop = true;
@@ -1982,16 +2319,18 @@ describe('MapComponent', () => {
 
     it.each([['SP', false], ['Brasil', true]])('puts "/" in the map\'s own search, but not while typing (%s)', async (_scope, brazil) => {
       mockMonitorEnabled = brazil;
+      mockDesktop = true;
       if (brazil) window.history.replaceState(null, '', '/map?scope=br');
       render(<MapComponent />);
       act(() => { jest.advanceTimersByTime(1500); });
-      const search = await screen.findByRole('combobox', { name: /Buscar município/ });
+      const search = await screen.findByRole('combobox', { name: 'Buscar região, estado ou município' });
       expect(fireEvent.keyDown(document.body, { key: '/', ctrlKey: true })).toBe(true);
       expect(search).not.toHaveFocus();
       // Prevented: the slash is not typed into the box.
       expect(fireEvent.keyDown(document.body, { key: '/' })).toBe(false);
       expect(search).toHaveFocus();
       expect(fireEvent.keyDown(search, { key: '/' })).toBe(true);
+      mockDesktop = false;
     });
   });
 

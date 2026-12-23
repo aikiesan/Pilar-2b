@@ -48,6 +48,8 @@ interface MobileBottomSheetProps {
   onOpenTab?: (tab: 'filters' | 'municipalities' | 'layers') => void;
   /** The ranking left the screen, whichever way: the map stops painting it. */
   onLeaveMunicipalities?: () => void;
+  /** The map paints the ranking. When something else takes the map (the Monitor's bar, another place), its sheet closes. */
+  municipalitiesOn?: boolean;
   /** Open from the start, for a link to the ranking. */
   initialSheet?: 'municipalities';
   scopeUf?: 'SP' | 'MG';
@@ -82,11 +84,16 @@ export default function MobileBottomSheet({
   residueBreakdownAvailable = true,
   availableResidueCategories,
   scenario, onScenarioChange, daltonic, onToggleDaltonic, scopeUf = 'SP',
-  filters, municipalities, onOpenTab, onLeaveMunicipalities, initialSheet,
+  filters, municipalities, municipalitiesOn, onOpenTab, onLeaveMunicipalities, initialSheet,
 }: MobileBottomSheetProps) {
   const t = useTranslations('Map');
   const metricText = useMetricText();
   const [activeSheet, setActiveSheet] = useState<ActiveSheet>(initialSheet ?? null);
+  const [wasOn, setWasOn] = useState(municipalitiesOn);
+  if (wasOn !== municipalitiesOn) {
+    setWasOn(municipalitiesOn);
+    if (!municipalitiesOn && activeSheet === 'municipalities') setActiveSheet(null);
+  }
   // The tool sheets and the profile stand on this bar, not under it.
   const tabBarRef = useBottomBarHeight();
   const [showBiomassTypes, setShowBiomassTypes] = useState(false);

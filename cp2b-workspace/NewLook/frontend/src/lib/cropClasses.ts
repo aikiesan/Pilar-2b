@@ -69,6 +69,12 @@ export function cropClassColors(opts: {
   return spreadStops(ramp, CROP_CLASS_COUNT);
 }
 
+/** The middle of the five colours, for values that have no classes. */
+const FEW_COLOR = 2;
+/** The server cuts classes from five positive values up; below that (the Distrito Federal is one municipality) one colour says "has a value". */
+export const tooFewToClass = (map: PaintMap): boolean =>
+  !map.unavailable && map.unit !== '1' && !map.breaks && Object.values(map.values).some((v) => typeof v === 'number' && v > 0);
+
 /**
  * The fill of each IBGE code, or null while there is nothing to paint (no answer
  * yet, or the API says the view is unavailable). A code the API did not send is
@@ -80,7 +86,12 @@ export function cropFillFor(
 ): ((code: string) => string) | null {
   if (!map || map.unavailable) return null;
   const keys = classKeys(classUnit(map.unit));
+  const few = tooFewToClass(map);
   return (code: string) => {
+    if (few) {
+      const value = map.values[code];
+      if (typeof value === 'number' && value > 0) return colors[FEW_COLOR];
+    }
     const cls = classFor(map.values[code], map.breaks, classUnit(map.unit));
     if (cls === 'zero') return servesZeros(map) ? ZERO_FILL : NO_DATA_FILL;
     const index = keys.indexOf(cls);
@@ -89,7 +100,8 @@ export function cropFillFor(
 }
 
 export interface CropLegendRow {
-  kind: 'class' | 'zero' | 'novalue';
+  /** `few`: any value, where there are too few of them to class. */
+  kind: 'class' | 'few' | 'zero' | 'novalue';
   color: string;
   /** Lower limit (inclusive) and upper limit (exclusive), null when open. */
   from: number | null;
@@ -106,6 +118,7 @@ export function cropLegendRows(map: PaintMap, colors: readonly string[]): CropLe
       rows.push({ kind: 'class', color: colors[i], from: edges[i], to: edges[i + 1] });
     }
   }
+  if (tooFewToClass(map)) rows.push({ kind: 'few', color: colors[FEW_COLOR], from: null, to: null });
   if (servesZeros(map)) rows.push({ kind: 'zero', color: ZERO_FILL, from: 0, to: 0 });
   rows.push({ kind: 'novalue', color: NO_DATA_FILL, from: null, to: null });
   return rows;

@@ -22,7 +22,7 @@ from app.core.database import get_db
 from app.core.response_cache import cached_json_response
 from app.services import feedstock_map as svc
 from app.services.feedstock_map import FeedstockError
-from app.services.monitor_state import narrow_to_state, state_code
+from app.services.monitor_state import place_filter
 
 CACHE_TTL = 900
 
@@ -61,10 +61,9 @@ def _error(e: FeedstockError) -> JSONResponse:
     return JSONResponse(status_code=e.status, content={"code": e.code, "message": e.message})
 
 
-def _build(variable: Optional[str], year: Optional[str], uf: Optional[str]) -> dict:
+def _build(variable: Optional[str], year: Optional[str]) -> dict:
     with read_only_cursor() as cur:
-        national = svc.get_feedstock_map(cur, variable, year)
-    return narrow_to_state(national, uf) if uf else national
+        return svc.get_feedstock_map(cur, variable, year)
 
 
 @router.get("/feedstock-map")
@@ -73,22 +72,24 @@ def feedstock_map(
     variable: Optional[str] = None,
     year: Optional[str] = None,
     uf: Optional[str] = None,
+    region: Optional[str] = None,
 ) -> Response:
     if request.query_params.get("format") not in (None, "", "json"):
         return _error(FeedstockError(400, "bad_param", "format=csv is not offered on this route"))
-    if uf and state_code(uf) is None:
-        return _error(FeedstockError(400, "bad_param", "uf must be a state, like SP"))
-    uf = uf.upper() if uf else None
+    asked = place_filter(uf, region)
+    if isinstance(asked, str):
+        return _error(FeedstockError(400, "bad_param", asked))
+    place, narrow = asked
     # urlencode: a value holding & or = cannot pose as another parameter.
     query = urlencode(
-        [(k, v) for k, v in (("variable", variable), ("year", year), ("uf", uf)) if v]
+        [(k, v) for k, v in (("variable", variable), ("year", year), *place.items()) if v]
     )
     try:
         # The connection is opened inside build, so a cache hit opens none.
         return cached_json_response(
             request,
             f"monitor:feedstock-map:{query}",
-            lambda: _build(variable, year, uf),
+            lambda: narrow(_build(variable, year)),
             ttl=CACHE_TTL,
             pool="monitor",
         )
@@ -110,8 +111,8 @@ def feedstock_timeseries(
 ) -> Response:
     if request.query_params.get("format") not in (None, "", "json"):
         return _error(FeedstockError(400, "bad_param", "format=csv is not offered on this route"))
-    # sp and SP are one answer, cached once.
-    code = code.upper() if code else None
+    # sp and SP are one answer, cached once. A region is written in small letters.
+    code = code.upper() if code and level != "region" else code
     query = urlencode(
         [(k, v) for k, v in (("variable", variable), ("level", level), ("code", code)) if v]
     )

@@ -42,6 +42,8 @@ const ROW =
 export interface AnalysesPanelProps {
   /** The state in view; undefined in Brasil. */
   uf?: 'SP' | 'MG';
+  /** Neither Brasil nor SP and MG: another state, or a region. */
+  elsewhere?: boolean;
   /** The tools on offer (lib/mapTools). */
   tools: readonly MapToolId[];
   activeTool: MapToolId | null;
@@ -72,7 +74,7 @@ function Mark({ icon: Icon }: { icon: LucideIcon }) {
 }
 
 export default function AnalysesPanel({
-  uf, tools, activeTool, onTool, activeQuestion, onQuestion, registry, colorMode, onColorMode, onJump,
+  uf, tools, activeTool, onTool, activeQuestion, onQuestion, registry, colorMode, onColorMode, onJump, elsewhere = false,
 }: AnalysesPanelProps) {
   const t = useTranslations('Map.panel');
   const tm = useTranslations('Map');
@@ -105,7 +107,7 @@ export default function AnalysesPanel({
     <div data-tour="map-tools">
       {off && onJump && (
         <p className="mb-2 text-ink-muted">
-          {t('analyses_brazil')}{' '}
+          {t(elsewhere ? 'analyses_elsewhere' : 'analyses_brazil')}{' '}
           <button type="button" onClick={onJump} className={PANEL_LINK}>{t('see_sp')}</button>
         </p>
       )}

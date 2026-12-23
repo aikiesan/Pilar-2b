@@ -15,6 +15,7 @@ import { useFormat } from '@/hooks/useFormat';
 import { useInfrastructureLayer } from '@/hooks/useGeospatialData';
 import { layerLineStyle, symbolSvg } from '@/data/layerSymbols';
 import { escapeHtml } from '@/lib/html';
+import { placeFeatures, type PlaceOutline } from '@/lib/placeFeatures';
 import { useDataSources } from '@/hooks/useDataSources';
 import { layerSources, type DataSource } from '@/lib/dataSources';
 import { useRendererCleanup } from './useRendererCleanup';
@@ -55,6 +56,8 @@ interface InfrastructureLayerProps {
   /** Server-side bbox filter, for layers whose uf is NULL by design (lines and
    *  polygons that cross state borders). 'min_lng,min_lat,max_lng,max_lat'. */
   bbox?: string;
+  /** Draw only what this place holds of the layer; the caller gives each place its own `key`. */
+  within?: PlaceOutline;
   /**
    * Leaflet pane to draw into. Infrastructure must sit ABOVE the municipality
    * choropleth: that choropleth renders on a canvas in the default overlayPane
@@ -231,7 +234,7 @@ function popupSources(sources: DataSource[], label: string, unchecked: string): 
   return `<p style="margin: 6px 0 0; font-size: 11px; color: #6b7280;">${escapeHtml(label)} ${items}</p>`;
 }
 
-export default function InfrastructureLayer({ layerType, onStatus, uf, bbox, pane }: InfrastructureLayerProps) {
+export default function InfrastructureLayer({ layerType, onStatus, uf, bbox, within, pane }: InfrastructureLayerProps) {
   const t = useTranslations('Map.infrastructure');
   const tSources = useTranslations('dataSources');
   // Lines and areas draw as SVG in their pane, never on a canvas. With the
@@ -268,7 +271,11 @@ export default function InfrastructureLayer({ layerType, onStatus, uf, bbox, pan
     sources.current = layerSources(catalog, layerType);
   }, [catalog, layerType]);
   // Use React Query hook for automatic caching and background refetching
-  const { data, loading, error, isFetching } = useInfrastructureLayer(layerType, true, uf, bbox);
+  const { data: served, loading, error, isFetching } = useInfrastructureLayer(layerType, true, uf, bbox);
+  const data = useMemo(
+    () => (served && within && Array.isArray(served.features) ? placeFeatures(served, within.ufs, within.outlines) : served),
+    [served, within],
+  );
   const featureCount = Array.isArray(data?.features) ? data.features.length : 0;
 
   useEffect(() => {

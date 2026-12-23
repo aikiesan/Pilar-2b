@@ -39,6 +39,14 @@ describe('CropLegend', () => {
     expect(rows[6]).toHaveTextContent('Sem dado');
   });
 
+  it('says why there is one colour where the place has too few values to class', () => {
+    render(<CropLegend map={{ ...map, values: { a: 5, b: 9 }, breaks: null }} colors={colors} title="t" scopeLabel="Distrito Federal" />);
+    const rows = screen.getAllByRole('listitem');
+    expect(rows.map(swatch)).toEqual(['#c3', NO_DATA_FILL]);
+    expect(rows[0]).toHaveTextContent('com valor');
+    expect(screen.getByText('Poucos municípios para dividir em faixas.')).toBeInTheDocument();
+  });
+
   it('folds like MapLegend', () => {
     render(<CropLegend map={map} colors={colors} title="t" scopeLabel="Brasil" />);
     fireEvent.click(screen.getByRole('button', { name: 'Recolher legenda' }));

@@ -62,6 +62,11 @@ it('gives the total, its change and the state\'s share of Brazil', () => {
   const total = { value: 5445273, since: -0.0218, sinceYear: 2014, share: 0.5384, reported: null };
   const { rerender } = render(<MonitorTotal years={{ total, unit: 'ha', year: 2024 }} />);
   expect(screen.getByTestId('monitor-total')).toHaveTextContent('5,4 mi hectares−2,2% desde 2014, 53,8% do Brasil');
+  // 205 ha of 10 million is not "0%"; a true zero is.
+  rerender(<MonitorTotal years={{ total: { ...total, share: 0.00002 }, unit: 'ha', year: 2024 }} />);
+  expect(screen.getByTestId('monitor-total')).toHaveTextContent(', <0,1% do Brasil');
+  rerender(<MonitorTotal years={{ total: { ...total, value: 0, share: 0 }, unit: 'ha', year: 2024 }} />);
+  expect(screen.getByTestId('monitor-total')).toHaveTextContent(', 0% do Brasil');
   rerender(<MonitorTotal years={{ total: { ...total, since: null, share: null }, unit: 'ha', year: 2014 }} />);
   expect(screen.getByTestId('monitor-total')).toHaveTextContent('em 2014');
 });

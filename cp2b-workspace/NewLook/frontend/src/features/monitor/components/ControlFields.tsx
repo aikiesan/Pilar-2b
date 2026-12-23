@@ -20,6 +20,7 @@ export default function ControlFields({
   preliminaryYears,
   onChange,
   hide = [],
+  missingCrops,
 }: {
   state: MonitorState
   crops: Crop[]
@@ -30,7 +31,9 @@ export default function ControlFields({
    * Controls a host leaves out: /map paints PAM, filled, so it hides the source and display; its left
    * window also hides the crop, quantity and year, which the Biomass Monitor bar holds.
    */
-  hide?: ReadonlyArray<'crop' | 'quantity' | 'year' | 'source' | 'display'>
+  hide?: ReadonlyArray<'crop' | 'quantity' | 'year' | 'source' | 'display' | 'level'>
+  /** Crops the place in view has no value for: listed, off, with the reason. */
+  missingCrops?: { codes: ReadonlySet<string>; why: string }
 }) {
   const t = useTranslations('monitor')
   const crop = crops.find(c => c.code === state.crop)
@@ -50,8 +53,8 @@ export default function ControlFields({
           className='min-h-10 w-full rounded-lg border border-line-strong bg-paper px-3 text-[0.9375rem] text-ink focus-ring'
         >
           {crops.map(c => (
-            <option key={c.code} value={c.code}>
-              {cropLabel(c.code)}
+            <option key={c.code} value={c.code} disabled={missingCrops?.codes.has(c.code)}>
+              {missingCrops?.codes.has(c.code) ? `${cropLabel(c.code)} (${missingCrops.why})` : cropLabel(c.code)}
             </option>
           ))}
         </select>
@@ -106,6 +109,7 @@ export default function ControlFields({
         />
       </div>
       )}
+      {!hide.includes('level') && (
       <div>
         <span className='mb-1 block text-[0.8125rem] text-ink-muted'>{t('controls.level')}</span>
         <Segmented<MapLevel>
@@ -115,6 +119,7 @@ export default function ControlFields({
           options={(['municipality', 'rgint', 'uf'] as const).map(l => ({ value: l, label: t(`levels.${l}`) }))}
         />
       </div>
+      )}
       {preliminaryYears.length > 0 && (
         <label className='flex cursor-pointer items-center gap-2 text-sm'>
           <input

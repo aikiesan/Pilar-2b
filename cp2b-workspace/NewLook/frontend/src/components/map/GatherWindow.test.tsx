@@ -43,6 +43,29 @@ describe('GatherWindow', () => {
     expect(screen.queryByRole('group', { name: 'Raio' })).not.toBeInTheDocument()
   })
 
+  it('while the account is not known yet: only says it is loading, whatever the link brings', () => {
+    renderWindow({
+      access: 'loading', point, result,
+      choices: { amounts: result.bySource, sources: ['agricultural'], onSources: jest.fn(), take: 50, onTake: jest.fn() },
+    })
+    expect(screen.getByRole('status')).toHaveTextContent('carregando')
+    expect(screen.queryByRole('group')).not.toBeInTheDocument()
+    expect(screen.queryByText(/num raio de/)).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button')).toHaveLength(1) // close
+  })
+
+  it('signed out on a link by municipality: sign-in comes back to that municipality', () => {
+    window.history.replaceState(null, '', '/map?scope=sp&tool=gather&hub=3543402&radius=50')
+    try {
+      renderWindow({ access: 'sign_in', point })
+      const href = decodeURIComponent(screen.getByRole('link', { name: 'Entrar' }).getAttribute('href')!)
+      expect(href).toContain('hub=3543402')
+      expect(href).not.toContain('lat=')
+    } finally {
+      window.history.replaceState(null, '', '/')
+    }
+  })
+
   it('idle: says to click the map, at the chosen radius', () => {
     renderWindow({ radius: 25 })
     expect(screen.getByText(/num raio de 25 km/)).toBeInTheDocument()

@@ -2,7 +2,7 @@
 
 /**
  * The years of whatever the Monitor paints, in one shape for the panel, the
- * legend and the cards: the scope's total of each year (a state's, Brazil's),
+ * legend and the cards: the scope's total of each year (a state's, a region's, Brazil's),
  * the bars, and the change between the first and the last.
  *
  * Totals are served (/timeseries for a crop, one source only; the feedstocks'
@@ -35,19 +35,19 @@ export interface YearsOf {
 /** Answered, with no series from this source. */
 const NO_POINTS: readonly YearPoint[] = [];
 
-export function useMonitorYears(view: YearsOf | null, uf: 'SP' | 'MG' | undefined, changeOn: boolean) {
+export function useMonitorYears(view: YearsOf | null, place: string | undefined, changeOn: boolean) {
   const data = view?.data;
   const crop = data && 'crop' in data ? data : undefined;
   const variable = data && 'variable' in data ? data.variable : undefined;
   const served = variable !== undefined && variable !== PLANTED_FOREST;
-  const scope = seriesScope(uf);
+  const scope = seriesScope(place);
   const release = view?.release ?? null;
 
   const request = crop && { crop: crop.crop, metric: crop.metric };
   const cropOwn = useTimeseries(release, request ? { ...request, ...scope } : null);
-  const cropCountry = useTimeseries(release, request && uf ? { ...request, level: 'brazil', code: 'BR' } : null);
+  const cropCountry = useTimeseries(release, request && place ? { ...request, level: 'brazil', code: 'BR' } : null);
   const feedOwn = useFeedstockSeries(served ? { variable, ...scope } : null);
-  const feedCountry = useFeedstockSeries(served && uf ? { variable, level: 'brazil', code: 'BR' } : null);
+  const feedCountry = useFeedstockSeries(served && place ? { variable, level: 'brazil', code: 'BR' } : null);
 
   const source = crop?.source;
   const own: readonly YearPoint[] | undefined = served ? feedOwn.data?.points : cropOwn.data && (cropOwn.data.series.find((s) => s.source === source)?.points ?? NO_POINTS);

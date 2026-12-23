@@ -4,6 +4,7 @@
  * year. Plain rules over served values; the only arithmetic is a difference, a
  * percentage and the limits of the change's classes, which no route serves.
  */
+import { isRegion } from '@/data/brazilStates';
 import { NO_DATA_FILL } from '@/lib/mapMetrics';
 
 /** The bars and "desde 2014" start here. Earlier years stay on the Monitor's own page. */
@@ -42,8 +43,11 @@ export function latestFinal(years: readonly number[], preliminary: readonly numb
 /** The first year of the bars. */
 export const firstBarYear = (years: readonly number[]): number | null => years.find((y) => y >= FIRST_BAR_YEAR) ?? null;
 
-/** Whose totals are read: the state in view, or the country. */
-export const seriesScope = (uf: string | undefined) => (uf ? ({ level: 'uf', code: uf } as const) : ({ level: 'brazil', code: 'BR' } as const));
+/** Whose totals are read: the place in view ("PR", "sul"), or the country. */
+export const seriesScope = (place: string | undefined) =>
+  !place
+    ? ({ level: 'brazil', code: 'BR' } as const)
+    : isRegion(place) ? ({ level: 'region', code: place } as const) : ({ level: 'uf', code: place } as const);
 
 /**
  * The first and the last year the scope itself has a value in: `years` are the

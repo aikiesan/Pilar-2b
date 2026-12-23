@@ -105,6 +105,17 @@ describe('MonitorPanel', () => {
     expect(onFeedChange).not.toHaveBeenCalled();
   });
 
+  it('keeps a crop the place does not have in sight, off, with the reason', () => {
+    const { onChange, unmount } = setup({ uf: 'AP', place: 'Amapá', pick: soy, years: [2023], missingCrops: new Set(['cotton']) });
+    const cotton = screen.getByRole('radio', { name: 'Algodão' });
+    expect(cotton).toHaveAccessibleDescription('não há em AP');
+    fireEvent.click(cotton);
+    expect(onChange).not.toHaveBeenCalled();
+    unmount();
+    setup({ uf: 'sul', place: 'Sul', pick: soy, years: [2023], missingCrops: new Set(['cotton']) });
+    expect(screen.getByRole('radio', { name: 'Algodão' })).toHaveAccessibleDescription('não há na região');
+  });
+
   it('asks for an account for planted forest, and keeps it out of Brasil', () => {
     const feed = { pick: { variable: null, year: null }, years: [], onChange: jest.fn() };
     const { unmount } = setup({ feed: { ...feed, off: { silviculture: 'sign_in' } } });

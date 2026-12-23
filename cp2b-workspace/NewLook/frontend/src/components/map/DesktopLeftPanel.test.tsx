@@ -125,4 +125,17 @@ describe('DesktopLeftPanel', () => {
     draw({ place: 'Brasil', national: true, level: 'uf', tab: 'monitor' });
     expect(screen.getByText('Brasil, por estado')).toBeInTheDocument();
   });
+
+  it.each(['potential', 'municipalities', 'project'] as const)('in a place without a calculation, says so in %s and nothing else', (tab) => {
+    draw({ place: 'Paraná', national: true, tab, pending: <p>Cálculo em desenvolvimento.</p> });
+    const panel = screen.getByRole('tabpanel');
+    expect(panel).toHaveTextContent('Cálculo em desenvolvimento.');
+    expect(within(panel).queryByText('Campinas')).not.toBeInTheDocument();
+    expect(within(panel).queryByText(/calculado para/i)).not.toBeInTheDocument();
+  });
+
+  it('names the place in the Monitor, which it divides by municipality', () => {
+    draw({ place: 'Paraná', national: true, tab: 'monitor', pending: <p>x</p> });
+    expect(screen.getByText('Paraná, por município')).toBeInTheDocument();
+  });
 });

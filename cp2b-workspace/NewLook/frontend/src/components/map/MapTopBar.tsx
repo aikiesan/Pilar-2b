@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The scope and the municipality search in one frame, in the middle of the
+ * The place control (PlaceBar: path and search), in the middle of the
  * site header (md and up), so nothing but results floats over the map. The
  * header offers an empty slot on /map (mapBarSlot); on a page without it the
  * bar is drawn where it is mounted, over the map.
@@ -16,7 +16,7 @@ const findSlot = () => document.getElementById(MAP_BAR_SLOT_ID);
 export default function MapTopBar({ children }: { children: ReactNode }) {
   const slot = useSyncExternalStore(noChange, findSlot, () => null);
   const bar = (
-    <div className="surface-light flex h-8 w-full min-w-0 max-w-[540px] items-stretch rounded-[7px] border border-line-strong bg-paper text-ink [@media(pointer:coarse)]:h-11">
+    <div className="h-[34px] w-full min-w-0 max-w-[760px] [@media(pointer:coarse)]:h-11">
       {children}
     </div>
   );

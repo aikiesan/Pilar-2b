@@ -28,6 +28,7 @@ export interface BiomassMonitorBarProps extends MonitorBinding {
 
 export default function BiomassMonitorBar({
   crops,
+  missingCrops,
   pick,
   years,
   preliminaryYears,
@@ -131,6 +132,7 @@ export default function BiomassMonitorBar({
             <MonitorControls
               time={time}
               crops={crops}
+              missingCrops={missingCrops}
               pick={pick}
               years={years}
               preliminaryYears={preliminaryYears}

@@ -70,4 +70,13 @@ describe('cropLegendRows', () => {
   it('has one row for zero and no value in a crop, and no class rows without breaks', () => {
     expect(cropLegendRows(map({}, { breaks: null }), ['c1', 'c2', 'c3', 'c4', 'c5']).map((r) => r.kind)).toEqual(['novalue']);
   });
+
+  it('paints the values with one colour where there are too few to class, never as missing', () => {
+    const colors = ['c1', 'c2', 'c3', 'c4', 'c5'];
+    const few = map({ a: 12, b: 900, zero: 0, missing: null }, { breaks: null });
+    const fill = cropFillFor(few, colors)!;
+    expect([fill('a'), fill('b')]).toEqual(['c3', 'c3']);
+    expect([fill('zero'), fill('missing')]).toEqual([NO_DATA_FILL, NO_DATA_FILL]);
+    expect(cropLegendRows(few, colors).map((r) => [r.kind, r.color])).toEqual([['few', 'c3'], ['novalue', NO_DATA_FILL]]);
+  });
 });

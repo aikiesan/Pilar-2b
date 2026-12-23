@@ -319,12 +319,6 @@
       "municipalities": "Municipal­ities",
       "project": "Project"
     },
-    "search": {
-      "label": "Search municipality",
-      "placeholder": "Name or IBGE code…",
-      "clear_aria": "Clear search",
-      "no_match": "No municipality with that name on the map. Check the spelling or clear the search."
-    },
     "residues": {
       "sugarcane": "Sugarcane",
       "soybean": "Soybean",
@@ -680,7 +674,9 @@
       "cvd_palette_aria": "Color-blind-safe palette",
       "mg_beta": "Minas Gerais — beta pilot",
       "title": "Legend",
-      "on_map": "On the map"
+      "on_map": "On the map",
+      "few": "has a value",
+      "few_note": "Too few municipalities to split into ranges."
     },
     "potentialCategory": {
       "high": "High potential",
@@ -765,16 +761,6 @@
       "unavailable": "{layer} unavailable",
       "empty": "The server returned an empty layer.",
       "error": "The layer could not be loaded. Try again later."
-    },
-    "scope": {
-      "toggle_title": "Switch between São Paulo and the Minas Gerais beta pilot",
-      "sp_option": "São Paulo (canonical)",
-      "mg_option": "Minas Gerais (beta pilot)",
-      "shown": "{count} municipalities shown",
-      "toggle_title_br": "Choose between Brazil, São Paulo and the Minas Gerais beta pilot",
-      "br_option": "Brazil (crop biomass)",
-      "br_name": "Brazil",
-      "label": "Scope"
     },
     "magnitude": {
       "aria_dots": "Dot map legend",
@@ -887,7 +873,13 @@
       "year_on_map": "on the map: {year}",
       "sources_failed": "The list of sources did not load.",
       "data_page": "Data page",
-      "sources_hint": "Where the map’s data comes from"
+      "sources_hint": "Where the map’s data comes from",
+      "pending_state": "Calculation in development for this state.",
+      "pending_region": "Calculation in development for the states of this region.",
+      "pending_region_some": "Calculated for {states}. Calculation in development for the other states of this region.",
+      "see_monitor": "Open the Monitor",
+      "analyses_elsewhere": "The analyses work in São Paulo and Minas Gerais.",
+      "none_in_region": "none in the region"
     },
     "mobile": {
       "close_layers": "Close layers",
@@ -1007,7 +999,7 @@
         },
         "search": {
           "title": "Find your city",
-          "body": "Type a municipality's name or IBGE code and pick it from the list: the map flies there, outlines it and opens its summary."
+          "body": "Type a city, a state or a region and press Enter: the map goes there and opens its summary. State letters and IBGE codes work too."
         },
         "metric": {
           "title": "What the map measures",
@@ -1026,8 +1018,8 @@
           "body": "Real is the accessible potential, after losses and logistics (CP2b N4). Ideal is the mobilizable potential before them (N3). Color-blind switches to a palette safe for color vision deficiency."
         },
         "scope": {
-          "title": "Scope",
-          "body": "Choose where to look: the whole of Brazil, São Paulo or the Minas Gerais pilot, still being validated (beta)."
+          "title": "Place",
+          "body": "Choose where to look: Brazil, a region, a state or a municipality. The green dot marks the states whose biogas potential is calculated; in the others, the Monitor shows the biomass."
         },
         "basemap": {
           "title": "Basemap",
@@ -1362,7 +1354,8 @@
     "brazil": {
       "map_aria": "Interactive map of crop biomass across the municipalities of Brazil",
       "layer_cp2b": "CP2B's base map (SP and MG): see it in São Paulo or Minas Gerais.",
-      "layer_sp_only": "Loaded for São Paulo only: see it in the SP scope."
+      "layer_sp_only": "Loaded for São Paulo only: see it in the SP scope.",
+      "map_aria_place": "Interactive map of agricultural biomass by municipality: {place}"
     },
     "card": {
       "close": "Close",
@@ -1375,7 +1368,8 @@
       "series_aria": "{metric}, {from} to {to}",
       "loading": "loading",
       "rank_short": "{rank} of {n}",
-      "rank_short_methane": "{rank} of {n} for methane"
+      "rank_short_methane": "{rank} of {n} for methane",
+      "see_state": "See this state"
     },
     "layerAbout": {
       "municipalities": "The municipalities and the map’s colours.",
@@ -1520,6 +1514,53 @@
       "close": "Remove the plant from the map",
       "counted": "{count, plural, =0 {None is counted: {without} without data} other {# counted; {without} without data}}",
       "within_none": "No municipality within {radius} km"
+    },
+    "place": {
+      "open": "Choose the place on the map: {place}",
+      "title": "Place on the map",
+      "menu": "Choose the place",
+      "country": "Brazil",
+      "regions": {
+        "norte": "North",
+        "nordeste": "Northeast",
+        "centro-oeste": "Central-West",
+        "sudeste": "Southeast",
+        "sul": "South"
+      },
+      "region": "Region",
+      "state": "State",
+      "municipality": "Municipality",
+      "kinds": {
+        "country": "Country",
+        "region": "Region",
+        "state": "State"
+      },
+      "whole_country": "All of Brazil",
+      "whole_region": "Whole region",
+      "whole_region_of": "The whole {region}",
+      "whole_state": "Whole state",
+      "pick_state": "Choose a state to see its municipalities.",
+      "with_biogas": "biogas potential calculated",
+      "key": "Biogas potential calculated. The numbers count municipalities.",
+      "key_short": "Biogas potential. Numbers: municipalities.",
+      "see": "See on the map",
+      "see_place": "See {place} on the map",
+      "close": "Close",
+      "label": "Search region, state or municipality",
+      "placeholder": "Region, state, municipality or code",
+      "placeholder_short": "Region, state or municipality",
+      "clear": "Clear search",
+      "results": "Results",
+      "places": "Brazil, regions and states",
+      "municipalities": "Municipalities",
+      "municipalities_of": "Municipalities, {shown} of {total}",
+      "none": "No place with that name or code",
+      "loading": "Loading the municipalities…",
+      "failed": "The list of municipalities did not load.",
+      "found": "{count, plural, =0 {No results} one {# result} other {# results}}",
+      "see_place_o": "See {place} on the map",
+      "see_place_a": "See {place} on the map",
+      "see_region": "See the {place} on the map"
     }
   },
   "metadata": {

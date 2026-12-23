@@ -289,7 +289,26 @@ place the Dots view.
   (`breaks_source: "api_state"`, `null` with fewer than 5), and the answer carries `"uf": "SP"`. The ratio keeps
   its fixed classes. `year` and `preliminary` are the national answer's. A value that is not a state, or `uf` with
   `level=rgint` or `uf`, is `400 bad_param`. Without `uf` the answer is unchanged.
+- `region` (optional; added 2026-12-23, also on `/feedstock-map`): `norte`, `nordeste`, `centro-oeste`, `sudeste` or
+  `sul`. The same as `uf`, for the region's states: classes of its own (`breaks_source: "api_region"`) and
+  `"region": "sul"` in the answer. Anything else, `uf` and `region` together, or `region` with `level=rgint` or `uf`,
+  is `400 bad_param`.
+- `/timeseries` takes `level=region&code=sul`: each year is the sum of the region's states in `v_biomass_by_unit`, and
+  a year in which no state has a value has no point. `min` and `max` are `null` and there is no `ratio`: ranges and
+  ratios do not add up. An unknown region is `404 unknown_area`; a release without `biomass_by_unit` is
+  `404 not_in_release`. `/feedstock-timeseries` takes it too (an unknown region is `400 bad_param` there).
 - About 105 KB raw / 37 KB gzip at municipality level.
+
+### `GET /place-crops?uf=&region=&release=`
+Added 2026-12-23: what one state or one region grows, so a page can open on a crop that is there. Exactly one of `uf`
+and `region`, else `400 bad_param`.
+```json
+{"release_id": 4, "release_label": "…", "year": 2024,
+ "crops": [{"code": "soybean", "years": [2008, 2025], "area_ha": 5773424.0},
+           {"code": "cotton", "years": null, "area_ha": null}]}
+```
+- One row per crop of `/crops`. `years`: the first and last year with a positive area there, declared or observed,
+  preliminary years included; `null` when it has none. `area_ha`: the declared area in `year`, the last final year.
 
 ### Decided for M4 (extended 2026-12-09)
 - `/map?metric=residue` is **PAM-based residue at municipality, rgint and uf level**. MapBiomas-based residue

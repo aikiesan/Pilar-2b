@@ -7,6 +7,7 @@
  * to São Paulo.
  */
 import { useTranslations } from 'next-intl';
+import type { ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import type { BiomassType, ResidueType, VisualizationMode } from '@/types/map';
 import type { DisplayMetric } from '@/types/geospatial';
@@ -58,6 +59,8 @@ export interface PotentialPanelProps {
   painting?: Painting;
   /** Brasil: goes to São Paulo. Its presence is what makes the tab one sentence. */
   onJump?: () => void;
+  /** A place without a calculation: what to say in place of it (NotCalculated). */
+  pending?: ReactNode;
 }
 
 /**
@@ -95,16 +98,20 @@ export default function PotentialPanel({
   displayMetric = 'biomass_tons', onDisplayMetricChange, biomassType, onBiomassTypeChange,
   selectedResidues, onResiduesChange, scenario, onScenarioChange, visualizationMode, onVisualizationModeChange,
   daltonic = false, onToggleDaltonic, enabledCategories, unavailableResidues = NONE, scopeUf,
-  municipalityCount, totalMunicipalities, betaMunicipalityCount, painting, onJump,
+  municipalityCount, totalMunicipalities, betaMunicipalityCount, painting, onJump, pending,
 }: PotentialPanelProps) {
   const t = useTranslations('Map');
   const metricText = useMetricText();
 
-  if (onJump) {
+  if (pending || onJump) {
     return (
       <>
-        <p>{t('panel.potential_brazil')}</p>
-        <button type="button" onClick={onJump} className={PANEL_BUTTON}>{t('panel.see_sp')}</button>
+        {pending ?? (
+          <>
+            <p>{t('panel.potential_brazil')}</p>
+            <button type="button" onClick={onJump} className={PANEL_BUTTON}>{t('panel.see_sp')}</button>
+          </>
+        )}
         <hr className={HAIRLINE} />
         <MapColourRows daltonic={daltonic} onToggleDaltonic={onToggleDaltonic} />
       </>

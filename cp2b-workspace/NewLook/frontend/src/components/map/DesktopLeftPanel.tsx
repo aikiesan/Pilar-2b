@@ -31,8 +31,10 @@ export interface DesktopLeftPanelProps {
   place: string;
   /** What the Monitor divides the scope by. */
   level: MapLevel;
-  /** Brasil: the potential's tab is one sentence, and the country's levels name the Monitor's. */
+  /** Any place but SP and MG: the potential's tab is one sentence, and Brasil's levels name the Monitor's. */
   national?: boolean;
+  /** A state or region without a calculation: what Potencial, Municípios and Projeto say. Absent in Brasil. */
+  pending?: ReactNode;
   tab: MapPanelTab;
   onTabChange: (tab: MapPanelTab) => void;
   folded: boolean;
@@ -76,7 +78,7 @@ function CopyLink() {
 }
 
 export default function DesktopLeftPanel({
-  place, level, national = false, tab, onTabChange, folded, onFoldedChange,
+  place, level, national = false, pending, tab, onTabChange, folded, onFoldedChange,
   potential, monitor, ranking, project, scenarioLabel, layers, analyses, sources, onOpenExport, guide,
 }: DesktopLeftPanelProps) {
   const t = useTranslations('Map');
@@ -96,22 +98,22 @@ export default function DesktopLeftPanel({
         potential: {
           title: t('panels.potential'),
           subtitle: national ? undefined : byMunicipality,
-          body: <PotentialPanel {...potential} />,
+          body: <PotentialPanel {...potential} pending={pending} />,
         },
         monitor: {
           title: t('monitor_bar.title'),
-          subtitle: national ? t(`panel.brazil_by.${level}`) : byMunicipality,
+          subtitle: national && !pending ? t(`panel.brazil_by.${level}`) : byMunicipality,
           body: monitor && <MonitorPanel {...monitor} />,
         },
         municipalities: {
           title: t('panels.municipalities'),
           subtitle: national ? undefined : t('ranking.subtitle', { scenario: scenarioLabel }),
-          body: <div data-tour="map-ranking"><RankingPanel {...ranking} /></div>,
+          body: <div data-tour="map-ranking">{pending ?? <RankingPanel {...ranking} />}</div>,
         },
         project: {
           title: t('panels.project'),
           subtitle: national ? undefined : t('project.subtitle'),
-          body: <div data-tour="map-project"><ProjectPanel {...project} /></div>,
+          body: <div data-tour="map-project">{pending ?? <ProjectPanel {...project} />}</div>,
         },
         layers: {
           title: t('panel.layers_title'),

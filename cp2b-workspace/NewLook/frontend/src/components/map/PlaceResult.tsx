@@ -58,6 +58,7 @@ export function CropResult({ release, state, area, name, map, failed = false, un
   failed?: boolean;
   unitsByCode: Units;
   preliminaryYears: number[];
+  onSeeState?: () => void;
 }) {
   const t = useTranslations('Map.card');
   const tm = useTranslations('monitor');

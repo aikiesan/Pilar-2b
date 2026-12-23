@@ -34,6 +34,17 @@ describe('useFeedstockView', () => {
     expect(mockFeed).toHaveBeenCalledWith({ variable: 'bovino', uf: undefined });
   });
 
+  it('asks for a region by its name, and offers planted forest in no place but SP and MG', () => {
+    mockAccess = 'allowed';
+    const { result } = renderHook(() => useFeedstockView(true, 'feed=bovino', 'nordeste'));
+    expect(mockFeed).toHaveBeenCalledWith({ variable: 'bovino', region: 'nordeste' });
+    expect(result.current.off).toEqual({ silviculture: 'scope' });
+    const forest = renderHook(() => useFeedstockView(true, 'feed=silviculture', 'PR'));
+    expect(forest.result.current.off).toEqual({ silviculture: 'scope' });
+    expect(forest.result.current.active).toBe(false);
+    expect(mockLand).not.toHaveBeenCalledWith(expect.anything(), true);
+  });
+
   it('paints planted forest from the land cover for a signed-in reader, in the state in view', () => {
     mockAccess = 'allowed';
     const { result } = renderHook(() => useFeedstockView(true, 'scope=sp', 'SP'));
