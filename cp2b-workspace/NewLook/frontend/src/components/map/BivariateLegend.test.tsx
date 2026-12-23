@@ -48,7 +48,7 @@ const demoResult: AnalysisResult = {
 describe('BivariateLegend', () => {
   it('the four built-ins render exactly as before', () => {
     render(<Lacuna />)
-    const section = screen.getByRole('region', { name: 'Potencial sem planta' })
+    const section = screen.getByRole('region', { name: 'Potencial sem usina' })
     expect(screen.getByRole('heading', { name: 'Onde há metano e nenhuma usina de biogás?' })).toBeInTheDocument()
     expect(section.textContent).toBe(
       'Onde há metano e nenhuma usina de biogás?' +

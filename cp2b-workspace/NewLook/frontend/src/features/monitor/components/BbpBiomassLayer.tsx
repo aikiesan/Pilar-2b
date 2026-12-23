@@ -21,6 +21,7 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useMap } from 'react-leaflet'
+import { clampRight } from '@/lib/mapFraming'
 import L from 'leaflet'
 import type { GeometryFeature, GeometryResponse, MapResponse } from '../api/types'
 import type { ClassKey } from '../lib/classes'
@@ -312,12 +313,12 @@ export default function BbpBiomassLayer(props: BbpBiomassLayerProps) {
         .addTo(group)
     }
     group.addTo(map)
-    const wide = props.insets.left > 0
-    const height = typeof map.getSize === 'function' ? map.getSize().y : 0
+    const wide = props.insets.left > 0 || props.insets.right > 0
+    const { x: width, y: height } = typeof map.getSize === 'function' ? map.getSize() : { x: Infinity, y: 0 }
     map.fitBounds(outline.getBounds(), {
       maxZoom: Math.max(map.getZoom(), 6),
       paddingTopLeft: [props.insets.left + 24, (props.insets.top ?? 0) + 24],
-      paddingBottomRight: [props.insets.right + 24, Math.round(height * (props.insets.bottomShare ?? 0)) + 24],
+      paddingBottomRight: [clampRight(props.insets.right + 24, props.insets.left + 24, width), Math.round(height * (props.insets.bottomShare ?? 0)) + 24],
       animate: wide && !reducedMotion(),
     })
     return () => {

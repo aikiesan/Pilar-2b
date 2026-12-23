@@ -115,7 +115,7 @@ export default function SimilarWindow({
             <p className="text-sm text-ink-muted">{t('signed_out_body')}</p>
             <Link
               href={loginHref(loginNext)}
-              className={`inline-flex min-h-11 items-center bg-terra-800 px-4 text-sm font-medium text-white transition-colors hover:bg-terra-900 active:bg-terra-950 ${focusRing}`}
+              className={`inline-flex min-h-11 items-center rounded-md bg-terra-800 px-4 text-sm font-medium text-white transition-colors hover:bg-terra-900 active:bg-terra-950 ${focusRing}`}
             >
               {t('sign_in')}
             </Link>

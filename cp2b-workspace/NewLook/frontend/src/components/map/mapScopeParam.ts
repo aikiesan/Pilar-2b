@@ -19,7 +19,7 @@
 import { BRAZIL_STATES, SAO_PAULO_UF, SCOPE_BRAZIL, type MapScope } from '@/data/brazilStates';
 
 /** The query parameters only the CP2B map writes. Their presence marks a link made for SP or MG. */
-export const CP2B_LINK_PARAMS = ['mode', 'r', 'type', 'metric', 'a', 'tool', 'q'] as const;
+export const CP2B_LINK_PARAMS = ['mode', 'r', 'type', 'metric', 'a', 'tool', 'q', 'view', 'by'] as const;
 
 const CP2B_UFS = new Set(['35', '31']);
 

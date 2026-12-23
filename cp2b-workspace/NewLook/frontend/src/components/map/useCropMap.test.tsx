@@ -15,6 +15,7 @@ jest.mock('@/features/monitor/api/queries', () => ({
   useReleases: (enabled: boolean) => mockReleases(enabled),
   useCrops: (release: number | null) => mockCrops(release),
   useMapValues: (release: number | null, request: unknown) => mockMapValues(release, request),
+  useTimeseries: () => ({ data: undefined, isLoading: false }),
 }));
 
 const releases = jest.requireActual('@/features/monitor/__fixtures__/releases.json');
@@ -50,7 +51,7 @@ describe('useCropMap', () => {
     const { result } = renderHook(() => useCropMap(true, 'scope=sp'));
     act(() => result.current.update({ crop: 'sugarcane' }));
     expect(result.current.active).toBe(true);
-    expect(result.current.pick).toEqual({ crop: 'sugarcane', qty: 'area', year: 2024 });
+    expect(result.current.pick).toEqual({ crop: 'sugarcane', qty: 'area', year: 2024, satellite: false });
     expect(mockMapValues).toHaveBeenLastCalledWith(4, {
       crop: 'sugarcane', metric: 'area', source: 'pam', year: 2024, level: 'municipality',
     });
@@ -66,7 +67,40 @@ describe('useCropMap', () => {
   it('reopens a shared crop link painted', () => {
     const { result } = renderHook(() => useCropMap(true, 'scope=sp&crop=coffee&qty=production&year=2023'));
     expect(result.current.active).toBe(true);
-    expect(result.current.pick).toEqual({ crop: 'coffee', qty: 'production', year: 2023 });
+    expect(result.current.pick).toEqual({ crop: 'coffee', qty: 'production', year: 2023, satellite: false });
+  });
+
+  it('asks for the classes of the state in view', () => {
+    const { result } = renderHook(() => useCropMap(true, 'scope=mg', 'MG'));
+    act(() => result.current.update({ crop: 'sugarcane' }));
+    expect(mockMapValues).toHaveBeenLastCalledWith(4, expect.objectContaining({ crop: 'sugarcane', uf: 'MG' }));
+  });
+
+  it('measures the area by satellite on request, and says so in the link', () => {
+    const { result } = renderHook(() => useCropMap(true, 'scope=sp', 'SP'));
+    act(() => result.current.update({ crop: 'sugarcane' }));
+    expect(result.current.hasSatellite).toBe(true);
+    act(() => result.current.update({ satellite: true }));
+    expect(result.current.pick.satellite).toBe(true);
+    expect(mockMapValues).toHaveBeenLastCalledWith(4, expect.objectContaining({ source: 'mapbiomas', metric: 'area' }));
+    expect(new URLSearchParams(window.location.search).get('source')).toBe('mapbiomas');
+    // The satellite counts area only: production is the declared one again.
+    act(() => result.current.update({ qty: 'production' }));
+    expect(result.current.hasSatellite).toBe(false);
+    expect(mockMapValues).toHaveBeenLastCalledWith(4, expect.objectContaining({ source: 'pam', metric: 'production' }));
+    expect(new URLSearchParams(window.location.search).has('source')).toBe(false);
+  });
+
+  it('keeps the declared area for a crop the satellite does not map', () => {
+    const { result } = renderHook(() => useCropMap(true, 'scope=sp&crop=corn_1st&source=mapbiomas', 'SP'));
+    expect(result.current.hasSatellite).toBe(false);
+    expect(result.current.pick.satellite).toBe(false);
+    expect(mockMapValues).toHaveBeenLastCalledWith(4, expect.objectContaining({ crop: 'corn_1st', source: 'pam' }));
+  });
+
+  it('reopens a satellite link', () => {
+    const { result } = renderHook(() => useCropMap(true, 'scope=sp&crop=soybean&source=mapbiomas', 'SP'));
+    expect(result.current.pick.satellite).toBe(true);
   });
 
   it('clears back to the biogas view and out of the URL', () => {

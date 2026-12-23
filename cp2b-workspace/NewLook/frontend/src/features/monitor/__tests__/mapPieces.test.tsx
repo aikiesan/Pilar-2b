@@ -28,13 +28,16 @@ const RATIO = ratioMap as unknown as MapResponse
 const legend = { error: null, hidden: new Set<ClassKey>(), onToggleClass: jest.fn(), onShowAll: jest.fn() }
 
 describe('BbpLegend', () => {
-  it('titles the view and lists the five classes from the API breaks, zero, no value and the count', async () => {
+  it('titles the view and lists the five classes from the API breaks, highest first, one row for zero or no value, and the count', async () => {
     const { container } = render(<BbpLegend state={STATE} map={PAM} {...legend} />)
     expect(screen.getByRole('heading', { name: 'Soja, área, 2024' })).toBeInTheDocument()
-    expect(screen.getAllByRole('checkbox')).toHaveLength(5)
+    const classes = screen.getAllByRole('checkbox')
+    expect(classes).toHaveLength(5)
+    expect(classes[0]).toHaveAccessibleName(/ou mais/)
+    expect(classes[4]).toHaveAccessibleName(/abaixo de 107/)
     expect(screen.getByRole('checkbox', { name: /abaixo de 107/ })).toBeChecked()
     expect(screen.getByRole('checkbox', { name: /ou mais/ })).toBeChecked()
-    expect(screen.getByText('0')).toBeInTheDocument()
+    expect(screen.queryByText('0')).not.toBeInTheDocument()
     expect(screen.getByText('zero ou não informado')).toBeInTheDocument()
     // counts.with_value counts the positive values (PR #72), and the line says so.
     expect(screen.getByText('1.676 de 5.571 municípios com valor acima de zero')).toBeInTheDocument()
@@ -58,6 +61,7 @@ describe('BbpLegend', () => {
     render(<BbpLegend state={{ ...STATE, source: 'ratio' }} map={RATIO} {...legend} />)
     expect(screen.getByRole('heading', { name: /área observada ÷ declarada, 2024/ })).toBeInTheDocument()
     expect(screen.queryByText('0')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('checkbox')[0]).toHaveAccessibleName(/abaixo de/)
     expect(screen.getByText('sem razão (uma fonte falta ou é zero)')).toBeInTheDocument()
     expect(screen.getByText(/municípios com razão$/)).toBeInTheDocument()
   })

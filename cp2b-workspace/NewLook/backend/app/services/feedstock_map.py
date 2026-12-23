@@ -3,6 +3,8 @@
 Contract: docs/monitor/api-contract.md, `GET /feedstock-map`. One variable,
 one year, every municipality, in the shape of `/map`: values by 7-digit IBGE
 code, the unit, the source and national class breaks cut on positive values.
+`GET /feedstock-timeseries` is the same variable over its years, for one
+municipality or summed over a state or the country.
 
 Reads `public.municipality_timeseries` and nothing else, read-only. Values are
 passed through as the ingest stored them: raw IBGE and SNIS numbers in their
@@ -15,6 +17,8 @@ apart from "..", so no "suppressed" flag can be served from it.
 from __future__ import annotations
 
 import statistics
+
+from app.services.profile_place import CAPITAL_BY_UF
 
 # variable -> source_id in municipality_timeseries. Anything else is 400.
 # Subset herds (suino_matrizes, galinaceos_galinhas) and animal products
@@ -71,6 +75,12 @@ def _codes(cur) -> list[str]:
     """Every municipality's 7-digit IBGE code, the keys of `values`."""
     cur.execute("SELECT ibge_code FROM municipalities ORDER BY ibge_code")
     return [str(r["ibge_code"]) for r in cur.fetchall()]
+
+
+def _exists(cur, code: str) -> bool:
+    """Whether this is a municipality's 7-digit IBGE code."""
+    cur.execute("SELECT 1 FROM municipalities WHERE ibge_code = %s", (code,))
+    return cur.fetchone() is not None
 
 
 def _quantile_breaks(values: list) -> list[float] | None:
@@ -142,4 +152,79 @@ def get_feedstock_map(cur, variable: str | None, year: str | None) -> dict:
         "breaks": _quantile_breaks(vals),
         "classing": "quantile",
         "breaks_source": "api_interim",
+    }
+
+
+def _sums(cur, source: str, variable: str, prefix: str) -> list[dict]:
+    """One row a year over the municipalities whose code starts with `prefix` ('' is all)."""
+    cur.execute(
+        "SELECT year::int AS year, sum(value)::float8 AS value, "
+        "count(*) FILTER (WHERE value > 0) AS with_value, count(value) AS reported, "
+        "array_agg(DISTINCT unit) AS units "
+        "FROM municipality_timeseries "
+        "WHERE source_id = %s AND variable = %s AND ibge_code LIKE %s "
+        "GROUP BY year ORDER BY year",
+        (source, variable, f"{prefix}%"),
+    )
+    return [dict(r) for r in cur.fetchall()]
+
+
+def _series_prefix(level: str | None, code: str | None) -> str:
+    """The digits the scope's codes start with. Digits only: LIKE gets no wildcard from outside."""
+    if level == "brazil" and code == "BR":
+        return ""
+    if level == "uf" and code in CAPITAL_BY_UF:
+        return CAPITAL_BY_UF[code][:2]
+    if level == "municipality" and code and len(code) == 7 and code.isascii() and code.isdigit():
+        return code
+    raise FeedstockError(
+        400, "bad_param", "level must be brazil (BR), uf (like SP) or municipality (7 digits)"
+    )
+
+
+def get_feedstock_series(cur, variable: str | None, level: str | None, code: str | None) -> dict:
+    """The variable's every year: one municipality's values, or their sum over a state or Brazil.
+
+    A year in which no municipality of the scope has a row is `null`, never 0.
+    `reported` says how many had a number, zero included, and `with_value` how many a
+    positive one: SNIS answers vary from year to year.
+    """
+    if variable not in VARIABLES:
+        raise FeedstockError(
+            400, "bad_param", f"variable must be one of {', '.join(sorted(VARIABLES))}"
+        )
+    code = code.upper() if code else code
+    prefix = _series_prefix(level, code)
+    source = VARIABLES[variable]
+    if level == "municipality" and not _exists(cur, code):
+        raise FeedstockError(404, "unknown_area", f"no municipality {code}")
+    years = _years(cur, source, variable)
+    if not years:
+        raise FeedstockError(404, "not_in_release", f"no {source} rows for {variable}")
+
+    found = {r["year"]: r for r in _sums(cur, source, variable, prefix)}
+    units = {u for r in found.values() for u in r["units"]}
+    if len(units) > 1:
+        raise FeedstockError(
+            500, "mixed_units", f"{variable} is stored in {', '.join(sorted(units))}"
+        )
+    return {
+        "variable": variable,
+        "source": source,
+        "source_label": SOURCE_LABELS[source],
+        "level": level,
+        "code": code,
+        "unit": units.pop() if units else None,
+        "rule": "as_reported",
+        "aggregation": "none" if level == "municipality" else "sum_of_municipal",
+        "points": [
+            {
+                "year": y["year"],
+                "value": found[y["year"]]["value"] if y["year"] in found else None,
+                "with_value": found[y["year"]]["with_value"] if y["year"] in found else 0,
+                "reported": found[y["year"]]["reported"] if y["year"] in found else 0,
+                "preliminary": bool(y["preliminary"]),
+            }
+            for y in years
+        ],
     }

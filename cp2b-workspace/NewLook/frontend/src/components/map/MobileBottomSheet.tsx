@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { SlidersHorizontal, Layers, ChevronDown, ChevronUp, X } from 'lucide-react';
+import { Building2, Map as MapIcon, Layers, ChevronDown, ChevronUp, X } from 'lucide-react';
 import type { ResidueType, BiomassType, VisualizationMode } from '@/types/map';
 import type { DisplayMetric, ResidueCNMatrix, ColorMode } from '@/types/geospatial';
 import { DISPLAY_METRICS, METRIC_SPECS } from '@/lib/mapMetrics';
@@ -42,6 +42,14 @@ interface MobileBottomSheetProps {
   daltonic: boolean;
   onToggleDaltonic: () => void;
   /** Drives which beta colour modes exist — the C:N ones are SP-only. */
+  /** The Municípios tab's content (the state's ranking); it may close the sheet, when a place is picked. */
+  municipalities?: (close: () => void) => ReactNode;
+  /** A tab was opened: Mapa and Municípios each say what the map paints. */
+  onOpenTab?: (tab: 'filters' | 'municipalities' | 'layers') => void;
+  /** The ranking left the screen, whichever way: the map stops painting it. */
+  onLeaveMunicipalities?: () => void;
+  /** Open from the start, for a link to the ranking. */
+  initialSheet?: 'municipalities';
   scopeUf?: 'SP' | 'MG';
   /**
    * The Filters tab's content in place of the CP2B filters: the Brazil scope's
@@ -51,7 +59,7 @@ interface MobileBottomSheetProps {
   filters?: React.ReactNode;
 }
 
-type ActiveSheet = 'filters' | 'layers' | null;
+type ActiveSheet = 'filters' | 'municipalities' | 'layers' | null;
 
 const BIOMASS_META: { value: BiomassType }[] = [
   { value: 'total' },
@@ -74,11 +82,11 @@ export default function MobileBottomSheet({
   residueBreakdownAvailable = true,
   availableResidueCategories,
   scenario, onScenarioChange, daltonic, onToggleDaltonic, scopeUf = 'SP',
-  filters,
+  filters, municipalities, onOpenTab, onLeaveMunicipalities, initialSheet,
 }: MobileBottomSheetProps) {
   const t = useTranslations('Map');
   const metricText = useMetricText();
-  const [activeSheet, setActiveSheet] = useState<ActiveSheet>(null);
+  const [activeSheet, setActiveSheet] = useState<ActiveSheet>(initialSheet ?? null);
   // The tool sheets and the profile stand on this bar, not under it.
   const tabBarRef = useBottomBarHeight();
   const [showBiomassTypes, setShowBiomassTypes] = useState(false);
@@ -86,7 +94,7 @@ export default function MobileBottomSheet({
 
   const ownFilters = filters !== undefined;
   // The Layers sheet has nothing to show when the scope brings its own filters.
-  const openSheet: ActiveSheet = ownFilters && activeSheet === 'layers' ? null : activeSheet;
+  const openSheet: ActiveSheet = ownFilters && activeSheet !== 'filters' ? null : activeSheet;
   const filterCount = ownFilters ? 0 : selectedResidues.length;
   const activeLayerCount = layers.filter(l => l.visible).length;
   const enabledCategories = availableResidueCategories ?? (
@@ -100,8 +108,15 @@ export default function MobileBottomSheet({
     onResiduesChange(next);
   }, [selectedResidues, onResiduesChange]);
 
-  const toggleSheet = (tab: 'filters' | 'layers') => {
-    setActiveSheet(prev => prev === tab ? null : tab);
+  const closeSheet = () => {
+    if (activeSheet === 'municipalities') onLeaveMunicipalities?.();
+    setActiveSheet(null);
+  };
+  const toggleSheet = (tab: 'filters' | 'municipalities' | 'layers') => {
+    if (activeSheet === tab) { closeSheet(); return; }
+    if (activeSheet === 'municipalities') onLeaveMunicipalities?.();
+    onOpenTab?.(tab);
+    setActiveSheet(tab);
   };
 
   // Layers arrive named in the page locale (MapComponent reads Map.layerNames).
@@ -120,12 +135,12 @@ export default function MobileBottomSheet({
             {/* Sheet header */}
             <div className="flex items-center justify-between">
               <span className="text-sm font-semibold text-ink">
-                {openSheet === 'filters' ? t('panels.filters') : t('panels.layers')}
+                {openSheet === 'filters' ? t('panels.map') : openSheet === 'municipalities' ? t('panels.municipalities') : t('panels.layers')}
               </span>
               <button
                 type="button"
-                onClick={() => setActiveSheet(null)}
-                aria-label={openSheet === 'filters' ? t('mobile.close_filters') : t('mobile.close_layers')}
+                onClick={closeSheet}
+                aria-label={openSheet === 'filters' ? t('mobile.close_map') : openSheet === 'municipalities' ? t('mobile.close_municipalities') : t('mobile.close_layers')}
                 className="flex h-11 w-11 items-center justify-center text-ink-muted hover:bg-paper-sunken"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
@@ -134,6 +149,7 @@ export default function MobileBottomSheet({
 
             {/* FILTERS CONTENT: the scope's own controls, or the CP2B filters */}
             {openSheet === 'filters' && ownFilters && filters}
+            {openSheet === 'municipalities' && <div className="text-[0.8125rem] text-ink">{municipalities?.(closeSheet)}</div>}
             {openSheet === 'filters' && !ownFilters && (
               <>
                 {/* Metric toggle — biomass / biogas / biomethane / bioenergy */}
@@ -414,19 +430,32 @@ export default function MobileBottomSheet({
 
       {/* Persistent tab bar — always visible */}
       <div ref={tabBarRef} data-tour="map-mobile-tabs" className="surface-light min-h-14 flex flex-shrink-0 items-stretch border-t border-line bg-paper pb-[env(safe-area-inset-bottom)]">
-        {/* Filtros */}
+        {/* Mapa */}
         <button
           onClick={() => toggleSheet('filters')}
           className={`flex-1 flex flex-col items-center justify-center gap-0.5 transition-colors ${
             openSheet === 'filters' ? 'text-terra-700 bg-terra-50' : 'text-ink-muted hover:bg-paper-sunken'
           }`}
         >
-          <SlidersHorizontal className="w-5 h-5" />
+          <MapIcon className="w-5 h-5" aria-hidden="true" />
           <span className="text-[10px] font-semibold">
-            {t('panels.filters')}
+            {t('panels.map')}
             {filterCount > 0 && <span className="ml-1 text-terra-600">({filterCount})</span>}
           </span>
         </button>
+
+        {/* Municípios */}
+        {!ownFilters && municipalities && (
+          <button
+            onClick={() => toggleSheet('municipalities')}
+            className={`flex-1 flex flex-col items-center justify-center gap-0.5 transition-colors border-l border-line ${
+              openSheet === 'municipalities' ? 'text-terra-700 bg-terra-50' : 'text-ink-muted hover:bg-paper-sunken'
+            }`}
+          >
+            <Building2 className="w-5 h-5" aria-hidden="true" />
+            <span className="text-[10px] font-semibold">{t('panels.municipalities')}</span>
+          </button>
+        )}
 
         {/* Camadas */}
         {!ownFilters && (

@@ -24,6 +24,18 @@ describe('fitPadding', () => {
     container.remove();
   });
 
+  it('desktop with the docked panel open: a map under 768 px wide is still a desktop, not a phone', () => {
+    const container = document.createElement('div');
+    container.style.setProperty('--map-left-clear', '0px');
+    container.style.setProperty('--map-right-clear', '364px');
+    document.body.appendChild(container);
+    const map = { getSize: () => ({ x: 600, y: 700 }), getContainer: () => container } as never;
+    const { paddingTopLeft, paddingBottomRight } = fitPadding(map);
+    expect((paddingBottomRight as Pair)[1]).toBe(48);
+    expect(600 - (paddingTopLeft as Pair)[0] - (paddingBottomRight as Pair)[0]).toBeGreaterThanOrEqual(120);
+    container.remove();
+  });
+
   it('phone: clears the ribbon plus the search row on top and the whole bottom sheet below', () => {
     const { paddingTopLeft, paddingBottomRight } = fitPadding(mapOfSize(375, 748));
     expect((paddingTopLeft as Pair)[1]).toBeGreaterThanOrEqual(160);

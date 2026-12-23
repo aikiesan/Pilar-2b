@@ -459,6 +459,62 @@ input[type="range"]::-moz-range-thumb {
   border-radius: 0;
 }
 
+/* The one result slot at the map's top right (mapWindowShell.ts): the map's top
+   from md up, where the scope and the search are in the site header; under the
+   control row on phones. Always clear of the zoom at the bottom right. */
+.map-area {
+  --map-slot-top: var(--map-top-clear, 4rem);
+  --map-slot-foot: 6.5rem;
+}
+@media (min-width: 768px) {
+  .map-area { --map-slot-top: 0.75rem; }
+}
+
+/* The zoom, alone at the bottom right (md up), in the look of .map-btn. */
+@media (min-width: 768px) {
+  .pilar-primary-map .leaflet-control-zoom {
+    margin: 0 12px 6px 0;
+    overflow: hidden;
+    border: 1px solid rgb(var(--line));
+    border-radius: 8px;
+    box-shadow: 0 1px 3px rgb(30 62 76 / 0.16);
+  }
+  .pilar-primary-map .leaflet-control-zoom a {
+    width: 26px;
+    height: 26px;
+    font-size: 16px;
+    line-height: 26px;
+    color: rgb(var(--ink));
+  }
+}
+@media (min-width: 768px) and (pointer: coarse) {
+  .pilar-primary-map .leaflet-control-zoom a { width: 44px; height: 44px; line-height: 44px; }
+}
+
+/* The legends in their one box (MapLegendDock): each card drops its own frame
+   and its own fold, since the box minimises them together. */
+.map-legend-dock .map-card {
+  width: 100%;
+  max-width: none;
+  max-height: none;
+  padding-inline: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.map-legend-dock .map-card > * { padding-inline: 0; }
+.map-legend-dock [data-legend-root] { width: 100%; }
+/* Tight rows: on a short laptop the whole key and its source fit without a scroll. */
+.map-legend-dock [role='list'] > :not([hidden]),
+.map-legend-dock [role='list'] > :not([hidden]) ~ :not([hidden]) { margin-block: 0; padding: 0; min-height: 17px; border: 0; }
+.map-legend-dock .map-legend-swatch { width: 16px; height: 9px; }
+.map-legend-dock [data-legend-fold] { display: none; }
+.map-legend-dock .map-card > .border-b { padding-block: 0 4px; border: 0; }
+.map-legend-dock .map-card > .p-3 { padding-block: 0; }
+/* Room for the minimise button beside the first title. */
+.map-legend-dock h2 { padding-right: 22px; }
+
 /* Phone zoom controls balance a compact visual footprint with a generous
    touch target. Desktop retains Leaflet's standard control dimensions. */
 @media (max-width: 767px) {
@@ -575,6 +631,17 @@ input[type="range"]::-moz-range-thumb {
 ::-webkit-scrollbar-thumb:hover {
   background: rgb(var(--terra));
 }
+
+/* The map's docked panel, result slot and folded legend: a thin, light bar on no
+   track. Only `.map-scroll` and what scrolls inside it; pages keep the rule above. */
+.map-scroll::-webkit-scrollbar,
+.map-scroll *::-webkit-scrollbar { width: 6px; height: 6px; }
+.map-scroll::-webkit-scrollbar-track,
+.map-scroll *::-webkit-scrollbar-track { background: transparent; }
+.map-scroll::-webkit-scrollbar-thumb,
+.map-scroll *::-webkit-scrollbar-thumb { background: rgb(var(--line-strong) / 0.5); border-radius: 3px; }
+.map-scroll::-webkit-scrollbar-thumb:hover,
+.map-scroll *::-webkit-scrollbar-thumb:hover { background: rgb(var(--line-strong)); }
 
 /* Selection colour: see ::selection in @layer base. */
 

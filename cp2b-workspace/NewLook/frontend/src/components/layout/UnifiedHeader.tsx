@@ -35,6 +35,7 @@ import MobileTabBar from '@/components/layout/MobileTabBar'
 import NavLink from '@/components/layout/NavLink'
 import { GUIDE_LINK, NAV_GROUPS, currentNavHref, type NavGroup, type NavGroupId, type NavLeaf } from '@/components/layout/siteNav'
 import { isFullViewport } from '@/components/layout/fullViewport'
+import { MAP_BAR_SLOT_ID } from '@/components/layout/mapBarSlot'
 import { logger } from '@/lib/logger'
 import { loginHref } from '@/lib/authRedirect'
 import { withBasePath } from '@/lib/basePath'
@@ -255,13 +256,14 @@ export default function UnifiedHeader() {
                 </Link>
               </div>
             </div>
+            {/* /map draws its scope and municipality search here (components/map/MapTopBar). */}
+            {fullViewport && <div id={MAP_BAR_SLOT_ID} className="hidden min-w-0 flex-[2] justify-center md:flex" />}
 
             <div className="flex items-center gap-1 xl:gap-2">
               {/* Global Search: in the bar at every width, phones included. One
-                  instance only, since it listens for "/" on the whole window. */}
-              <div>
-                <GlobalSearch onDark={overHero} />
-              </div>
+                  instance only, since it listens for "/" on the whole window.
+                  Not on /map, whose own search answers "/". */}
+              {!fullViewport && <GlobalSearch onDark={overHero} />}
 
               <div className="hidden xl:flex items-center gap-1">
                 <LanguageSwitcher variant={overHero ? 'dark' : 'light'} />

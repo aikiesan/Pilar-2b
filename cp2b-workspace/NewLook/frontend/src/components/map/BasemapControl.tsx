@@ -18,9 +18,11 @@ import { BASEMAPS, BASEMAP_ORDER, type BasemapId } from '@/data/basemaps';
 interface BasemapControlProps {
   value: BasemapId;
   onChange: (id: BasemapId) => void;
+  /** At the map's foot (md up): the menu opens upward. */
+  opensUp?: boolean;
 }
 
-export default function BasemapControl({ value, onChange }: BasemapControlProps) {
+export default function BasemapControl({ value, onChange, opensUp = false }: BasemapControlProps) {
   const t = useTranslations('Map.basemaps');
   const [open, setOpen] = useState(false);
   const active = BASEMAPS[value];
@@ -45,7 +47,7 @@ export default function BasemapControl({ value, onChange }: BasemapControlProps)
         <div
           role="radiogroup"
           aria-label={t('heading')}
-          className="map-pop absolute right-0 top-full z-20 mt-1 flex min-w-[10rem] flex-col border border-line bg-paper p-1"
+          className={`map-pop absolute right-0 z-20 ${opensUp ? 'bottom-full mb-1' : 'top-full mt-1'} flex min-w-[10rem] flex-col border border-line bg-paper p-1`}
         >
           {BASEMAP_ORDER.map((id) => {
             const b = BASEMAPS[id];
@@ -60,7 +62,7 @@ export default function BasemapControl({ value, onChange }: BasemapControlProps)
                   onChange(id);
                   setOpen(false);
                 }}
-                className={`flex min-h-11 items-center gap-2 px-3 py-1.5 text-left text-sm transition-colors duration-100 md:min-h-0 ${
+                className={`flex min-h-11 items-center gap-2 px-3 py-1.5 text-left text-sm transition-colors duration-100 md:min-h-9 ${
                   isActive
                     ? 'bg-paper-sunken font-bold text-ink rounded-md'
                     : 'text-ink hover:bg-paper-sunken'

@@ -21,7 +21,7 @@ const result: GatherResult = {
   members: [member('3543402', 'Ribeirão Preto', 60_000_000), member('3113404', 'Capetinga', 40_000_000), member('3500002', 'Sem dado', null)],
   total: 100_000_000,
   bySource: { agricultural: 75_000_000, livestock: 5_000_000, urban: 20_000_000, unsplit: 0 },
-  top: [{ code: '3543402', name: 'Ribeirão Preto', share: 0.6 }, { code: '3113404', name: 'Capetinga', share: 0.4 }],
+  top: [{ code: '3543402', name: 'Ribeirão Preto', amount: 1, share: 0.6 }, { code: '3113404', name: 'Capetinga', amount: 1, share: 0.4 }],
   withoutData: 1,
   crossesBorder: true,
 }
@@ -64,7 +64,7 @@ describe('GatherWindow', () => {
     // Reduced motion: the counter is whole at once.
     expect(screen.getAllByText('100 milhões de m³/ano')).toHaveLength(2)
     // 100 million m³ × 9.97 kWh × 0.38 / 8760 h ≈ 43 MW.
-    expect(screen.getByText(/Cerca de 43 MW/)).toBeInTheDocument()
+    expect(screen.getByText(/Cerca de 43,2 MW/)).toBeInTheDocument()
     expect(screen.getByRole('img', { name: /Agrícola 75%/ })).toBeInTheDocument()
     expect(screen.getByText('Os que mais contribuem')).toBeInTheDocument()
     expect(screen.getByText('60%')).toBeInTheDocument()

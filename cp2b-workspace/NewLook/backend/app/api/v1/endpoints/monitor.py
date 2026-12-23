@@ -17,6 +17,7 @@ from app.core.monitor_db import monitor_connection
 from app.core.response_cache import cached_json_response
 from app.services import monitor_service as svc
 from app.services.monitor_service import MonitorError
+from app.services.monitor_state import narrow_to_state, state_code
 
 CACHE_TTL = 900
 RELEASES_TTL = 60
@@ -178,12 +179,30 @@ def map_values(
     source: Optional[str] = None,
     year: Optional[str] = None,
     level: Optional[str] = None,
+    uf: Optional[str] = None,
     release: Optional[str] = None,
 ):
+    if uf and state_code(uf) is None:
+        return _error(MonitorError(400, "bad_param", "uf must be a state, like SP"))
+    if uf and level not in (None, "", "municipality"):
+        return _error(MonitorError(400, "bad_param", "uf is for level=municipality only"))
+
+    def build(cur):
+        national = svc.get_map(cur, release, crop, metric, source, year, level)
+        return narrow_to_state(national, uf) if uf else national
+
+    # uf joins the cache key only when it is given (_serve leaves out empty values).
     return _serve(
         request,
         "map",
         release,
-        {"crop": crop, "metric": metric, "source": source, "year": year, "level": level},
-        lambda cur: svc.get_map(cur, release, crop, metric, source, year, level),
+        {
+            "crop": crop,
+            "metric": metric,
+            "source": source,
+            "year": year,
+            "level": level,
+            "uf": uf.upper() if uf else None,
+        },
+        build,
     )

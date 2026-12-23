@@ -100,3 +100,17 @@ def test_a_year_outside_the_table_is_bad_param(cur):
     with pytest.raises(FeedstockError) as e:
         fm.get_feedstock_map(cur, "bovino", "1971")
     assert (e.value.status, e.value.code) == (400, "bad_param")
+
+
+@pytest.mark.parametrize("variable", ["bovino", "rdo_rpu_coletado"])
+def test_a_state_total_is_the_sum_of_its_municipalities(cur, variable):
+    series = fm.get_feedstock_series(cur, variable, "uf", "SP")
+    last = series["points"][-1]
+    table = _table(cur, series["source"], variable, last["year"])
+    own = [v for c, v in table.items() if c.startswith("35")]
+    assert last["value"] == pytest.approx(sum(own))
+    assert last["with_value"] == sum(v > 0 for v in own)
+    assert last["reported"] == len(own)
+    assert [p["year"] for p in series["points"]] == fm.get_feedstock_map(cur, variable, None)[
+        "years"
+    ]

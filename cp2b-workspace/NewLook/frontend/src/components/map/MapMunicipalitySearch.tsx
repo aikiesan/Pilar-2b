@@ -23,6 +23,7 @@ export default function MapMunicipalitySearch({
   selected,
   onSelect,
   onClear,
+  bar = false,
 }: {
   /** The municipalities on the map, in the current scope. */
   features: readonly MunicipalityFeature[];
@@ -30,6 +31,8 @@ export default function MapMunicipalitySearch({
   selected: MunicipalityFeature | null;
   onSelect: (feature: MunicipalityFeature) => void;
   onClear: () => void;
+  /** In the header's bar, beside the scope: the bar is the frame. */
+  bar?: boolean;
 }) {
   const t = useTranslations('Map.search');
   const [query, setQuery] = useState('');
@@ -92,11 +95,11 @@ export default function MapMunicipalitySearch({
   const noMatch = editing && query.trim() !== '' && !expanded;
 
   return (
-    <div data-tour="map-search" className="relative w-full sm:w-64 md:w-auto md:min-w-40 md:max-w-80 md:flex-1">
+    <div data-tour="map-search" className={bar ? 'relative min-w-0 flex-1' : 'relative w-full sm:w-64 md:w-auto md:min-w-40 md:max-w-80 md:flex-1'}>
       <label htmlFor={inputId} className="sr-only">
         {t('label')}
       </label>
-      <div className="surface-light flex items-center map-btn border border-line bg-paper focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-terra-600">
+      <div className={`flex items-center focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-terra-600 ${bar ? 'h-full rounded-r-md' : 'surface-light map-btn border border-line bg-paper'}`}>
         <Search className="ml-3 h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
         <input
           id={inputId}
@@ -123,7 +126,7 @@ export default function MapMunicipalitySearch({
           }}
           onKeyDown={onKeyDown}
           data-testid="map-municipality-search"
-          className="min-h-11 w-full border-0 bg-transparent px-2.5 text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:ring-0"
+          className={`${bar ? 'h-full py-0 text-[0.8125rem]' : 'min-h-11 text-sm'} w-full min-w-0 border-0 bg-transparent px-2.5 text-ink placeholder:text-ink-muted focus:outline-none focus:ring-0`}
         />
         {shown && (
           <button
@@ -131,7 +134,7 @@ export default function MapMunicipalitySearch({
             onMouseDown={(e) => e.preventDefault()}
             onClick={clear}
             aria-label={t('clear_aria')}
-            className="mr-1 flex h-9 w-9 shrink-0 items-center justify-center text-ink-muted hover:text-ink focus-ring"
+            className={`mr-1 flex ${bar ? 'h-6 w-6' : 'h-9 w-9'} shrink-0 items-center justify-center text-ink-muted hover:text-ink focus-ring`}
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -173,7 +176,7 @@ export default function MapMunicipalitySearch({
       <p
         id={statusId}
         role="status"
-        className="surface-light mt-1 rounded-lg border border-line-strong bg-paper px-3 py-2 text-xs text-ink-muted empty:hidden"
+        className={`surface-light mt-1 rounded-lg border border-line-strong bg-paper px-3 py-2 text-xs text-ink-muted empty:hidden ${bar ? 'absolute inset-x-0 top-full' : ''}`}
       >
         {noMatch ? t('no_match') : ''}
       </p>

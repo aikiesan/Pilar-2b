@@ -4,9 +4,14 @@
  * The Biomass Monitor bar's feedstock view: one IBGE PPM herd or aquaculture
  * variable, or one SNIS urban-waste variable, per municipality, in every scope.
  *
- * The data is national (/monitor/feedstock-map, PR #84), so one pick serves
- * SP, MG and Brasil alike and survives a scope switch. It is exclusive with a
- * crop: picking one clears the other (the caller does that). Nothing is asked
+ * The data is national (/monitor/feedstock-map, PR #84), asked for the state in
+ * view (`uf`), whose classes it then has, or for the country; one pick serves
+ * every scope and survives a scope switch. Planted forest is the exception: it
+ * comes from the land cover (lib/plantedForest), for SP and MG and a signed-in
+ * reader; elsewhere the pick waits and `off` says why. It is exclusive with a
+ * crop: picking one clears the other (the caller does that). While the account is
+ * still being checked a planted-forest link keeps its pick and its URL, and
+ * paints nothing. Nothing is asked
  * until a variable is picked or a link names one.
  *
  * The pick lives in the URL as `feed` and `feed_year`, apart from the crop's
@@ -16,8 +21,14 @@
  * Values are served raw and never computed here.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useFeedstockMap } from '@/features/monitor/api/queries';
-import { isFeedstock, type FeedstockVariable } from '@/lib/feedstock';
+import { useFeedstockMap, useFeedstockSeries } from '@/features/monitor/api/queries';
+import { useMunicipalityLandCover } from '@/hooks/useGeospatialData';
+import { useMapToolAccess } from '@/lib/mapToolAccess';
+import { isFeedstock, PLANTED_FOREST, type FeedstockVariable } from '@/lib/feedstock';
+import { LATEST_LAND_COVER_YEAR } from '@/lib/landCover';
+import { plantedForestMap } from '@/lib/plantedForest';
+import { dataYears, firstBarYear, fixedClasses, seriesScope } from '@/lib/monitorYears';
+import { STILL, upcoming, type YearMotion } from './useYearMaps';
 
 export interface FeedstockPick {
   variable: FeedstockVariable | null;
@@ -50,18 +61,53 @@ function writePickUrl(pick: FeedstockPick): void {
   }
 }
 
-export function useFeedstockView(enabled: boolean, initialSearch: string) {
+/** Why a variable cannot be painted now. */
+export type FeedstockOff = 'sign_in' | 'pending' | 'scope';
+
+/** The planted hectares of the state, asked for only while picked. */
+function usePlantedForest(uf: 'SP' | 'MG' | undefined, wantedYear: number | null, picked: boolean, motion: YearMotion) {
+  const access = useMapToolAccess();
+  const off: FeedstockOff | undefined = !uf ? 'scope' : access === 'pending' || access === 'sign_in' ? access : undefined;
+  const checking = picked && !off && access === 'loading';
+  const on = picked && access === 'allowed' && !off;
+  const latest = useMunicipalityLandCover(LATEST_LAND_COVER_YEAR, on);
+  const years = latest.data?.available ? latest.data.years : [];
+  const year = wantedYear !== null && years.includes(wantedYear) ? wantedYear : LATEST_LAND_COVER_YEAR;
+  const other = useMunicipalityLandCover(year, on && years.length > 0 && year !== LATEST_LAND_COVER_YEAR);
+  const answer = year === LATEST_LAND_COVER_YEAR ? latest : other;
+  const base = useMunicipalityLandCover(firstBarYear(years) ?? LATEST_LAND_COVER_YEAR, on && motion.change && years.length > 0);
+  const latestMap = useMemo(() => (on && uf ? plantedForestMap(latest.data, uf) : undefined), [on, uf, latest.data]);
+  const data = useMemo(
+    () => (on && uf ? fixedClasses(year === LATEST_LAND_COVER_YEAR ? latestMap : plantedForestMap(answer.data, uf), latestMap) : undefined),
+    [on, uf, year, answer.data, latestMap],
+  );
+  const first = useMemo(() => (on && uf && motion.change ? plantedForestMap(base.data, uf) : undefined), [on, uf, motion.change, base.data]);
+  return { off, years, year: data ? year : null, data, first, latest: latestMap, loading: checking || (on && answer.isLoading), error: on ? (answer.error as Error | null) : null };
+}
+
+export function useFeedstockView(enabled: boolean, initialSearch: string, uf?: 'SP' | 'MG', motion: YearMotion = STILL) {
   const [raw, setRaw] = useState<FeedstockPick>(() => (enabled ? pickFromSearch(initialSearch) : NONE));
-  const active = enabled && raw.variable !== null;
+  const isForest = raw.variable === PLANTED_FOREST;
+  const forest = usePlantedForest(uf, raw.year, enabled && isForest, motion);
+  const active = enabled && raw.variable !== null && !(isForest && forest.off);
+  const served = active && !isForest;
 
   // The variable's latest year, and with it every year it has.
-  const latest = useFeedstockMap(active ? { variable: raw.variable as string } : null);
-  const years = useMemo(() => latest.data?.years ?? [], [latest.data]);
-  const year = raw.year !== null && years.includes(raw.year) ? raw.year : latest.data?.year ?? null;
+  const latest = useFeedstockMap(served ? { variable: raw.variable as string, uf } : null);
+  const servedYears = useMemo(() => latest.data?.years ?? [], [latest.data]);
+  const years = isForest ? forest.years : servedYears;
+  const year = isForest ? forest.year : raw.year !== null && years.includes(raw.year) ? raw.year : latest.data?.year ?? null;
   const picked = useFeedstockMap(
-    active && latest.data && year !== null && year !== latest.data.year ? { variable: raw.variable as string, year } : null,
+    served && latest.data && year !== null && year !== latest.data.year ? { variable: raw.variable as string, year, uf } : null,
   );
   const map = year !== null && year === latest.data?.year ? latest : picked;
+  // The scope's own first year, for the change; and the next one, while they play.
+  const series = useFeedstockSeries(served && motion.change ? { variable: raw.variable as string, ...seriesScope(uf) } : null);
+  const at = (wanted: number | null) => (served && latest.data && wanted !== null ? { variable: raw.variable as string, year: wanted, uf } : null);
+  const first = useFeedstockMap(at(motion.change && !series.isLoading ? dataYears(series.data?.points, years, []).first : null));
+  useFeedstockMap(at(upcoming(years, year, motion)));
+  // Every year wears the latest year's classes.
+  const painted = useMemo(() => fixedClasses(map.data, latest.data), [map.data, latest.data]);
 
   const pick: FeedstockPick = useMemo(() => ({ variable: active ? raw.variable : null, year: active ? year : null }), [active, raw.variable, year]);
 
@@ -86,10 +132,15 @@ export function useFeedstockView(enabled: boolean, initialSearch: string) {
     set,
     clear,
     years,
+    /** The variables that cannot be painted now, and why. */
+    off: (forest.off ? { [PLANTED_FOREST]: forest.off } : {}) as Partial<Record<FeedstockVariable, FeedstockOff>>,
     /** The painted answer (values, breaks, unit, source), once it is in. */
-    data: active ? map.data : undefined,
-    loading: active && (latest.isLoading || map.isLoading),
-    error: active ? (latest.error ?? map.error ?? null) : null,
+    data: isForest ? forest.data : active ? painted : undefined,
+    /** The scope's first year, only while the change is painted, and the latest year. */
+    first: isForest ? forest.first : active && !first.isPlaceholderData ? first.data : undefined,
+    latest: isForest ? forest.latest : active ? latest.data : undefined,
+    loading: isForest ? forest.loading : active && (latest.isLoading || map.isLoading),
+    error: isForest ? forest.error : active ? (latest.error ?? map.error ?? null) : null,
   };
 }
 

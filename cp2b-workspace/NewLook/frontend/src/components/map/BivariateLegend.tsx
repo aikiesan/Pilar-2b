@@ -119,11 +119,11 @@ export default function BivariateLegend({
             {/* y axis: title rotated, class labels top (strong) to bottom (weak) */}
             <div className="flex items-stretch gap-1">
               <span className="flex w-4 items-center justify-center">
-                <span className="-rotate-90 whitespace-nowrap text-[10px] font-semibold text-ink-muted">
+                <span className="-rotate-90 whitespace-nowrap text-xs font-semibold text-ink-muted">
                   {view.yLabel} ↑
                 </span>
               </span>
-              <div className="flex flex-col gap-px text-right text-[10px] tabular-nums leading-none text-ink-muted">
+              <div className="flex flex-col gap-px text-right text-xs tabular-nums leading-none text-ink-muted">
                 {[2, 1, 0].map((c) => (
                   <span key={c} className="flex h-9 items-center justify-end">{yLabels[c]}</span>
                 ))}
@@ -142,7 +142,7 @@ export default function BivariateLegend({
                         role="cell"
                         aria-label={t('cell_aria', { x: xLabels[cx], y: yLabels[cy], count: result.counts[cell] })}
                         data-picked={isPicked || undefined}
-                        className={`relative flex h-9 w-9 items-center justify-center text-[10px] font-semibold tabular-nums ${isAnswer ? 'ring-2 ring-ink ring-offset-1' : ''}`}
+                        className={`relative flex h-9 w-9 items-center justify-center text-xs font-semibold tabular-nums ${isAnswer ? 'ring-2 ring-ink ring-offset-1' : ''}`}
                         style={{ backgroundColor: fills[cell], color: cellInk(fills[cell]) }}
                       >
                         {result.counts[cell]}
@@ -160,10 +160,10 @@ export default function BivariateLegend({
                   })
                 )}
               </div>
-              <div className="mt-1 grid grid-cols-3 text-center text-[10px] tabular-nums leading-tight text-ink-muted">
+              <div className="mt-1 grid grid-cols-3 text-center text-xs tabular-nums leading-tight text-ink-muted">
                 {xLabels.map((l, i) => <span key={i}>{l}</span>)}
               </div>
-              <p className="mt-0.5 text-center text-[10px] font-semibold text-ink-muted">{view.xLabel} →</p>
+              <p className="mt-0.5 text-center text-xs font-semibold text-ink-muted">{view.xLabel} →</p>
             </div>
           </div>
 
@@ -175,13 +175,13 @@ export default function BivariateLegend({
               <><b>{format.number(answer ?? 0)}</b> {view.answer}</>
             )}
           </p>
-          <p className="mt-1 text-[10px] leading-snug text-ink-muted">
+          <p className="mt-1 text-xs leading-snug text-ink-muted">
             {t('method', { state: stateLabel })}
             {def && (def.x.method === 'fixed_count' || def.y.method === 'fixed_count') && ` ${t('method_plants')}`}
             {result.noData > 0 && ` ${t('no_data', { count: result.noData })}`}
           </p>
           {/* The registry's own source line; '' when the analysis has none. */}
-          {view.source && <p className="mt-1 text-[10px] leading-snug text-ink-muted">{view.source}</p>}
+          {view.source && <p className="mt-1 text-xs leading-snug text-ink-muted">{view.source}</p>}
         </>
       )}
     </section>

@@ -20,6 +20,7 @@ jest.mock('@/features/monitor/api/queries', () => ({
   useGeometry: (release: number | null, level: string) => mockGeometry(release, level),
   useAreas: (release: number | null) => answer(release === null ? undefined : { areas: [] }),
   useMapValues: (release: number | null, request: unknown) => mockMapValues(release, request),
+  useTimeseries: () => ({ data: undefined, isLoading: false }),
 }));
 
 const releases = jest.requireActual('@/features/monitor/__fixtures__/releases.json');
@@ -68,9 +69,18 @@ describe('useBrazilView', () => {
     expect(result.current.synthetic).toBe(true);
   });
 
-  it('paints PAM, filled, on /map even when the link asks for MapBiomas, the ratio or dots', () => {
-    // The Biomass Monitor bar shows PAM only for now; the Monitor page keeps every source.
-    for (const query of ['source=mapbiomas', 'source=ratio', 'display=dots']) {
+  it('paints the satellite’s area when the link asks for it, for area only', () => {
+    const { result } = renderHook(() => useBrazilView(true, 'scope=br&crop=soybean&source=mapbiomas'));
+    expect(result.current.state).toMatchObject({ source: 'mapbiomas', display: 'fill' });
+    act(() => result.current.update({ qty: 'production' }));
+    expect(result.current.state.source).toBe('pam');
+    const corn = renderHook(() => useBrazilView(true, 'scope=br&crop=corn_1st&source=mapbiomas'));
+    expect(corn.result.current.state.source).toBe('pam');
+  });
+
+  it('paints PAM, filled, on /map even when the link asks for the ratio or dots', () => {
+    // The Monitor page keeps every source and display.
+    for (const query of ['source=ratio', 'display=dots']) {
       const { result } = renderHook(() => useBrazilView(true, `scope=br&crop=soybean&${query}`));
       expect(result.current.state).toMatchObject({ source: 'pam', display: 'fill' });
     }

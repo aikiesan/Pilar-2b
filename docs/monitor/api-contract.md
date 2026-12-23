@@ -241,7 +241,7 @@ CRS EPSG:4674, and the response carries `"kind": "point"`. It is municipality on
 or `uf`, or any other `kind`, is 400 `bad_param`. Synthetic size: 1.1 MB raw / 0.13 MB gzip. It is used to
 place the Dots view.
 
-### `GET /map?crop=&metric=&source=&year=&level=&release=`
+### `GET /map?crop=&metric=&source=&year=&level=&uf=&release=`
 `metric = area | production | residue`; `source = mapbiomas | pam | ratio`; `level = municipality | rgint | uf`.
 ```json
 {"release_id": 4, "release_label": "…", "crop": "soybean", "metric": "area", "source": "pam", "year": 2024,
@@ -284,6 +284,11 @@ place the Dots view.
   - `breaks` is `null` when bbp found fewer than 5 positive units (its edges are NULL). The API does not make its own
     classes then.
   - A release without `map_breaks`: the API computes the quantiles itself (`breaks_source: "api_interim"`).
+- `uf` (optional, `SP` or `sp`; added 2026-12-23, also on `/feedstock-map`): only that state's municipalities.
+  `values`, `counts` and `breaks` are then the state's: `breaks` are quintiles of its positive values
+  (`breaks_source: "api_state"`, `null` with fewer than 5), and the answer carries `"uf": "SP"`. The ratio keeps
+  its fixed classes. `year` and `preliminary` are the national answer's. A value that is not a state, or `uf` with
+  `level=rgint` or `uf`, is `400 bad_param`. Without `uf` the answer is unchanged.
 - About 105 KB raw / 37 KB gzip at municipality level.
 
 ### Decided for M4 (extended 2026-12-09)
@@ -343,7 +348,7 @@ Added 2026-12-10 for the Biomass Monitor bar's Rebanhos, Aquicultura and Urbano 
 (the promoted PPM and SNIS series) through the app's own pool, in a read-only transaction. So it carries no
 `release_id` or `release_label`, and it takes no `release` param.
 
-### `GET /feedstock-map?variable=&year=`
+### `GET /feedstock-map?variable=&year=&uf=`
 ```json
 {"variable": "bovino", "source": "ibge_ppm", "source_label": "IBGE PPM", "year": 2024,
  "years": [2008, 2009, "…", 2024], "level": "municipality", "unit": "head", "rule": "as_reported",
@@ -379,5 +384,24 @@ Added 2026-12-10 for the Biomass Monitor bar's Rebanhos, Aquicultura and Urbano 
   positive values only** (0 and `null` get their own swatches), `null` when fewer than 5 positive values exist.
   `classing` is `quantile`, `breaks_source` is `api_interim`.
 - A slice stored in more than one unit answers `500 mixed_units` rather than converting.
-- `format=csv` is `400 bad_param`. Caching: key = route + `variable` + `year`, 15 min; a hit opens no connection.
+- `uf`: one state, with the rules given under `/map`.
+- `format=csv` is `400 bad_param`. Caching: key = route + `variable` + `year` (+ `uf` when given), 15 min; a hit opens no connection.
 - About 80–100 KB raw at municipality level.
+
+### `GET /feedstock-timeseries?variable=&level=&code=`
+Added 2026-12-23 for the year bars and the total of `/map`'s Monitor tab.
+```json
+{"variable": "bovino", "source": "ibge_ppm", "source_label": "IBGE PPM", "level": "uf", "code": "SP",
+ "unit": "head", "rule": "as_reported", "aggregation": "sum_of_municipal",
+ "points": [{"year": 2014, "value": 10126159.0, "with_value": 628, "reported": 628, "preliminary": false}]}
+```
+- `variable`: the list of `/feedstock-map`. `level` and `code`: `brazil` with `BR`, `uf` with letters (`SP`), or
+  `municipality` with the 7-digit code. Anything else is `400 bad_param`; a municipality that does not exist is
+  `404 unknown_area`.
+- One point for every year the table holds for the variable, ascending. `value` is the municipality's own number
+  (`aggregation: none`) or the plain sum of the scope's municipalities that have a row (`sum_of_municipal`). It is
+  `null`, never `0`, when none has one.
+- `with_value` counts the municipalities with a positive value that year; `reported` those with a number, zero
+  included. In SNIS both vary with who answered, so totals of two years, or of a state and Brazil, do not compare:
+  `/map` shows `reported` instead of a change or a share.
+- Read-only, no `release`, no CSV, cached as `/feedstock-map`.

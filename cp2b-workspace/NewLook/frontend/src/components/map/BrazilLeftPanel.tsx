@@ -2,10 +2,9 @@
 
 /**
  * The Biomass Monitor's controls for the Brazil scope and, while the release is
- * synthetic test data, its banner. From md up DesktopLeftPanel (the same window
- * as SP) shows BrazilNotice above the layers and BrazilLevelControls under them:
- * the crop, quantity and year are in the Biomass Monitor bar. Below md the
- * phones' Filters sheet shows BrazilControls, all of them.
+ * synthetic test data, its banner. From md up the docked panel's Monitor tab
+ * (MonitorPanel) holds the controls and shows BrazilNotice above them. Below md
+ * the phones' Filters sheet shows BrazilControls.
  */
 import ControlFields from '@/features/monitor/components/ControlFields';
 import StateNote from '@/features/monitor/components/StateNote';
@@ -22,22 +21,6 @@ export function BrazilNotice({ view }: { view: BrazilView }) {
       <SyntheticBanner label={view.label} />
       {hasFailed(view) && <StateNote error={failed.error} onRetry={() => failed.refetch()} />}
     </>
-  );
-}
-
-/** What the Biomass Monitor bar does not hold: the level, and the preliminary years. */
-export function BrazilLevelControls({ view }: { view: BrazilView }) {
-  if (hasFailed(view)) return null; // BrazilNotice says it
-  if (!view.crops.data) return <StateNote error={null} loading />;
-  return (
-    <ControlFields
-      state={view.state}
-      crops={view.crops.data.crops}
-      years={view.years}
-      preliminaryYears={view.preliminaryYears}
-      onChange={view.update}
-      hide={['crop', 'quantity', 'year', 'source', 'display']}
-    />
   );
 }
 

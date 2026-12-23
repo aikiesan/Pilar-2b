@@ -19,12 +19,14 @@ interface ScopeSwitcherProps {
   className?: string;
   /** Offer Brazil (the bbp layer) first. Off unless NEXT_PUBLIC_MONITOR_ENABLED is on. */
   brazilEnabled?: boolean;
+  /** In the header's bar: no frame of its own, the state's name only. */
+  bar?: boolean;
 }
 
 const PUBLIC_SCOPES = ['35', '31'] as const;
 const SCOPES_WITH_BRAZIL = [SCOPE_BRAZIL, '35', '31'] as const;
 
-export default function ScopeSwitcher({ scope, onScopeChange, count, className = '', brazilEnabled = false }: ScopeSwitcherProps) {
+export default function ScopeSwitcher({ scope, onScopeChange, count, className = '', brazilEnabled = false, bar = false }: ScopeSwitcherProps) {
   const t = useTranslations('Map.scope');
   const format = useFormat();
   const [open, setOpen] = useState(false);
@@ -66,15 +68,19 @@ export default function ScopeSwitcher({ scope, onScopeChange, count, className =
         aria-haspopup="listbox"
         aria-expanded={open}
         title={brazilEnabled ? t('toggle_title_br') : t('toggle_title')}
-        className="flex min-h-[44px] items-center gap-1.5 px-3 py-2.5 map-btn border border-line bg-paper text-sm font-semibold text-ink transition-colors duration-100 hover:bg-paper-sunken"
+        className={
+          bar
+            ? 'flex h-full items-center gap-1.5 whitespace-nowrap rounded-l-md px-3 text-[0.8125rem] font-semibold text-ink transition-colors duration-100 hover:bg-paper-sunken focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-terra-600'
+            : 'flex min-h-[44px] items-center gap-1.5 px-3 py-2.5 map-btn border border-line bg-paper text-sm font-semibold text-ink transition-colors duration-100 hover:bg-paper-sunken'
+        }
       >
-        <Crosshair className="h-4 w-4 shrink-0 text-terra-800" aria-hidden="true" />
-        <span className="font-normal text-ink-muted md:sr-only md:min-[1400px]:not-sr-only">{t('label')}</span>
+        {!bar && <Crosshair className="h-4 w-4 shrink-0 text-terra-800" aria-hidden="true" />}
+        <span className={bar ? 'sr-only' : 'font-normal text-ink-muted'}>{t('label')}</span>
         <span className="max-w-[9rem] truncate">
           {brazil ? t('br_name') : state?.nome ?? 'São Paulo' /* i18n-exempt: proper noun */}
         </span>
         {scope === '31' && <span className="rounded bg-terra-800/10 px-1.5 py-0.5 text-xs text-terra-800">beta</span>}
-        <ChevronDown className={`h-4 w-4 text-ink-muted transition-transform ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown className={`${bar ? 'h-3 w-3' : 'h-4 w-4'} text-ink-muted transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {open && (

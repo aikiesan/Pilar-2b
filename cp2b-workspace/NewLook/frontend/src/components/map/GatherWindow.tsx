@@ -33,6 +33,7 @@ import { currentMapSearch, writeMapToolParams } from '@/lib/mapTools';
 import { ufAbbreviation } from '@/lib/municipalitySearch';
 import { SOURCE_COLORS } from './magnitudeMarks';
 import { MAP_WINDOW_CLASS } from './mapWindowShell';
+import PlantChoices, { type PlantChoicesProps } from './PlantChoices';
 
 const focusRing = 'focus:outline-none focus-visible:ring-2 focus-visible:ring-terra-600 focus-visible:ring-offset-1 focus-visible:ring-offset-paper';
 
@@ -43,7 +44,10 @@ export interface GatherWindowProps {
   place: string | null;
   radius: GatherRadius;
   onRadiusChange: (radius: GatherRadius) => void;
+  /** Under the reader's choices of origin and amount. */
   result: GatherResult | null;
+  /** The origins to use and how much of them, with what is there. */
+  choices?: PlantChoicesProps;
   /** The scenario's name, as the map shows it. */
   scenarioLabel: string;
   onClose: () => void;
@@ -71,7 +75,7 @@ function useArrived(key: string | null): number {
 }
 
 export default function GatherWindow({
-  access, point, place, radius, onRadiusChange, result, scenarioLabel, onClose,
+  access, point, place, radius, onRadiusChange, result, choices, scenarioLabel, onClose,
 }: GatherWindowProps) {
   const t = useTranslations('Map.gather');
   const tTools = useTranslations('Map.mapTools');
@@ -83,7 +87,7 @@ export default function GatherWindow({
 
   const millions = (m3: number, decimals = 1) => format.number(m3 / 1e6, { decimals });
   const pct = (share: number) => format.number(share * 100, { decimals: 0 });
-  const loginNext = `/map?${writeMapToolParams(currentMapSearch(), { tool: 'gather', gather: { point, radius, hub: null } }).toString()}`;
+  const loginNext = `/map?${writeMapToolParams(currentMapSearch(), { tool: 'gather', gather: { point, radius, hub: null, sources: choices ? [...choices.sources] : undefined, take: choices?.take } }).toString()}`;
   const sourceName = (s: (typeof GATHER_SOURCES)[number]) =>
     s === 'unsplit' ? t('unsplit') : tMap(`categories.${s}`);
 
@@ -140,6 +144,8 @@ export default function GatherWindow({
         </div>
       )}
 
+      {!gated && choices && point && <div className="mx-4 text-xs"><PlantChoices {...choices} /></div>}
+
       <div className="px-4 pb-4 pt-3">
         {access === 'sign_in' && (
           <div className="space-y-3">
@@ -147,7 +153,7 @@ export default function GatherWindow({
             <p className="text-sm text-ink-muted">{t('signed_out_body')}</p>
             <Link
               href={loginHref(loginNext)}
-              className={`inline-flex min-h-11 items-center bg-terra-800 px-4 text-sm font-medium text-white transition-colors hover:bg-terra-900 active:bg-terra-950 ${focusRing}`}
+              className={`inline-flex min-h-11 items-center rounded-md bg-terra-800 px-4 text-sm font-medium text-white transition-colors hover:bg-terra-900 active:bg-terra-950 ${focusRing}`}
             >
               {t('sign_in')}
             </Link>
@@ -177,7 +183,7 @@ export default function GatherWindow({
               <p className="sr-only">{t('total_value', { value: millions(result.total) })}</p>
               <p className="mt-1.5 text-sm text-ink-muted">{t('total_label', { scenario: scenarioLabel })}</p>
               <p className="mt-1 text-sm tabular-nums text-ink">
-                {t('power', { mw: format.number(averageMw(result.total), { decimals: averageMw(result.total) < 10 ? 1 : 0 }) })}
+                {t('power', { mw: format.number(averageMw(result.total), { decimals: 1 }) })}
               </p>
             </div>
 

@@ -12,7 +12,8 @@
  * (MAP_PALETTES), or the colour-vision-safe palette when daltonic is on. A ramp
  * has 8 stops and the map has 5 positive classes, so 5 stops are spread over
  * the whole ramp (0, 2, 4, 5, 7): taking the first five would lose its dark end.
- * A source zero and "no value" stay off the ramp and apart from each other.
+ * A zero and "no value" stay off the ramp. They are apart only where the source
+ * serves its zeros (servesZeros); in a crop map they are one class.
  */
 import type { MapResponse, Unit } from '@/features/monitor/api/types';
 import { classFor, classKeys } from '@/features/monitor/lib/classes';
@@ -36,8 +37,18 @@ export interface PaintMap {
   values: Record<string, number | null>;
   breaks: readonly number[] | null;
   unit: string;
+  /** Set on a feedstock map, whose zeros are the source's own. */
+  variable?: string;
   unavailable?: MapResponse['unavailable'];
 }
+
+/**
+ * Whether a 0 is a figure of the source. Herds, aquaculture, urban waste and planted
+ * forest serve theirs. A crop map does not: bbp drops the rows that are zero in every
+ * source, so a 0 is left only where the other source has a figure (monitor_service),
+ * and says no more than a missing row.
+ */
+const servesZeros = (map: PaintMap) => map.variable !== undefined;
 
 /** classFor only asks whether the map is a ratio; every other unit is a magnitude. */
 const classUnit = (unit: string): Unit => (unit === '1' ? '1' : 't');
@@ -71,7 +82,7 @@ export function cropFillFor(
   const keys = classKeys(classUnit(map.unit));
   return (code: string) => {
     const cls = classFor(map.values[code], map.breaks, classUnit(map.unit));
-    if (cls === 'zero') return ZERO_FILL;
+    if (cls === 'zero') return servesZeros(map) ? ZERO_FILL : NO_DATA_FILL;
     const index = keys.indexOf(cls);
     return index === -1 ? NO_DATA_FILL : colors[index];
   };
@@ -85,17 +96,17 @@ export interface CropLegendRow {
   to: number | null;
 }
 
-/** The legend: the five classes on the served breaks (when there are any), then zero and no value. */
+/** The legend, highest class first like the potential's: the served breaks (when there are any), then zero and no value. */
 export function cropLegendRows(map: PaintMap, colors: readonly string[]): CropLegendRow[] {
   const rows: CropLegendRow[] = [];
   const b = map.breaks;
   if (b && b.length === 4) {
     const edges: Array<number | null> = [null, ...b, null];
-    for (let i = 0; i < CROP_CLASS_COUNT; i++) {
+    for (let i = CROP_CLASS_COUNT - 1; i >= 0; i--) {
       rows.push({ kind: 'class', color: colors[i], from: edges[i], to: edges[i + 1] });
     }
   }
-  rows.push({ kind: 'zero', color: ZERO_FILL, from: 0, to: 0 });
+  if (servesZeros(map)) rows.push({ kind: 'zero', color: ZERO_FILL, from: 0, to: 0 });
   rows.push({ kind: 'novalue', color: NO_DATA_FILL, from: null, to: null });
   return rows;
 }

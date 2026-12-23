@@ -187,7 +187,10 @@ export interface MapResponse extends Envelope {
   /** Four inner edges of five classes, computed on the server; `null` with fewer than 5 positive values. */
   breaks: [number, number, number, number] | null
   classing: 'quantile' | 'fixed'
-  breaks_source: 'api_interim' | 'bbp' | 'fixed'
+  /** `api_state`: cut over the one state asked for with `uf`. */
+  breaks_source: 'api_interim' | 'api_state' | 'bbp' | 'fixed'
+  /** The state asked for, when one was. */
+  uf?: string
   /** Absent for the ratio and in a release without bbp's biomass_by_unit. */
   aggregation?: Aggregation
   /** On residue only (PAM residue; MapBiomas residue is not served). */
@@ -205,10 +208,11 @@ export interface ApiErrorBody {
  * outside bbp, so with no release. Values are IBGE's and SNIS's as published, in their own unit: a source
  * zero is 0, a municipality without a row (no answer, "..", "...", "X") is `null`.
  */
-export type FeedstockUnit = 'head' | 'kg' | 'mil_m3' | 't'
+export type FeedstockUnit = 'head' | 'kg' | 'mil_m3' | 't' | 'ha'
 export interface FeedstockMapResponse {
   variable: string
-  source: 'ibge_ppm' | 'snis'
+  /** `mapbiomas` is never served here: planted forest is put in this shape by lib/plantedForest. */
+  source: 'ibge_ppm' | 'snis' | 'mapbiomas'
   source_label: string
   year: number
   /** Every year the table holds for this variable, ascending. */
@@ -223,5 +227,21 @@ export interface FeedstockMapResponse {
   /** Four inner edges of five quantile classes over the national positive values; `null` with fewer than 5. */
   breaks: [number, number, number, number] | null
   classing: 'quantile'
-  breaks_source: 'api_interim'
+  breaks_source: 'api_interim' | 'api_state' | 'client'
+  uf?: string
+}
+
+/** `/feedstock-timeseries`: a municipality's own values, or the sum of the scope's municipalities that have one. */
+export interface FeedstockSeriesResponse {
+  variable: string
+  source: 'ibge_ppm' | 'snis'
+  source_label: string
+  level: 'brazil' | 'uf' | 'municipality'
+  code: string
+  unit: FeedstockUnit
+  rule: string
+  aggregation: Aggregation
+  /** Every year the table holds for the variable; `value` is `null` when nobody in the scope has a row. */
+  /** `reported` counts the municipalities with a number, zero included; `with_value` only the positive ones. */
+  points: { year: number; value: number | null; with_value: number; reported: number; preliminary: boolean }[]
 }

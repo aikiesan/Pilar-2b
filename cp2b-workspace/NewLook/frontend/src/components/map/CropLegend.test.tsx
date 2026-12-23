@@ -19,27 +19,24 @@ describe('CropLegend', () => {
     expect(screen.getByText('São Paulo')).toBeInTheDocument();
   });
 
-  it('lists the five classes on the served breaks, then zero and no value, in the ramp colours', () => {
+  const swatch = (row: HTMLElement) => (row.querySelector('[aria-hidden="true"]') as HTMLElement).getAttribute('data-color');
+
+  it('lists the five classes on the served breaks, highest first, then one row for zero or not reported', () => {
     render(<CropLegend map={map} colors={colors} title="t" scopeLabel="Brasil" />);
     const rows = screen.getAllByRole('listitem');
-    expect(rows).toHaveLength(7);
-    const swatch = (i: number) => (rows[i].querySelector('[aria-hidden="true"]') as HTMLElement).getAttribute('data-color');
-    expect([0, 1, 2, 3, 4].map(swatch)).toEqual(colors);
-    // The class labels carry the break limits and the unit.
-    expect(rows[0]).toHaveTextContent(/< ?1\s?mil ha/);
-    expect(rows[4]).toHaveTextContent(/≥ ?80\s?mil ha/);
-    expect(rows[5]).toHaveTextContent('Zero');
-    // bbp drops all-zero rows, so the Monitor's own wording for a missing value is kept.
-    expect(rows[6]).toHaveTextContent(/não informado/i);
+    expect(rows.map(swatch)).toEqual([...colors].reverse().concat(NO_DATA_FILL));
+    expect(rows[0]).toHaveTextContent(/≥ ?80\s?mil ha/);
+    expect(rows[4]).toHaveTextContent(/< ?1\s?mil ha/);
+    expect(rows[5]).toHaveTextContent('zero ou não informado');
   });
 
-  it('paints zero and no value off the ramp', () => {
-    render(<CropLegend map={map} colors={colors} title="t" scopeLabel="Brasil" />);
+  it('keeps zero and no data apart where the source serves its zeros', () => {
+    render(<CropLegend map={{ ...map, variable: 'bovino' }} colors={colors} title="t" scopeLabel="Brasil" noValueLabel="Sem dado" />);
     const rows = screen.getAllByRole('listitem');
-    const color = (i: number) => (rows[i].querySelector('[aria-hidden="true"]') as HTMLElement).getAttribute('data-color');
-    expect(color(5)).toBe(ZERO_FILL);
-    expect(color(6)).toBe(NO_DATA_FILL);
-    expect(color(0)).toBe('#c1');
+    expect(rows).toHaveLength(7);
+    expect(rows.slice(5).map(swatch)).toEqual([ZERO_FILL, NO_DATA_FILL]);
+    expect(rows[5]).toHaveTextContent('Zero');
+    expect(rows[6]).toHaveTextContent('Sem dado');
   });
 
   it('folds like MapLegend', () => {
