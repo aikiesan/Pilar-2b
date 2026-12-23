@@ -3,6 +3,7 @@
 import React, { useState, useCallback, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { Building2, Map as MapIcon, Layers, ChevronDown, ChevronUp, X } from 'lucide-react';
+import { MIN_MAP_OPACITY } from '@/lib/mapOpacity';
 import type { ResidueType, BiomassType, VisualizationMode } from '@/types/map';
 import type { DisplayMetric, ResidueCNMatrix, ColorMode } from '@/types/geospatial';
 import { DISPLAY_METRICS, METRIC_SPECS } from '@/lib/mapMetrics';
@@ -394,9 +395,9 @@ export default function MobileBottomSheet({
                     {t('opacity.label')}: {Math.round(opacity * 100)}%
                   </label>
                   <div className="flex items-center gap-3">
-                    <span className="text-xs text-ink-muted">30%</span>
+                    <span className="text-xs text-ink-muted">{Math.round(MIN_MAP_OPACITY * 100)}%</span>
                     <input
-                      type="range" min="0.3" max="1" step="0.05" value={opacity}
+                      type="range" min={MIN_MAP_OPACITY} max="1" step="0.05" value={opacity}
                       onChange={e => onOpacityChange(parseFloat(e.target.value))}
                       className="flex-1 h-2 bg-line appearance-none cursor-pointer accent-terra-600"
                     />

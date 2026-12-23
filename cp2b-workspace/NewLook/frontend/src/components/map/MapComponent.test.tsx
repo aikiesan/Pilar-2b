@@ -190,8 +190,8 @@ jest.mock('@/features/monitor/api/queries', () => {
 jest.mock('@/features/monitor/components/BbpBiomassLayer', () => ({
   __esModule: true,
   BBP_LAYER_CLASS: 'bbp-layer-class',
-  default: ({ selected, insets, onSelect }: any) => (
-    <div data-testid="bbp-layer" data-selected={selected ?? ''} data-insets={`${insets.left},${insets.right}`}>
+  default: ({ selected, insets, opacity, onSelect }: any) => (
+    <div data-testid="bbp-layer" data-selected={selected ?? ''} data-opacity={opacity} data-insets={`${insets.left},${insets.right}`}>
       <button type="button" onClick={() => onSelect('MT')}>bbp click</button>
     </div>
   ),
@@ -1316,7 +1316,7 @@ describe('MapComponent', () => {
 
       await waitFor(() => {
         const layer = screen.getByTestId('municipality-layer');
-        expect(layer).toHaveAttribute('data-opacity', '0.7');
+        expect(layer).toHaveAttribute('data-opacity', '0.55');
       });
     });
 
@@ -1737,6 +1737,14 @@ describe('MapComponent', () => {
       expect(await screen.findByTestId('municipality-layer')).toBeInTheDocument();
       expect(screen.queryByTestId('bbp-layer')).not.toBeInTheDocument();
       expect(mockUseReleases).not.toHaveBeenCalledWith(true);
+    });
+
+    it.each(['br', 'pr', 'sul'])('covers the basemap as much as the opacity says (%s)', async (scope) => {
+      mockMonitorEnabled = true;
+      window.history.replaceState(null, '', `/map?scope=${scope}`);
+      render(<MapComponent opacity={0.4} />);
+      act(() => { jest.advanceTimersByTime(1500); });
+      expect(await screen.findByTestId('bbp-layer')).toHaveAttribute('data-opacity', '0.4');
     });
 
     it('greys the tools out with "SP e MG" and jumps to São Paulo on a click', async () => {

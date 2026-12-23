@@ -10,6 +10,7 @@
 import { useId, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { Cylinder, Factory, MapPinned, UtilityPole, type LucideIcon } from 'lucide-react';
+import { MIN_MAP_OPACITY } from '@/lib/mapOpacity';
 import { BASEMAP_ORDER, type BasemapId } from '@/data/basemaps';
 import { useDataSources } from '@/hooks/useDataSources';
 import { useFormat } from '@/hooks/useFormat';
@@ -105,7 +106,7 @@ export default function LayersPanel({ layers, onLayerToggle, scope, basemap, onB
     return missing.has(layer.id) && !layer.visible ? t('panel.no_data') : undefined;
   };
 
-  const opacityPct = (((opacity - 0.3) / 0.7) * 100).toFixed(1);
+  const opacityPct = (((opacity - MIN_MAP_OPACITY) / (1 - MIN_MAP_OPACITY)) * 100).toFixed(1);
 
   const groups = LAYER_GROUPS.map((g) => ({ ...g, items: g.ids.flatMap((layerId) => layers.find((l) => l.id === layerId) ?? []) }))
     .filter((g) => g.items.length > 0);
@@ -164,7 +165,7 @@ export default function LayersPanel({ layers, onLayerToggle, scope, basemap, onB
         <input
           id={`${id}-opacity`}
           type="range"
-          min="0.3"
+          min={MIN_MAP_OPACITY}
           max="1"
           step="0.05"
           value={opacity}

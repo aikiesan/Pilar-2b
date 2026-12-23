@@ -17,6 +17,7 @@ import L from 'leaflet';
 import { crossFadePaneCanvas, fadePaneIn } from '@/lib/mapCrossFade';
 import type { MunicipalityCollection } from '@/types/geospatial';
 import type { MunicipalityTypology } from '@/hooks/useTypologyProfiles';
+import { noDataOpacity } from '@/lib/mapOpacity';
 import { tipologiaColor, regimeColor, TYPOLOGY_NO_DATA_COLOR } from '@/lib/typologyScale';
 
 export type TypologyMap = Record<string, MunicipalityTypology>;
@@ -27,6 +28,8 @@ interface TypologyChoroLayerProps {
   mode: 'tipologia' | 'regime';
   /** When set, only this class keeps its colour; the rest go flat grey. */
   highlightClass?: string | null;
+  /** How strongly the colours cover the basemap (0-1). */
+  opacity: number;
 }
 
 export default function TypologyChoroLayer({
@@ -34,11 +37,15 @@ export default function TypologyChoroLayer({
   typologyMap,
   mode,
   highlightClass = null,
+  opacity,
 }: TypologyChoroLayerProps) {
   const map = useMap();
   const layerRef = useRef<L.GeoJSON | null>(null);
   // Fades in over the map once; after that each repaint cross-fades.
   const shown = useRef(false);
+  // The slider restyles the drawn layer (below); a rebuild starts from the current value.
+  const opacityRef = useRef(opacity);
+  const styleRef = useRef<L.StyleFunction | null>(null);
 
   useEffect(() => {
     if (!geoJsonData?.features?.length || !Object.keys(typologyMap).length) return;
@@ -50,29 +57,28 @@ export default function TypologyChoroLayer({
       pane.style.pointerEvents = 'none';
     }
 
-    const layer = L.geoJSON(geoJsonData as any, {
-      pane: 'typologyChoro',
-      style: (feature) => {
-        const ibge = feature?.properties?.ibge_code ?? feature?.properties?.cd_mun ?? '';
-        const row = typologyMap[String(ibge)];
-        // regime_harm — the N-additive classification. Null outside SP, which
-        // falls through to the no-data fill below.
-        const value = row ? (mode === 'tipologia' ? row.tipologia : row.regime_harm) : null;
-        const dimmed = highlightClass != null && value !== highlightClass;
-        const fill = !row
-          ? TYPOLOGY_NO_DATA_COLOR
-          : mode === 'tipologia'
-            ? tipologiaColor(value)
-            : regimeColor(value);
-        return {
-          fillColor: dimmed ? '#d4d4d8' : fill,
-          fillOpacity: dimmed ? 0.35 : 0.78,
-          weight: 0,
-          stroke: false,
-          interactive: false,
-        };
-      },
-    });
+    const style: L.StyleFunction = (feature) => {
+      const ibge = feature?.properties?.ibge_code ?? feature?.properties?.cd_mun ?? '';
+      const row = typologyMap[String(ibge)];
+      // regime_harm — the N-additive classification. Null outside SP, which
+      // falls through to the no-data fill below.
+      const value = row ? (mode === 'tipologia' ? row.tipologia : row.regime_harm) : null;
+      const dimmed = highlightClass != null && value !== highlightClass;
+      const fill = !row
+        ? TYPOLOGY_NO_DATA_COLOR
+        : mode === 'tipologia'
+          ? tipologiaColor(value)
+          : regimeColor(value);
+      return {
+        fillColor: dimmed ? '#d4d4d8' : fill,
+        fillOpacity: dimmed ? noDataOpacity(opacityRef.current) : opacityRef.current,
+        weight: 0,
+        stroke: false,
+        interactive: false,
+      };
+    };
+    styleRef.current = style;
+    const layer = L.geoJSON(geoJsonData as any, { pane: 'typologyChoro', style });
 
     layer.addTo(map);
     layerRef.current = layer;
@@ -88,6 +94,11 @@ export default function TypologyChoroLayer({
       layerRef.current = null;
     };
   }, [map, geoJsonData, typologyMap, mode, highlightClass]);
+
+  useEffect(() => {
+    opacityRef.current = opacity;
+    if (styleRef.current) layerRef.current?.setStyle(styleRef.current);
+  }, [opacity]);
 
   return null;
 }

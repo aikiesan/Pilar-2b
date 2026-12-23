@@ -46,6 +46,7 @@ import type { FilterCriteria, BiomassType, ResidueType, VisualizationMode } from
 import type { MunicipalityCollection, MunicipalityFeature, DisplayMetric, CodigestionCluster } from '@/types/geospatial';
 import { MAP_SCENARIOS, DEFAULT_MAP_SCENARIO, SERVED_SOURCE_TIER, applyScenarioToProps, isServedScenario, type MapScenarioKey } from '@/data/scenarioFactors';
 import { DISPLAY_METRICS, getMetricSpec, computeAdaptiveBreaks } from '@/lib/mapMetrics';
+import { DEFAULT_MAP_OPACITY } from '@/lib/mapOpacity';
 import { paintedTotal, residuesWithoutData } from '@/lib/paintedTotal';
 import { useMapPalette } from '@/hooks/useMapPalette';
 import { useCvdPalette } from '@/hooks/useCvdPalette';
@@ -412,7 +413,7 @@ export default function MapComponent({
   activeFilters,
   biomassType: propBiomassType = 'total',
   onBiomassTypeChange,
-  opacity: propOpacity = 0.7,
+  opacity: propOpacity = DEFAULT_MAP_OPACITY,
   onOpacityChange,
   searchQuery: propSearchQuery = '',
 }: MapComponentProps = {}) {
@@ -1446,6 +1447,10 @@ export default function MapComponent({
   // Land around takes every click on the map, and the municipality shapes
   // would catch it first; while the tool is on they step aside (fill, its
   // beta overlays and legends), and come back as they were when it closes.
+  // The residue-mix colours lie over the municipalities: the fill under them is left clear, or the two
+  // would blend into colours the legend does not have. The shapes stay, for the click and the hover.
+  const mixPainted = !fillHiddenByTool && !typologyLoading &&
+    ((isCnMode && Object.keys(cnByIbge).length > 0) || (isTypologyMode && Object.keys(typologyMap).length > 0));
   const showMunicipalityFill = visibleLayerIds.includes('municipalities') && !fillHiddenByTool;
   // Declared here, above the filtering memo, because the scope filter has to
   // know about it: the beta layer is the one thing allowed to survive a scope
@@ -2896,6 +2901,7 @@ export default function MapComponent({
               onSelect={(code, domEvent) => pickBrazil(code, domEvent)}
               onHover={bz.setHovered}
               fillFor={brazilFill}
+              opacity={opacity}
             />
           )}
 
@@ -2921,7 +2927,7 @@ export default function MapComponent({
               {visualizationMode === 'choropleth' || visualizationMode === 'clusters' ? (
                 <MunicipalityLayer
                   data={displayData}
-                  opacity={visualizationMode === 'clusters' ? 0.4 : truckOn ? Math.min(opacity, 0.35) : opacity}
+                  opacity={visualizationMode === 'clusters' ? 0.4 : mixPainted ? 0 : truckOn ? Math.min(opacity, 0.35) : opacity}
                   biomassType={biomassType}
                   selectedResidues={selectedResidues}
                   displayMetric={displayMetric}
@@ -2939,7 +2945,7 @@ export default function MapComponent({
                 <>
                   <MunicipalityLayer
                     data={displayData}
-                    opacity={truckOn ? 0.35 : 0.7}
+                    opacity={mixPainted ? 0 : truckOn ? Math.min(opacity, 0.35) : opacity}
                     biomassType={biomassType}
                     selectedResidues={selectedResidues}
                     displayMetric={displayMetric}
@@ -2966,7 +2972,7 @@ export default function MapComponent({
               MG scope painting nothing at all while the legend still announced
               the full SP+MG counts. */}
           {isCnMode && !fillHiddenByTool && !typologyLoading && activeStateData && (
-            <CnChoroLayer geoJsonData={activeStateData} cnByIbge={cnByIbge} />
+            <CnChoroLayer geoJsonData={activeStateData} cnByIbge={cnByIbge} opacity={opacity} />
           )}
 
           {isTypologyMode && !fillHiddenByTool && !typologyLoading && activeStateData && (
@@ -2975,6 +2981,7 @@ export default function MapComponent({
               typologyMap={typologyMap}
               mode={colorMode === 'tipologia' ? 'tipologia' : 'regime'}
               highlightClass={highlightClass}
+              opacity={opacity}
             />
           )}
 
