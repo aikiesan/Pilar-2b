@@ -6,7 +6,7 @@
  * the first sentence of the description answer that; the biogas potential comes
  * after. Every clause comes from a served number and drops when it is missing.
  * The Dataset node is the citable record of the municipality's potential: the
- * licence and the DOI are the REDU deposit's (CC BY 4.0, confirmed 29/11/2026).
+ * licence and the DOI are the REDU deposit's (CC BY-NC 4.0, confirmed 23/12/2026).
  */
 import { getState, ufOf } from '@/data/brazilStates'
 import type { MunicipalityProfile } from '@/lib/municipalityProfile'
@@ -14,7 +14,7 @@ import type { ProfileData } from '@/lib/profileData'
 import { methaneVolume } from '@/lib/profileQuestions'
 import { namedCrops, statePosition, type TextFormatter, type Translator } from '@/lib/profileText'
 
-export const DATASET_LICENSE = 'https://creativecommons.org/licenses/by/4.0/'
+export const DATASET_LICENSE = 'https://creativecommons.org/licenses/by-nc/4.0/'
 export const DATASET_DOI_URL = 'https://doi.org/10.25824/REDU/F36WP9'
 /** Past this, Google cuts the snippet. */
 const DESCRIPTION_MAX = 160

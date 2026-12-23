@@ -112,14 +112,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // `user` still held the previous identity — a session shown under the wrong
     // name until the next reload.
     const onStorage = (e: StorageEvent) => {
-      if (e.key === null || e.key === TOKEN_STORAGE_KEY) loadSession()
+      if (e.key !== null && e.key !== TOKEN_STORAGE_KEY) return
+      // As login and logout do here: nothing fetched for the previous account stays.
+      queryClient.clear()
+      loadSession()
     }
     window.addEventListener('storage', onStorage)
     return () => {
       cancelled = true
       window.removeEventListener('storage', onStorage)
     }
-  }, [])
+  }, [queryClient])
 
   // Always real, open mode included — see the AUTH_DISABLED note above.
   const login = useCallback(async (credentials: LoginCredentials) => {

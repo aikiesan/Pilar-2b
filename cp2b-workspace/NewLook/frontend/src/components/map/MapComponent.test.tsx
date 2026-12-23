@@ -49,6 +49,8 @@ jest.mock('@/lib/leafletConfig', () => ({}));
 const mockUseGeospatialData = jest.fn();
 const mockUseSitingIndicators = jest.fn((_enabled: boolean) => ({ data: undefined, isError: false }));
 const mockUseLandCover = jest.fn((_enabled: boolean) => ({ data: undefined, isError: false }));
+// Always answers, like a query that kept its data after a sign-out.
+const mockUseTruckSites = jest.fn((_enabled: boolean) => ({ data: { available: true, built_at: '', sites: TRUCK_SITES }, isError: false }));
 const mockUseTruckReach = jest.fn((_site: string | null, _enabled: boolean) => ({ data: undefined, isError: false, error: null }));
 const TRUCK_SITES = [
   { site_id: 'ITB_SP_0005', name: 'Usina São Martinho', kind: 'ethanol', ibge_code: '3518206', municipality: 'Pradópolis', at_town_centre: false, lon: -48.07, lat: -21.36 },
@@ -72,7 +74,7 @@ jest.mock('@/hooks/useGeospatialData', () => ({
   useMunicipalityMetrics: () => ({ data: undefined, isLoading: false, error: null }),
   useSitingIndicators: (enabled: boolean) => mockUseSitingIndicators(enabled),
   useMunicipalityLandCover: (_year: number, enabled: boolean) => mockUseLandCover(enabled),
-  useTruckSites: (enabled: boolean) => ({ data: enabled ? { available: true, built_at: '', sites: TRUCK_SITES } : undefined, isError: false }),
+  useTruckSites: (enabled: boolean) => mockUseTruckSites(enabled),
   useTruckReach: (site: string | null, enabled: boolean) => mockUseTruckReach(site, enabled),
   useRegistryAnalyses: (enabled: boolean) => mockUseRegistryAnalyses(enabled),
   useRegistryAnalysis: (id: string | null, enabled: boolean) => mockUseRegistryAnalysis(id, enabled),
@@ -2052,6 +2054,16 @@ describe('MapComponent', () => {
       // Closing the tool ends the analysis.
       fireEvent.keyDown(window, { key: 'Escape' });
       await waitFor(() => expect(window.location.search).not.toMatch(/tool=|(^|[?&])a=/));
+    });
+
+    it.each(['sign_in', 'pending'] as const)('asks for no truck site without an approved account (%s)', async (access) => {
+      mockToolAccess = access;
+      window.history.replaceState(null, '', '/map?tool=truck');
+      render(<MapComponent />);
+      act(() => { jest.advanceTimersByTime(1500); });
+
+      expect(await screen.findByTestId('truck-layer')).toHaveAttribute('data-sites', '0');
+      expect(mockUseTruckSites).not.toHaveBeenCalledWith(true);
     });
 
     it('asks a signed-out visitor to sign in to Cruzar and paints nothing', async () => {

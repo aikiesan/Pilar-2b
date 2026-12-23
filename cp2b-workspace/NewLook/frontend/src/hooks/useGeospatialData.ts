@@ -293,7 +293,10 @@ export function useMunicipalityLandCover(year: number, enabled: boolean) {
   });
 }
 
-/** The Truck reach sites: public points, kept for the session. */
+/**
+ * The Truck reach sites, kept for the session. Signed-in only: gate `enabled`
+ * on useMapToolAccess() === 'allowed'.
+ */
 export function useTruckSites(enabled: boolean) {
   return useQuery({
     queryKey: ['truck-sites'],
@@ -301,7 +304,7 @@ export function useTruckSites(enabled: boolean) {
     enabled,
     staleTime: 6 * 60 * 60 * 1000,
     gcTime: 6 * 60 * 60 * 1000,
-    retry: 1,
+    retry: false, // a 401 will never succeed on retry
   });
 }
 
