@@ -9,7 +9,7 @@ import CropLegend from './CropLegend';
 
 jest.mock('next-intl', () => jest.requireActual('@/test/mocks/next-intl-real'));
 
-const map = { unit: 'ha', values: {}, breaks: [1000, 5000, 20000, 80000] } as unknown as MapResponse;
+const map = { unit: 'ha', values: { a: 1200 }, breaks: [1000, 5000, 20000, 80000] } as unknown as MapResponse;
 const colors = ['#c1', '#c2', '#c3', '#c4', '#c5'];
 
 describe('CropLegend', () => {

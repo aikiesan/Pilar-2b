@@ -175,7 +175,13 @@ export interface PlaceCropsResponse extends Envelope {
   /** The year of the areas: the last final one. */
   year: number
   /** `years`: the first and the last with a value from either source, preliminary ones included; `null` when it has none. */
-  crops: { code: string; years: [number, number] | null; area_ha: number | null }[]
+  crops: {
+    code: string
+    years: [number, number] | null
+    /** The same, for each source apart. Missing in the answer of an API older than 2026-12-23. */
+    sources?: { pam: [number, number] | null; mapbiomas: [number, number] | null }
+    area_ha: number | null
+  }[]
 }
 
 export interface MapResponse extends Envelope {

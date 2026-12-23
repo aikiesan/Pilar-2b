@@ -644,8 +644,8 @@ def _region_rows(
 
 
 def get_place_crops(cur, release: str | None, ufs: list[str]) -> dict:
-    """What a state or a region grows: each crop's years with a value there, of either source,
-    and its declared area in the last final year. A crop it never had is `null`, never 0."""
+    """What a state or a region grows: each crop's years with a value there, of either source
+    and of each one apart, and its declared area in the last final year. A crop it never had is `null`, never 0."""
     rel = resolve_release(cur, release)
     if not _published(cur, rel, "biomass_by_unit"):
         raise _not_in_release("the crops of a place")
@@ -653,21 +653,32 @@ def get_place_crops(cur, release: str | None, ufs: list[str]) -> dict:
     final = [y for y in range(rel["year_start"], rel["year_end"] + 1) if y not in prelim]
     year = final[-1] if final else rel["year_end"]
     frm, params = _from(cur, rel, "biomass_by_unit")
+    by_source = " ".join(
+        f"min(year) FILTER (WHERE {sql})::int AS {source}_first, "
+        f"max(year) FILTER (WHERE {sql})::int AS {source}_last,"
+        for source, sql in _BBU_SOURCE_SQL.items()
+    )
     cur.execute(
-        "SELECT crop, min(year)::int AS first, max(year)::int AS last, "
+        f"SELECT crop, min(year)::int AS first, max(year)::int AS last, {by_source} "
         "sum(value_ref) FILTER (WHERE source = 'pam' AND year = %s) AS area_ha "
         f"{frm} AND scale = %s AND unit = ANY(%s) AND {_BBU_METRIC_SQL['area']} "
         "AND value_ref > 0 GROUP BY crop",
         [year] + params + [_BBU_SCALE["uf"], ufs],
     )
     found = {r["crop"]: r for r in cur.fetchall()}
+
+    def span(row: dict | None, prefix: str = "") -> list[int] | None:
+        first = row and row[f"{prefix}first"]
+        return [first, row[f"{prefix}last"]] if row and first is not None else None
+
     return {
         **envelope(rel),
         "year": year,
         "crops": [
             {
                 "code": crop,
-                "years": [found[crop]["first"], found[crop]["last"]] if crop in found else None,
+                "years": span(found.get(crop)),
+                "sources": {s: span(found.get(crop), f"{s}_") for s in ("pam", "mapbiomas")},
                 "area_ha": found[crop]["area_ha"] if crop in found else None,
             }
             for crop in CROPS

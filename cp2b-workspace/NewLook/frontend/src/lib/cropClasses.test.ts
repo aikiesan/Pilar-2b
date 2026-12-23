@@ -59,7 +59,7 @@ describe('cropFillFor', () => {
 
 describe('cropLegendRows', () => {
   it('lists the five classes with the served break limits, highest first, then zero and no data', () => {
-    const rows = cropLegendRows({ ...map({}), variable: 'bovino' }, ['c1', 'c2', 'c3', 'c4', 'c5']);
+    const rows = cropLegendRows({ ...map({ a: 12 }), variable: 'bovino' }, ['c1', 'c2', 'c3', 'c4', 'c5']);
     expect(rows.map((r) => r.color)).toEqual(['c5', 'c4', 'c3', 'c2', 'c1', ZERO_FILL, NO_DATA_FILL]);
     expect(rows.slice(0, 5).map((r) => [r.from, r.to])).toEqual([
       [40, null], [30, 40], [20, 30], [10, 20], [null, 10],
@@ -69,6 +69,14 @@ describe('cropLegendRows', () => {
 
   it('has one row for zero and no value in a crop, and no class rows without breaks', () => {
     expect(cropLegendRows(map({}, { breaks: null }), ['c1', 'c2', 'c3', 'c4', 'c5']).map((r) => r.kind)).toEqual(['novalue']);
+  });
+
+  it('names no class over a map without any value, whatever limits it was given', () => {
+    const colors = ['c1', 'c2', 'c3', 'c4', 'c5'];
+    expect(cropLegendRows(map({ a: null, b: 0 }), colors).map((r) => r.kind)).toEqual(['novalue']);
+    expect(cropLegendRows({ ...map({ a: null }), variable: 'bovino' }, colors).map((r) => r.kind)).toEqual(['novalue']);
+    // A herd of 0 is the source's own figure.
+    expect(cropLegendRows({ ...map({ a: 0 }), variable: 'bovino' }, colors).map((r) => r.kind)).toContain('zero');
   });
 
   it('paints the values with one colour where there are too few to class, never as missing', () => {

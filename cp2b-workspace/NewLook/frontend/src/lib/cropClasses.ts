@@ -108,8 +108,10 @@ export interface CropLegendRow {
   to: number | null;
 }
 
-/** The legend, highest class first like the potential's: the served breaks (when there are any), then zero and no value. */
+/** The legend, highest class first like the potential's: the served breaks (when there are any), then zero and no value. A map without any value has the last row only: its breaks are another year's. */
 export function cropLegendRows(map: PaintMap, colors: readonly string[]): CropLegendRow[] {
+  const none: CropLegendRow = { kind: 'novalue', color: NO_DATA_FILL, from: null, to: null };
+  if (!Object.values(map.values).some((v) => typeof v === 'number' && (v !== 0 || servesZeros(map)))) return [none];
   const rows: CropLegendRow[] = [];
   const b = map.breaks;
   if (b && b.length === 4) {
@@ -120,6 +122,6 @@ export function cropLegendRows(map: PaintMap, colors: readonly string[]): CropLe
   }
   if (tooFewToClass(map)) rows.push({ kind: 'few', color: colors[FEW_COLOR], from: null, to: null });
   if (servesZeros(map)) rows.push({ kind: 'zero', color: ZERO_FILL, from: 0, to: 0 });
-  rows.push({ kind: 'novalue', color: NO_DATA_FILL, from: null, to: null });
+  rows.push(none);
   return rows;
 }

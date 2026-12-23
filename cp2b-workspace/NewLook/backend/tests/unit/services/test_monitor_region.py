@@ -151,8 +151,10 @@ def test_a_feedstock_series_refuses_an_unknown_region():
 
 # What the place grows: which crops have a value there, and how much in the last final year.
 PLACE_ROWS = [
-    {"crop": "soybean", "first": 1985, "last": 2025, "area_ha": 500.0},
-    {"crop": "rice", "first": 1990, "last": 1999, "area_ha": None},
+    {"crop": "soybean", "first": 1985, "last": 2025, "area_ha": 500.0}
+    | {"pam_first": 1985, "pam_last": 2025, "mapbiomas_first": 1999, "mapbiomas_last": 2024},
+    {"crop": "rice", "first": 1990, "last": 1999, "area_ha": None}
+    | {"pam_first": 1990, "pam_last": 1999, "mapbiomas_first": None, "mapbiomas_last": None},
 ]
 
 
@@ -161,9 +163,24 @@ def test_place_crops_name_every_crop_and_leave_the_absent_ones_empty():
     out = svc.get_place_crops(cur, None, ["PR", "SC", "RS"])
     by = {c["code"]: c for c in out["crops"]}
     assert set(by) == set(svc.CROPS)
-    assert by["soybean"] == {"code": "soybean", "years": [1985, 2025], "area_ha": 500.0}
-    assert by["rice"] == {"code": "rice", "years": [1990, 1999], "area_ha": None}
-    assert by["cotton"] == {"code": "cotton", "years": None, "area_ha": None}
+    assert by["soybean"] == {
+        "code": "soybean",
+        "years": [1985, 2025],
+        "sources": {"pam": [1985, 2025], "mapbiomas": [1999, 2024]},
+        "area_ha": 500.0,
+    }
+    assert by["rice"] == {
+        "code": "rice",
+        "years": [1990, 1999],
+        "sources": {"pam": [1990, 1999], "mapbiomas": None},
+        "area_ha": None,
+    }
+    assert by["cotton"] == {
+        "code": "cotton",
+        "years": None,
+        "sources": {"pam": None, "mapbiomas": None},
+        "area_ha": None,
+    }
     assert out["year"] == 2024
     assert ["PR", "SC", "RS"] in cur.params("biomass_by_unit")
 

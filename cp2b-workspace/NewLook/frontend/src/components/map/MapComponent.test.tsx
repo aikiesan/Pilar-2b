@@ -3,6 +3,7 @@
  * Tests loading states, filtering, layer management, and visualization modes
  */
 
+import { flushSync } from 'react-dom';
 import React from 'react';
 import { render, screen, waitFor, act, fireEvent, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -112,6 +113,11 @@ const mockUseFeedstockMap = jest.fn();
 const mockUsePlaceCrops = jest.fn();
 let mockCropYears = false;
 let mockPlaceLoading = false;
+/** Maps still on their way, or failed: a crop, a crop and its quantity or source ("corn/pam"), or a feedstock. */
+let mockPending: string[] = [];
+let mockFailed: string[] = [];
+/** The colouring each render gave the map: SP and MG's override (null is the potential), the other places' fill. */
+const mockPaints: unknown[] = [];
 jest.mock('@/features/monitor/api/queries', () => {
   const answer = (data: unknown) => ({ data, isLoading: false, error: null, refetch: jest.fn() });
   const releases = jest.requireActual('@/features/monitor/__fixtures__/releases.json');
@@ -138,6 +144,10 @@ jest.mock('@/features/monitor/api/queries', () => {
     if (!maps.has(key)) maps.set(key, { ...map, ...request });
     return maps.get(key);
   };
+  const served = (names: string[], data: () => unknown) =>
+    names.some((n) => mockFailed.includes(n)) ? { ...answer(undefined), error: new Error('down') }
+      : names.some((n) => mockPending.includes(n)) ? { ...answer(undefined), isLoading: true }
+        : answer(data());
   return {
     useReleases: (enabled: boolean) => {
       mockUseReleases(enabled);
@@ -152,7 +162,11 @@ jest.mock('@/features/monitor/api/queries', () => {
       mockUsePlaceCrops(release, place);
       return answer(release === null || place === undefined || mockPlaceLoading ? undefined : place === 'PR' ? inParana : everywhere);
     },
-    useMapValues: (release: number | null, request: unknown) => answer(release === null || !request ? undefined : mapFor(request as object)),
+    useMapValues: (release: number | null, request: unknown) => {
+      if (release === null || !request) return answer(undefined);
+      const { crop, metric, source } = request as { crop: string; metric: string; source: string };
+      return served([crop, `${crop}/${metric}`, `${crop}/${source}`], () => mapFor(request as object));
+    },
     // A crop's years are still loading, except where a test plays them.
     useTimeseries: () => mockCropYears ? answer(cropYears) : ({ data: undefined, isLoading: true, error: null, refetch: jest.fn() }),
     useMunicipalityPoints: () => answer(undefined),
@@ -161,10 +175,8 @@ jest.mock('@/features/monitor/api/queries', () => {
     useEmptyFeedstocks: () => new Set<string>(),
     useFeedstockMap: (request: { variable: string; year?: number | null } | null) => {
       mockUseFeedstockMap(request);
-      return answer(
-        request === null
-          ? undefined
-          : {
+      if (request === null) return answer(undefined);
+      return served([request.variable], () => mapFor({
               variable: request.variable,
               source: 'ibge_ppm',
               source_label: 'IBGE PPM',
@@ -180,8 +192,7 @@ jest.mock('@/features/monitor/api/queries', () => {
               breaks: [100, 1000, 10000, 100000],
               classing: 'quantile',
               breaks_source: 'api_interim',
-            },
-      );
+      }));
     },
   };
 });
@@ -190,7 +201,7 @@ jest.mock('@/features/monitor/api/queries', () => {
 jest.mock('@/features/monitor/components/BbpBiomassLayer', () => ({
   __esModule: true,
   BBP_LAYER_CLASS: 'bbp-layer-class',
-  default: ({ selected, insets, opacity, onSelect }: any) => (
+  default: ({ selected, insets, opacity, onSelect, fillFor }: any) => (mockPaints.push(fillFor ?? null),
     <div data-testid="bbp-layer" data-selected={selected ?? ''} data-opacity={opacity} data-insets={`${insets.left},${insets.right}`}>
       <button type="button" onClick={() => onSelect('MT')}>bbp click</button>
     </div>
@@ -311,7 +322,7 @@ jest.mock('./LandAroundLayer', () => ({
 
 jest.mock('./MunicipalityLayer', () => ({
   __esModule: true,
-  default: ({ data, biomassType, opacity, paintBetaData, onMunicipalityClick }: any) => (
+  default: ({ data, biomassType, opacity, paintBetaData, onMunicipalityClick, fillOverride }: any) => (mockPaints.push(fillOverride ?? null),
     <div
       data-testid="municipality-layer"
       data-biomass-type={biomassType}
@@ -412,7 +423,7 @@ jest.mock('./DesktopLeftPanel', () => ({
 
 jest.mock('./MapLegend', () => ({
   __esModule: true,
-  default: () => <div data-testid="map-legend">Legend</div>,
+  default: ({ displayMetric, empty }: any) => <div data-testid="map-legend" data-metric={displayMetric} data-empty={String(Boolean(empty))}>Legend</div>,
 }));
 
 jest.mock('./MagnitudeLegend', () => ({
@@ -1954,7 +1965,7 @@ describe('MapComponent', () => {
         error: null,
       }));
     });
-    afterEach(() => { mockDesktop = false; mockMonitorEnabled = false; mockCropYears = false; mockPlaceLoading = false; mockUseGeospatialData.mockReset(); });
+    afterEach(() => { mockDesktop = false; mockMonitorEnabled = false; mockCropYears = false; mockPlaceLoading = false; mockPending = []; mockFailed = []; mockUseGeospatialData.mockReset(); });
     const open = async (query: string) => {
       window.history.replaceState(null, '', `/map?${query}`);
       render(<MapComponent />);
@@ -1999,6 +2010,313 @@ describe('MapComponent', () => {
       } finally {
         mockRealPanel = false;
       }
+    });
+
+    describe('the panel on the way back to São Paulo', () => {
+      const tabOf = () => screen.getByTestId('desktop-left-panel').getAttribute('data-tab');
+      /** Through the country, as the place menu goes from another state. */
+      const toSaoPaulo = () => {
+        if (linkParams().get('scope') !== 'br') goTo('Brasil');
+        goTo('São Paulo');
+      };
+      const tab = (name: string) => fireEvent.click(screen.getByRole('button', { name: `tab ${name}` }));
+
+      it.each(['potential', 'analyses', 'layers'])('goes back to the tab before the Monitor-only place (%s)', async (name) => {
+        await open('scope=sp');
+        tab(name);
+        search('parana');
+        tab('monitor');
+        search('santa catarina');
+        toSaoPaulo();
+        await waitFor(() => expect(linkParams().get('scope')).toBe('sp'));
+        expect(tabOf()).toBe(name);
+      });
+
+      it('leaves an empty Monitor for Potencial when the page opened on the other place', async () => {
+        await open('scope=pr');
+        toSaoPaulo();
+        expect(tabOf()).toBe('potential');
+      });
+
+      it.each(['crop=soybean', 'feed=bovino'])('stays on the Monitor while it paints the map (%s)', async (pick) => {
+        await open(`scope=sp&${pick}`);
+        search('parana');
+        toSaoPaulo();
+        expect(tabOf()).toBe('monitor');
+      });
+
+      it('paints no ranking under Camadas after Brasil', async () => {
+        await open('scope=sp');
+        tab('municipalities');
+        await waitFor(() => expect(linkParams().get('view')).toBe('municipalities'));
+        goTo('Brasil');
+        tab('layers');
+        toSaoPaulo();
+        await waitFor(() => expect(linkParams().get('scope')).toBe('sp'));
+        expect(linkParams().has('view')).toBe(false);
+        expect(tabOf()).toBe('layers');
+      });
+
+      it.each(['Brasil', 'Paraná'])('brings the ranking back with its tab after %s', async (name) => {
+        await open('scope=sp');
+        tab('municipalities');
+        if (name === 'Brasil') goTo(name); else search('parana');
+        expect(linkParams().has('view')).toBe(false);
+        toSaoPaulo();
+        await waitFor(() => expect(linkParams().get('view')).toBe('municipalities'));
+        expect(tabOf()).toBe('municipalities');
+      });
+    });
+
+    describe('between two picks of the Monitor', () => {
+      const show = async (query: string) => {
+        mockCropYears = true;
+        window.history.replaceState(null, '', `/map?${query}`);
+        const view = render(<MapComponent />);
+        act(() => { jest.advanceTimersByTime(1500); });
+        await screen.findByTestId('desktop-left-panel');
+        return { arrive: () => { mockPending = []; view.rerender(<MapComponent />); } };
+      };
+      const panel = () => within(screen.getByTestId('panel-monitor'));
+      const legend = () => screen.getByTestId('map-legend-box').textContent;
+      const top = () => screen.queryByTestId('monitor-top-card')?.textContent;
+      const pickCrop = (name: RegExp) => fireEvent.click(panel().getAllByRole('radio', { name })[0]);
+      const pickCattle = () => {
+        fireEvent.click(panel().getByRole('button', { name: /^Pecuária/ }));
+        fireEvent.click(panel().getByRole('radio', { name: 'Bovinos' }));
+      };
+      const backToCrops = () => fireEvent.click(panel().getByRole('button', { name: /^Agricultura/ }));
+      const CANE = 'crop=sugarcane&year=2024';
+
+      it.each<[string, string, string, () => void, RegExp]>([
+        ...['sp', 'mg', 'pr', 'sul', 'br'].flatMap((place): [string, string, string, () => void, RegExp][] => [
+          [`crop to crop in ${place}`, `scope=${place}&${CANE}`, 'soybean', () => pickCrop(/^Soja/), /Soja · Área/],
+          [`crop to herd in ${place}`, `scope=${place}&${CANE}`, 'bovino', pickCattle, /Bovinos · Efetivo/],
+          [`herd to crop in ${place}`, `scope=${place}&feed=bovino`, 'soybean', () => { backToCrops(); pickCrop(/^Soja/); }, /Soja · Área/],
+        ]),
+        ['herd to herd', 'scope=sp&feed=bovino', 'suino_total', () => fireEvent.click(panel().getByRole('radio', { name: 'Suínos' })), /Suínos/],
+        ['area to production', `scope=sp&${CANE}`, 'sugarcane/production', () => fireEvent.click(panel().getByRole('button', { name: 'Produção' })), /Cana-de-açúcar · Produção/],
+        ['declared to satellite', `scope=sp&${CANE}`, 'sugarcane/mapbiomas', () => fireEvent.click(panel().getByRole('switch', { name: /satélite/ })), /MapBiomas/],
+      ])('keeps the paint and its own words until the next is in: %s', async (_what, query, next, change, after) => {
+        const { arrive } = await show(query);
+        await waitFor(() => expect(top()).toBeTruthy());
+        const [words, card, paint] = [legend(), top(), mockPaints.at(-1)];
+        expect(paint).toEqual(expect.any(Function));
+        expect(screen.getByTestId('monitor-total')).toBeInTheDocument();
+        const from = mockPaints.length;
+        mockPending = [next];
+        change();
+        expect(new Set(mockPaints.slice(from))).toEqual(new Set([paint]));
+        expect(legend()).toBe(words);
+        expect(top()).toBe(card);
+        // The panel already names the next pick, so the old total waits.
+        expect(screen.queryByTestId('monitor-total')).not.toBeInTheDocument();
+        arrive();
+        await waitFor(() => expect(legend()).toMatch(after));
+        // One change of colours, never the potential's.
+        expect(new Set(mockPaints.slice(from)).size).toBe(2);
+        expect(mockPaints.slice(from)).not.toContain(null);
+        expect(screen.getByTestId('monitor-total')).toBeInTheDocument();
+      });
+
+      it.each([['sp', 'm=3548500'], ['pr', 'area=4113700']])('keeps the open card of %s with the paint it tells of', async (place, city) => {
+        await show(`scope=${place}&${CANE}&${city}`);
+        const card = (await screen.findByTestId('map-result-card')).textContent;
+        mockPending = ['sugarcane/production', 'soybean', 'bovino'];
+        fireEvent.click(panel().getByRole('button', { name: 'Produção' }));
+        expect(screen.getByTestId('map-result-card').textContent).toBe(card);
+        pickCrop(/^Soja/);
+        expect(screen.getByTestId('map-result-card').textContent).toBe(card);
+        pickCattle();
+        expect(screen.getByTestId('map-result-card').textContent).toBe(card);
+      });
+
+      it('fades once to the change of the next crop, not by way of its values', async () => {
+        const { arrive } = await show(`scope=sp&${CANE}&change=1`);
+        await waitFor(() => expect(legend()).toMatch(/Cana-de-açúcar/));
+        const [words, from] = [legend(), mockPaints.length];
+        mockPending = ['soybean'];
+        pickCrop(/^Soja/);
+        expect(legend()).toBe(words);
+        arrive();
+        expect(legend()).toMatch(/Soja/);
+        expect(new Set(mockPaints.slice(from)).size).toBe(2);
+      });
+
+      it('forgets the crop when the map goes back to the potential', async () => {
+        await show(`scope=sp&${CANE}`);
+        await waitFor(() => expect(top()).toBeTruthy());
+        fireEvent.click(panel().getByRole('button', { name: 'Voltar ao potencial' }));
+        const from = mockPaints.length;
+        mockPending = ['soybean'];
+        fireEvent.click(screen.getByRole('button', { name: 'tab monitor' }));
+        pickCrop(/^Soja/);
+        expect(new Set(mockPaints.slice(from))).toEqual(new Set([null]));
+        expect(screen.queryByText(/Cana-de-açúcar · Área/)).not.toBeInTheDocument();
+      });
+
+      it('holds nothing from one place to the next', async () => {
+        await show(`scope=pr&${CANE}`);
+        await waitFor(() => expect(top()).toBeTruthy());
+        mockPending = ['sugarcane'];
+        const from = mockPaints.length;
+        goTo('Santa Catarina');
+        expect(new Set(mockPaints.slice(from))).toEqual(new Set([null]));
+        expect(top()).toBeUndefined();
+      });
+
+      it.each([['sp', 'soybean', () => pickCrop(/^Soja/)], ['pr', 'soybean', () => pickCrop(/^Soja/)], ['sp', 'bovino', pickCattle]])('lets go in %s when the request for %s fails', async (place, next, change) => {
+        await show(`scope=${place}&${CANE}`);
+        await waitFor(() => expect(top()).toBeTruthy());
+        mockFailed = [next];
+        change();
+        expect(mockPaints.at(-1)).toBeNull();
+        expect(top()).toBeUndefined();
+      });
+
+      it('does not play on while the next crop loads', async () => {
+        await show(`scope=sp&${CANE}`);
+        await waitFor(() => expect(top()).toBeTruthy());
+        mockPending = ['sugarcane'];
+        fireEvent.click(await screen.findByRole('button', { name: 'Ver os anos' }));
+        act(() => { jest.advanceTimersByTime(5000); });
+        expect(linkParams().get('year')).toBe('2022');
+      });
+    });
+
+    describe('Back and Forward', () => {
+      const tabOf = () => screen.getByTestId('desktop-left-panel').getAttribute('data-tab');
+      /** Presses the button and waits for the browser to say so (jsdom does it later). */
+      const travel = async (step: 'back' | 'forward') => {
+        jest.useRealTimers();
+        await act(async () => {
+          const arrived = new Promise((done) => window.addEventListener('popstate', done, { once: true }));
+          window.history[step]();
+          await arrived;
+        });
+      };
+      afterEach(() => { jest.useFakeTimers(); });
+      const settled = async (key: string, value: string | null) => waitFor(() => expect(linkParams().get(key)).toBe(value));
+
+      it('adds one entry per place and per searched city, and none for the rest', async () => {
+        await open('scope=sp');
+        const start = window.history.length;
+        search('parana');
+        await settled('crop', 'sugarcane');
+        expect(window.history.length).toBe(start + 1);
+        // The same place again, a tab, a crop and a year are not trips.
+        search('parana');
+        fireEvent.click(screen.getByRole('button', { name: 'tab layers' }));
+        fireEvent.click(within(screen.getByTestId('panel-monitor')).getByRole('radio', { name: /^Soja/ }));
+        await settled('crop', 'soybean');
+        expect(window.history.length).toBe(start + 1);
+        search('londrina');
+        await settled('area', '4113700');
+        expect(window.history.length).toBe(start + 2);
+        search('londrina');
+        expect(window.history.length).toBe(start + 2);
+        search('santos');
+        await settled('m', '3548500');
+        expect(window.history.length).toBe(start + 3);
+      });
+
+      it('goes back to São Paulo as it was, and forward again', async () => {
+        await open('scope=sp&mode=choropleth&type=urban&r=rsu&metric=biogas_m3');
+        const before = window.location.search;
+        search('parana');
+        await settled('crop', 'sugarcane');
+        const there = window.location.search;
+        const length = window.history.length;
+        await travel('back');
+        expect(await screen.findByTestId('municipality-layer')).toHaveAttribute('data-biomass-type', 'urban');
+        expect(screen.queryByTestId('bbp-layer')).not.toBeInTheDocument();
+        expect(window.location.search).toBe(before);
+        expect(tabOf()).toBe('potential');
+        await travel('forward');
+        expect(await screen.findByTestId('bbp-layer')).toBeInTheDocument();
+        expect(window.location.search).toBe(there);
+        expect(tabOf()).toBe('monitor');
+        // The restore itself added nothing.
+        expect(window.history.length).toBe(length);
+      });
+
+      it('goes back even when the router has drawn the page with the new address first', async () => {
+        // Next listens to the same event, from before the map does, and draws the page before the map hears of it.
+        const router = () => flushSync(() => { screen.getByRole('button', { name: 'tab layers' }).click(); });
+        window.addEventListener('popstate', router);
+        try {
+          await open('scope=sp&mode=symbols');
+          search('parana');
+          await settled('crop', 'sugarcane');
+          await travel('back');
+          expect(screen.queryByTestId('bbp-layer')).not.toBeInTheDocument();
+          expect(linkParams().get('mode')).toBe('symbols');
+          await travel('forward');
+          expect(await screen.findByTestId('bbp-layer')).toBeInTheDocument();
+        } finally {
+          window.removeEventListener('popstate', router);
+        }
+      });
+
+      it('brings back the crop, its year and the city of a state', async () => {
+        await open('scope=pr&crop=soybean&year=2023&area=4113700');
+        await settled('year', '2023');
+        search('santa catarina');
+        await waitFor(() => expect(linkParams().has('area')).toBe(false));
+        fireEvent.click(within(screen.getByTestId('panel-monitor')).getAllByRole('radio', { name: /^Milho/ })[0]);
+        await waitFor(() => expect(linkParams().get('crop')).toMatch(/^corn/));
+        await travel('back');
+        await settled('scope', 'pr');
+        expect(linkParams().get('crop')).toBe('soybean');
+        expect(linkParams().get('year')).toBe('2023');
+        expect(linkParams().get('area')).toBe('4113700');
+        await waitFor(() => expect(screen.getByTestId('bbp-layer')).toHaveAttribute('data-selected', '4113700'));
+      });
+
+      it('goes from one searched city to the one before, in the same state', async () => {
+        await open('scope=sp');
+        search('santos');
+        await settled('m', '3548500');
+        search('ribeirao preto');
+        await settled('m', '3543402');
+        await travel('back');
+        await waitFor(() => expect(screen.getByTestId('municipality-highlight')).toHaveAttribute('data-ibge', '3548500'));
+        expect(linkParams().get('m')).toBe('3548500');
+        await travel('back');
+        await waitFor(() => expect(screen.queryByTestId('municipality-highlight')).not.toBeInTheDocument());
+        expect(linkParams().has('m')).toBe(false);
+      });
+
+      it('reopens the tool with its picks, and the analysis', async () => {
+        await open('scope=sp&tool=compare&pair=3548500,3543402');
+        search('parana');
+        await waitFor(() => expect(linkParams().has('tool')).toBe(false));
+        await travel('back');
+        expect(await screen.findByTestId('compare-layer')).toHaveAttribute('data-pair', '3548500,3543402');
+        expect(linkParams().get('pair')).toBe('3548500,3543402');
+        expect(tabOf()).toBe('analyses');
+      });
+
+      it('restores the ranking of an entry, with its tab', async () => {
+        await open('scope=sp&view=municipalities&by=livestock');
+        goTo('Brasil');
+        await waitFor(() => expect(linkParams().has('view')).toBe(false));
+        await travel('back');
+        expect(await screen.findByTestId('municipality-layer')).toBeInTheDocument();
+        expect(screen.queryByTestId('bbp-layer')).not.toBeInTheDocument();
+        await settled('view', 'municipalities');
+        expect(linkParams().get('by')).toBe('livestock');
+        expect(tabOf()).toBe('municipalities');
+      });
+
+      it('leaves the view alone when only the hash changed', async () => {
+        await open('scope=sp&mode=symbols');
+        fireEvent.click(screen.getByRole('button', { name: 'tab analyses' }));
+        window.history.pushState(null, '', `${window.location.pathname}${window.location.search}#conteudo`);
+        await travel('back');
+        expect(tabOf()).toBe('analyses');
+        expect(linkParams().get('mode')).toBe('symbols');
+      });
     });
 
     it('greys the crops the state never had, and keeps the ones it has', async () => {
@@ -2807,6 +3125,47 @@ describe('MapComponent', () => {
       expect(await screen.findByTestId('symbol-layer')).toBeInTheDocument();
       await waitFor(() => expect(param('view')).toBeNull());
       expect(param('mode')).toBe('symbols');
+    });
+
+    describe('Urbano on Biomassa', () => {
+      const urban = { rsu_biomass_tons_year: 7, urban_biomass_tons_year: 7, total_biomass_tons_year: 20 } as Partial<MunicipalityProperties>;
+      const mineira = createMunicipalityFeature({ ibge_code: '3106200', name: 'Belo Horizonte', ...urban });
+      const paulista = createMunicipalityFeature({ ibge_code: '3509502', name: 'Campinas', ...served(20e6, 5e6, 60e6), ...urban });
+      beforeEach(() => {
+        mockRealPanel = true;
+        mockUseGeospatialData.mockReturnValue({ data: createMunicipalityCollection([paulista, mineira]), loading: false, error: null });
+      });
+      afterEach(() => { mockRealPanel = false; });
+
+      it.each(['sp', 'mg'])('stays on Biomassa, with the four metrics and a total (%s)', async (scope) => {
+        window.history.replaceState(null, '', `/map?scope=${scope}`);
+        render(<MapComponent />);
+        act(() => { jest.advanceTimersByTime(1500); });
+        const metrics = within(await screen.findByRole('group', { name: 'Mostrar' }));
+        fireEvent.click(within(screen.getByRole('group', { name: 'Origem' })).getByRole('button', { name: 'Urbano' }));
+        expect(param('type')).toBe('urban');
+        // Biomassa is the link's default, so it is not written.
+        expect(param('metric')).toBeNull();
+        expect(metrics.getAllByRole('button')).toHaveLength(4);
+        expect(metrics.getByRole('button', { name: 'Biomassa' })).toHaveAttribute('aria-pressed', 'true');
+        await waitFor(() => expect(screen.getByTestId('map-legend')).toHaveAttribute('data-metric', 'biomass_tons'));
+        expect(screen.getByTestId('map-legend')).toHaveAttribute('data-empty', 'false');
+      });
+
+      it('says there is no biomethane in Minas Gerais in the legend too', async () => {
+        window.history.replaceState(null, '', '/map?scope=mg&metric=biomethane_m3');
+        render(<MapComponent />);
+        act(() => { jest.advanceTimersByTime(1500); });
+        await waitFor(() => expect(screen.getByTestId('map-legend')).toHaveAttribute('data-empty', 'true'));
+      });
+
+      it('still opens an old methane link', async () => {
+        window.history.replaceState(null, '', '/map?scope=sp&type=urban&r=rsu&metric=methane_m3');
+        render(<MapComponent />);
+        act(() => { jest.advanceTimersByTime(1500); });
+        expect(within(await screen.findByRole('group', { name: 'Mostrar' })).getAllByRole('button')).toHaveLength(5);
+        expect(screen.getByTestId('map-legend')).toHaveAttribute('data-metric', 'methane_m3');
+      });
     });
 
     it('opens from a link, a row opens the card, and comparing keeps the map', async () => {

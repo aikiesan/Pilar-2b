@@ -134,7 +134,7 @@ describe('useBrazilView', () => {
   describe('narrowed to a state or a region', () => {
     const unit = (level: string, code: string, cd_uf: string, uf: string) => ({ type: 'Feature', geometry: null, properties: { level, code, cd_uf, uf, name: code } });
     const CITIES = { level: 'municipality', features: [unit('municipality', '4113700', '41', 'PR'), unit('municipality', '4205407', '42', 'SC'), unit('municipality', '3550308', '35', 'SP')] };
-    const inPlace = (over: Record<string, { years: [number, number] | null; area_ha: number | null }> = {}) => ({
+    const inPlace = (over: Record<string, { years: [number, number] | null; area_ha: number | null; sources?: unknown }> = {}) => ({
       year: 2024,
       crops: crops.crops.map((c: { code: string }) => ({ code: c.code, ...(over[c.code] ?? { years: [2018, 2025], area_ha: 1 }) })),
     });
@@ -206,6 +206,28 @@ describe('useBrazilView', () => {
       const { result } = renderHook(() => useBrazilView(true, 'crop=cotton&year=2024', undefined, '28'));
       expect(result.current.state).toMatchObject({ crop: 'cotton', year: 2019 });
       expect(result.current.years).toEqual([2018, 2019]);
+    });
+
+    describe('with the years of each source', () => {
+      const cotton = (mapbiomas: [number, number] | null) =>
+        answer(inPlace({ cotton: { years: [2018, 2025], area_ha: 1, sources: { pam: [2018, 2025], mapbiomas } } }));
+
+      it('opens the satellite on its own last year there, and gives the declared years back', () => {
+        mockPlaceCrops.mockImplementation(() => cotton([2020, 2021]));
+        const { result } = renderHook(() => useBrazilView(true, 'crop=cotton&source=mapbiomas&year=2024', undefined, '41'));
+        expect(result.current.state).toMatchObject({ crop: 'cotton', source: 'mapbiomas', year: 2021 });
+        expect(result.current.years).toEqual([2020, 2021]);
+        expect(lastRequest()).toMatchObject({ source: 'mapbiomas', year: 2021 });
+        act(() => result.current.update({ source: 'pam' }));
+        expect(result.current.years.at(-1)).toBe(2024);
+      });
+
+      it('shows the declared area where the satellite never saw the crop, and does not offer it', () => {
+        mockPlaceCrops.mockImplementation(() => cotton(null));
+        const { result } = renderHook(() => useBrazilView(true, 'crop=cotton&source=mapbiomas&year=2024', undefined, '41'));
+        expect(result.current.state).toMatchObject({ crop: 'cotton', source: 'pam', year: 2024 });
+        expect(result.current.hasSatellite).toBe(false);
+      });
     });
 
     it('counts a crop with only preliminary years as missing until those are shown', () => {

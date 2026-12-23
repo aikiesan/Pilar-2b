@@ -106,13 +106,9 @@ describe('AnalysesPanel', () => {
     setup({ uf: undefined, onJump });
     expect(screen.getByRole('button', { name: 'Solo em volta' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Falta usina onde?' })).toBeDisabled();
+    // Brasil and the other states read the same: every row is off there.
+    expect(screen.getByText(/As análises funcionam em São Paulo e Minas Gerais\./)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Ver São Paulo' }));
     expect(onJump).toHaveBeenCalled();
-  });
-
-  it('in another state says where the analyses work, without speaking of Brasil', () => {
-    setup({ uf: undefined, onJump: jest.fn(), elsewhere: true });
-    expect(screen.getByText(/As análises funcionam em São Paulo e Minas Gerais\./)).toBeInTheDocument();
-    expect(screen.queryByText(/No Brasil/)).not.toBeInTheDocument();
   });
 });

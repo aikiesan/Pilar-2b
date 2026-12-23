@@ -38,7 +38,9 @@ export function useYearMaps(
   const series = useTimeseries(release, request && { crop: request.crop, metric: request.metric, ...seriesScope(request.region ?? request.uf) });
   const points = series.data && (series.data.series.find((s) => s.source === request?.source)?.points ?? []);
   const own = dataYears(points, years, preliminaryYears);
-  const latest = useMapValues(release, at(own.last ?? latestFinal(years, preliminaryYears)));
+  // Until the totals are in, only the year on screen can be the one asked for. Failed totals leave the years on offer.
+  const national = latestFinal(years, preliminaryYears);
+  const latest = useMapValues(release, at(!series.isLoading ? (own.last ?? national) : request?.year === national ? national : null));
   const first = useMapValues(release, at(motion.change && !series.isLoading ? own.first : null));
   const values = useMapValues(release, request);
 
@@ -53,6 +55,10 @@ export function useYearMaps(
   return {
     ...values,
     data,
+    /** `data` is still the pick before this one. */
+    held: data !== undefined && data !== fixed,
+    /** The years the change is between are on their way. */
+    changeLoading: motion.change && request !== null && (series.isLoading || first.isLoading || first.isPlaceholderData || latest.isLoading || latest.isPlaceholderData),
     /** The year on screen is the one asked for. */
     settled: data !== undefined && data === fixed && !values.isPlaceholderData,
     first: first.isPlaceholderData ? undefined : first.data,

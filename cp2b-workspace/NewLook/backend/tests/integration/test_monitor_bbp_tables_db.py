@@ -278,6 +278,9 @@ def test_the_crops_of_a_place_agree_with_its_series(cur):
         series = _ts(cur, crop["code"], "region", "sul", "area")
         positive = [y for s in ("pam", "mapbiomas") for y, v in _by_year(series, s).items() if v]
         assert crop["years"] == ([min(positive), max(positive)] if positive else None)
+        for source in ("pam", "mapbiomas"):
+            own = [y for y, v in _by_year(series, source).items() if v]
+            assert crop["sources"][source] == ([min(own), max(own)] if own else None)
         assert (crop["area_ha"] or 0) == pytest.approx(
             _by_year(series, "pam").get(out["year"]) or 0
         )

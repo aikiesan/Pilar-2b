@@ -46,8 +46,6 @@ const CROSS = { icon: SquaresIntersect, hue: 'purple' } as const;
 export interface AnalysesPanelProps {
   /** The state in view; undefined in Brasil. */
   uf?: 'SP' | 'MG';
-  /** Neither Brasil nor SP and MG: another state, or a region. */
-  elsewhere?: boolean;
   /** The tools on offer (lib/mapTools). */
   tools: readonly MapToolId[];
   activeTool: MapToolId | null;
@@ -60,7 +58,7 @@ export interface AnalysesPanelProps {
   registry: readonly AnalysisView[];
   colorMode: ColorMode;
   onColorMode: (mode: ColorMode) => void;
-  /** Brasil: to São Paulo. */
+  /** A place without the analyses: to São Paulo. */
   onJump?: () => void;
 }
 
@@ -74,7 +72,7 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
 }
 
 export default function AnalysesPanel({
-  uf, tools, activeTool, onTool, activeQuestion, onQuestion, registry, colorMode, onColorMode, onJump, elsewhere = false,
+  uf, tools, activeTool, onTool, activeQuestion, onQuestion, registry, colorMode, onColorMode, onJump,
 }: AnalysesPanelProps) {
   const t = useTranslations('Map.panel');
   const tm = useTranslations('Map');
@@ -99,7 +97,7 @@ export default function AnalysesPanel({
     <div data-tour="map-tools">
       {off && onJump && (
         <p className="mb-3 text-ink-muted">
-          {t(elsewhere ? 'analyses_elsewhere' : 'analyses_brazil')}{' '}
+          {t('analyses_elsewhere')}{' '}
           <button type="button" onClick={onJump} className={PANEL_LINK}>{t('see_sp')}</button>
         </p>
       )}

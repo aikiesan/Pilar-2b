@@ -304,11 +304,13 @@ Added 2026-12-23: what one state or one region grows, so a page can open on a cr
 and `region`, else `400 bad_param`.
 ```json
 {"release_id": 4, "release_label": "…", "year": 2024,
- "crops": [{"code": "soybean", "years": [2008, 2025], "area_ha": 5773424.0},
-           {"code": "cotton", "years": null, "area_ha": null}]}
+ "crops": [{"code": "soybean", "years": [2008, 2025],
+            "sources": {"pam": [2008, 2025], "mapbiomas": [2008, 2024]}, "area_ha": 5773424.0},
+           {"code": "cotton", "years": null, "sources": {"pam": null, "mapbiomas": null}, "area_ha": null}]}
 ```
 - One row per crop of `/crops`. `years`: the first and last year with a positive area there, declared or observed,
-  preliminary years included; `null` when it has none. `area_ha`: the declared area in `year`, the last final year.
+  preliminary years included; `null` when it has none. `sources`: the same for each source apart, since the satellite
+  covers fewer years than the declared numbers and not the same ones in every state. `area_ha`: the declared area in `year`, the last final year.
 
 ### Decided for M4 (extended 2026-12-09)
 - `/map?metric=residue` is **PAM-based residue at municipality, rgint and uf level**. MapBiomas-based residue

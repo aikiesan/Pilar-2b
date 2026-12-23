@@ -85,7 +85,7 @@ function usePlantedForest(place: string | undefined, wantedYear: number | null, 
     [on, uf, year, answer.data, latestMap],
   );
   const first = useMemo(() => (on && uf && motion.change ? plantedForestMap(base.data, uf) : undefined), [on, uf, motion.change, base.data]);
-  return { off, years, year: data ? year : null, data, first, latest: latestMap, loading: checking || (on && answer.isLoading), error: on ? (answer.error as Error | null) : null };
+  return { off, years, year: data ? year : null, data, first, latest: latestMap, changeLoading: on && motion.change && base.isLoading, loading: checking || (on && answer.isLoading), error: on ? (answer.error as Error | null) : null };
 }
 
 export function useFeedstockView(enabled: boolean, initialSearch: string, place?: string, motion: YearMotion = STILL) {
@@ -129,12 +129,17 @@ export function useFeedstockView(enabled: boolean, initialSearch: string, place?
     [enabled],
   );
   const clear = useCallback(() => setRaw(NONE), []);
+  /** Back and Forward: the pick as that link names it, or none. */
+  const restore = useCallback((search: string) => setRaw(enabled ? pickFromSearch(search) : NONE), [enabled]);
 
   return {
     active,
     pick,
+    /** A variable is chosen, painted here or not (planted forest waits for a state that has it). */
+    chosen: enabled && raw.variable !== null,
     set,
     clear,
+    restore,
     years,
     /** The variables that cannot be painted now, and why. */
     off: (forest.off ? { [PLANTED_FOREST]: forest.off } : {}) as Partial<Record<FeedstockVariable, FeedstockOff>>,
@@ -143,6 +148,8 @@ export function useFeedstockView(enabled: boolean, initialSearch: string, place?
     /** The scope's first year, only while the change is painted, and the latest year. */
     first: isForest ? forest.first : active && !first.isPlaceholderData ? first.data : undefined,
     latest: isForest ? forest.latest : active ? latest.data : undefined,
+    /** The years the change is between are on their way. */
+    changeLoading: isForest ? forest.changeLoading : served && motion.change && (series.isLoading || first.isLoading || first.isPlaceholderData || latest.isLoading),
     loading: isForest ? forest.loading : active && (latest.isLoading || map.isLoading),
     error: isForest ? forest.error : active ? (latest.error ?? map.error ?? null) : null,
   };

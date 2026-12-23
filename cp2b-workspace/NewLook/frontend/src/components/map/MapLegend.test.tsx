@@ -24,3 +24,11 @@ it('says Real and Ideal are for São Paulo only where another state is painted',
   rerender(<MapLegend displayMetric="biomethane_m3" scenario="real" showNationalBeta />);
   expect(screen.getByText(note)).toBeInTheDocument();
 });
+
+it('shows only "Sem dados" where nothing has a value, and keeps the classes when only the limits are missing', () => {
+  const rows = () => screen.getAllByRole('listitem').map((r) => r.textContent);
+  const { rerender } = render(<MapLegend displayMetric="biomethane_m3" scenario="real" betaScope empty />);
+  expect(rows()).toEqual(['Sem dados']);
+  rerender(<MapLegend displayMetric="biomethane_m3" scenario="real" betaScope />);
+  expect(rows()).toHaveLength(10);
+});
