@@ -6,28 +6,25 @@ tables (migration 042). A request only reads rows; nothing is routed here.
     GET /truck-reach/sites      the sites
     GET /truck-reach/{site_id}  one site's towns, route tree and pipeline route
 
-Both are signed-in only.
+Both need an approved account at level 1 (registered) or above, the rule the
+map applies in frontend/src/lib/mapToolAccess.ts. No browser or proxy keeps an
+answer: app/middleware/no_store.py.
 """
 
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, Depends, HTTPException, Response
 
 from app.core.database import get_db
 from app.core.json_default import json_default
-from app.middleware.auth import require_authenticated
-from app.models.auth import UserProfile
+from app.middleware.auth import require_authenticated, require_clearance
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(require_authenticated), Depends(require_clearance(1))])
 
 _SITE_ID_RE = re.compile(r"^[A-Za-z0-9_]{1,40}$")
-# A browser may keep an answer for an hour; the ETag answers a later visit with 304.
-MAX_AGE = 3600
 
 
 class _TruckReachUnavailable(Exception):
@@ -73,42 +70,21 @@ def _build_sites() -> dict:
     return {"available": True, "built_at": built_at.isoformat(), "sites": sites}
 
 
-def _private_json(request: Request, body: dict) -> Response:
-    """Answer for this account only: the browser may keep it and revalidate with
-    the ETag; a shared proxy and the in-process cache never hold it."""
-    raw = json.dumps(body, ensure_ascii=False, separators=(",", ":"), default=json_default).encode(
-        "utf-8"
-    )
-    etag = '"' + hashlib.sha1(raw, usedforsecurity=False).hexdigest()[:20] + '"'
-    headers = {
-        "ETag": etag,
-        "Cache-Control": f"private, max-age={MAX_AGE}",
-        # The browser must not hand this copy to a request without the token.
-        "Vary": "Authorization",
-    }
-    # If-None-Match may hold a list, each tag possibly weak (W/).
-    sent = [
-        t.strip().removeprefix("W/") for t in request.headers.get("if-none-match", "").split(",")
-    ]
-    if etag in sent:
-        return Response(status_code=304, headers=headers)
-    return Response(content=raw, media_type="application/json", headers=headers)
+def _json(body: dict) -> Response:
+    raw = json.dumps(body, ensure_ascii=False, separators=(",", ":"), default=json_default)
+    return Response(content=raw, media_type="application/json")
 
 
 @router.get("/sites")
-def get_truck_sites(
-    request: Request,
-    _user: UserProfile = Depends(require_authenticated),
-):
+def get_truck_sites():
     """Every site Truck reach has routes for: id, name, type, town, position.
 
-    Signed-in only, like the routes. An empty table answers
-    {"available": false}, uncached, so loading it shows up on the next request.
+    An empty table answers {"available": false}.
     """
     try:
-        return _private_json(request, _build_sites())
+        return _json(_build_sites())
     except _TruckReachUnavailable:
-        return JSONResponse({"available": False}, headers={"Cache-Control": "no-store"})
+        return {"available": False}
 
 
 def _read_site(site_id: str) -> dict | None:
@@ -183,11 +159,7 @@ def _read_site(site_id: str) -> dict | None:
 
 
 @router.get("/{site_id}")
-def get_truck_reach(
-    request: Request,
-    site_id: str,
-    _user: UserProfile = Depends(require_authenticated),
-):
+def get_truck_reach(site_id: str):
     """One site's truck reach: the town centres within 90 minutes (minutes and
     km to the site), the route tree that joins them, and the route to the
     nearest gas pipeline (null if none within 180 minutes).
@@ -196,16 +168,14 @@ def get_truck_reach(
     nearer the site, reached at minute t1, so the map can grow every route from
     the site on one clock.
 
-    Signed-in only. Not kept in the shared in-process cache, which holds only a
-    few large payloads: this is one row by primary key. The browser may keep it
-    (private) and revalidates with the ETag.
+    Not kept in the in-process cache: this is one row by primary key.
     """
     if not _SITE_ID_RE.match(site_id):
         raise HTTPException(status_code=400, detail="site_id is not a site id")
     try:
         body = _read_site(site_id)
     except _TruckReachUnavailable:
-        return JSONResponse({"available": False}, headers={"Cache-Control": "no-store"})
+        return {"available": False}
     if body is None:
         raise HTTPException(status_code=404, detail="No truck reach for this site")
-    return _private_json(request, body)
+    return _json(body)

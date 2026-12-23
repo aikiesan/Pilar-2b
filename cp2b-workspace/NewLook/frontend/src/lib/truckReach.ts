@@ -5,8 +5,9 @@
  *
  * Nothing is routed here. The routes were computed once offline
  * (backend/scripts/build_truck_reach.py) and a click reads one stored row:
- *   GET /api/v1/truck-reach/sites       every site, public
+ *   GET /api/v1/truck-reach/sites       every site
  *   GET /api/v1/truck-reach/{site_id}   its towns, route tree and pipeline route
+ * Both need an approved account.
  *
  * The tree is flat [lon1, lat1, lon2, lat2, t1, t2, ...]: point 1 is the end
  * nearer the site, reached at minute t1, so the map grows every route from the
