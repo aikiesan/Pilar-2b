@@ -177,12 +177,14 @@ describe('UnifiedHeader navigation', () => {
     expect(within(mainNav()).getByRole('link', { name: /Catálogo de produtos/ })).not.toHaveAttribute('aria-current')
   })
 
-  it('offers "Entrar" in open mode instead of the test user\'s account menu', () => {
+  it('offers "Login" in open mode instead of the test user\'s account menu', () => {
     render(<UnifiedHeader />)
     // A plain, nofollow /login in the HTML: one URL for crawlers, not one per page.
-    const link = screen.getAllByRole('link', { name: 'Entrar' })[0]
+    const link = screen.getAllByRole('link', { name: 'Login' })[0]
     expect(link).toHaveAttribute('href', '/login')
     expect(link).toHaveAttribute('rel', 'nofollow')
+    // Shown on phones too, not only from xl up.
+    expect(link.parentElement).not.toHaveClass('hidden')
     expect(screen.queryByText('Test User')).not.toBeInTheDocument()
   })
 
@@ -190,7 +192,7 @@ describe('UnifiedHeader navigation', () => {
     mockPathname = '/municipalities/pereiras-sp'
     const user = userEvent.setup()
     render(<UnifiedHeader />)
-    await user.click(screen.getAllByRole('link', { name: 'Entrar' })[0])
+    await user.click(screen.getAllByRole('link', { name: 'Login' })[0])
     expect(mockPush).toHaveBeenCalledWith(`/login?next=${encodeURIComponent('/municipalities/pereiras-sp')}`)
   })
 })

@@ -92,7 +92,7 @@
       }
     },
     "auth": {
-      "login": "Entrar",
+      "login": "Login",
       "logout": "Sair",
       "logout_account": "Sair da conta",
       "settings": "Configurações",

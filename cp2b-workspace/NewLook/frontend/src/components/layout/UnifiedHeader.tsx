@@ -125,6 +125,11 @@ export default function UnifiedHeader() {
           : 'text-ink hover:text-terra-600 dark:hover:text-terra-400'
     }`
 
+  // The one filled control in the header, so visitors find where to sign in or ask for access.
+  const loginButton = `bg-gradient-to-b from-terra-500 to-terra-600 font-semibold text-white hover:from-terra-600 hover:to-terra-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${
+    overHero ? 'focus-visible:ring-white focus-visible:ring-offset-transparent' : 'focus-visible:ring-terra-600'
+  }`
+
   const mobileRow = (active: boolean) =>
     `flex min-h-[48px] items-center gap-3 border-l-2 px-4 py-3 text-base ${
       active
@@ -264,8 +269,8 @@ export default function UnifiedHeader() {
                 {!fullViewport && <ThemeToggle variant={overHero ? 'dark' : 'light'} />}
               </div>
 
-              <div className="hidden xl:flex items-center">
-
+              {/* Signed out, "Login" stays in the bar at every width. */}
+              <div className={`items-center ${hasRealSession && user ? 'hidden xl:flex' : 'flex'}`}>
                 {hasRealSession && user ? (
                   <div className="relative">
                     <button
@@ -308,7 +313,7 @@ export default function UnifiedHeader() {
                     )}
                   </div>
                 ) : (
-                  <Link href="/login" rel="nofollow" onClick={goToLogin} className={plainLink(false)}>
+                  <Link href="/login" rel="nofollow" onClick={goToLogin} className={`ml-1 inline-flex h-8 items-center whitespace-nowrap xl:ml-2 [@media(pointer:coarse)]:h-11 rounded-md px-4 text-sm ${loginButton}`}>
                     {t('auth.login')}
                   </Link>
                 )}
@@ -334,9 +339,8 @@ export default function UnifiedHeader() {
           {mobileMenuOpen && (
             <div
               id="mobile-menu"
-              className={`xl:hidden relative z-50 -mx-4 sm:-mx-6 lg:-mx-8 overflow-y-auto border-t border-line bg-paper-raised ${
-                hasTabBar ? 'max-h-[calc(100dvh-var(--header-height)-3.5rem)] md:max-h-[calc(100dvh-var(--header-height))]' : 'max-h-[calc(100dvh-var(--header-height))]'
-              }`}
+              /* Phones: it ends above the bottom bar (the site's, or the map's own). */
+              className="xl:hidden relative z-50 -mx-4 max-h-[calc(100dvh-var(--header-height)-3.5rem)] overflow-y-auto border-t border-line bg-paper-raised sm:-mx-6 md:max-h-[calc(100dvh-var(--header-height))] lg:-mx-8"
             >
               <div className="px-4 py-3">
                 <Link href="/map" className="btn-primary w-full min-h-[44px]" onClick={() => setMobileMenuOpen(false)}>
@@ -390,7 +394,7 @@ export default function UnifiedHeader() {
                   <Link
                     href="/login"
                     rel="nofollow"
-                    className="block w-full min-h-[44px] px-4 py-2.5 text-center text-sm font-medium rounded border border-ink/70 text-ink hover:bg-ink hover:text-paper"
+                    className={`flex min-h-[44px] w-full items-center justify-center rounded-md px-4 text-sm ${loginButton}`}
                     onClick={(event) => {
                       setMobileMenuOpen(false)
                       goToLogin(event)

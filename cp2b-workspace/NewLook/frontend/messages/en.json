@@ -92,7 +92,7 @@
       }
     },
     "auth": {
-      "login": "Sign in",
+      "login": "Login",
       "logout": "Sign out",
       "logout_account": "Sign out",
       "settings": "Settings",
