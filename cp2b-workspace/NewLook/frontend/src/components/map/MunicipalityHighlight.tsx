@@ -15,6 +15,7 @@ import { useEffect, useMemo } from 'react';
 import { GeoJSON, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { prefersReducedMotion, replayPaneFade } from '@/lib/mapMotion';
+import { flyMapToBounds } from '@/lib/mapFlight';
 import { readPx } from '@/lib/mapFraming';
 import type { MunicipalityFeature } from '@/types/geospatial';
 
@@ -39,7 +40,7 @@ export const PHONE_SHEET_SHARE = 0.55;
  */
 export function fitPadding(
   map: Pick<L.Map, 'getSize'> & Partial<Pick<L.Map, 'getContainer'>>,
-): { paddingTopLeft: L.PointExpression; paddingBottomRight: L.PointExpression } {
+): { paddingTopLeft: [number, number]; paddingBottomRight: [number, number] } {
   const { x, y } = map.getSize();
   if (x >= 768) {
     // Clear of the windows that float over the map (`--map-left-clear`, `--map-right-clear` on its container).
@@ -89,7 +90,7 @@ export default function MunicipalityHighlight({
     // fractional zoom (zoomSnap 0.1) frames a mid-sized municipality instead of
     // stopping a full level short of it.
     if (prefersReducedMotion()) map.fitBounds(bounds, { ...fitPadding(map), maxZoom: 9, animate: false });
-    else map.flyToBounds(bounds, { ...fitPadding(map), maxZoom: 9, duration: 1.2 });
+    else flyMapToBounds(map, bounds, { ...fitPadding(map), maxZoom: 9 }, 1.2);
     // Only a new fit request moves the view; the feature object alone does not.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fitKey]);

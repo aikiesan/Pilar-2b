@@ -93,6 +93,7 @@ import BbpLegend from '@/features/monitor/components/BbpLegend';
 import MunicipalitySearch from '@/features/monitor/components/MunicipalitySearch';
 import SidePanel from '@/features/monitor/components/SidePanel';
 import { CP2B_LINK_PARAMS, parseScopeParam, scopeParamValue } from './mapScopeParam';
+import { flyMapTo } from '@/lib/mapFlight';
 import { useBrazilView } from './useBrazilView';
 import { cropState, useCropMap, type CropPick } from './useCropMap';
 import { useFeedstockView, type FeedstockPick } from './useFeedstockView';
@@ -151,7 +152,7 @@ function ScopeViewController({ center, zoom, leftClear = 0 }: { center: [number,
       goal = map.unproject(map.project(center, target).subtract([clear.current / 2, 0]), target);
     }
     if (prefersReducedMotion()) map.setView(goal, target, { animate: false });
-    else map.flyTo(goal, target, { duration: 0.6 });
+    else flyMapTo(map, goal, target, 0.6);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [center[0], center[1], zoom]);
   return null;
