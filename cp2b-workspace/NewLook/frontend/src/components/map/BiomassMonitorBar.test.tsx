@@ -95,10 +95,11 @@ describe('BiomassMonitorBar', () => {
     expect(within(pill).getByText('Cana-de-açúcar · Área · 2024')).toHaveClass('hidden xl:inline');
   });
 
-  it('opens the popover from the pill\'s right edge on desktops, so it stays on screen', () => {
+  it('opens the popover rightwards from the pill, the first control of the row', () => {
     renderBar();
     fireEvent.click(screen.getByRole('button', { name: /Biomass Monitor/ }));
-    expect(screen.getByRole('dialog')).toHaveClass('md:right-0 md:left-auto max-w-[calc(100vw-1rem)]');
+    expect(screen.getByRole('dialog')).toHaveClass('left-0 max-w-[calc(100vw-1rem)]');
+    expect(screen.getByRole('dialog')).not.toHaveClass('md:right-0');
   });
 
   it('disables Resíduo for a crop without residue', () => {

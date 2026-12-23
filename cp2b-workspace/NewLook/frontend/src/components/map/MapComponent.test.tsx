@@ -1373,6 +1373,25 @@ describe('MapComponent', () => {
       expect(screen.getByRole('button', { name: /São Paulo/ })).toBeInTheDocument();
     });
 
+    it.each([['sp', true], ['br', true], ['sp', false]])(
+      'orders the bar: Monitor first and search last from md up, search first on phones (%s, desktop %s)',
+      async (scope, desktop) => {
+        mockMonitorEnabled = true;
+        mockDesktop = desktop;
+        window.history.replaceState({}, '', `/pt-BR/map?scope=${scope}`);
+        render(<MapComponent />);
+        act(() => { jest.advanceTimersByTime(1500); });
+
+        const at = (selector: string) => document.querySelector(selector) as HTMLElement;
+        await waitFor(() => expect(at('.md\\:block[data-tour="map-themes"]')).not.toBeNull());
+        const group = at('[data-tour="map-scope"]').parentElement as HTMLElement;
+        const shown = Array.from(group.children).filter((el) => desktop || !el.classList.contains('hidden'));
+        const place = shown.findIndex((el) => el.querySelector('input') !== null || el.matches('[data-tour="map-search"]'));
+        expect(place).toBe(desktop ? shown.length - 1 : 0);
+        if (desktop) expect(shown[0]).toBe(at('.md\\:block[data-tour="map-themes"]'));
+      },
+    );
+
     it('paints a Biomass Monitor crop over SP from the top-row pill, with its key, and clears it', async () => {
       mockMonitorEnabled = true;
       mockDesktop = true;

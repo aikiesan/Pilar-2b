@@ -1895,6 +1895,52 @@ export default function MapComponent({
       <CropLegend map={cropMap.values.data} colors={cropColors} title={cropTitle(cropMap.pick)} scopeLabel={activeStateName} />
     ) : null;
 
+  // The municipality search. Brazil: the Monitor's, over the bbp municipal names. From md up it closes
+  // the bar's left group, after the Biomass Monitor; on phones, whose Monitor is the ribbon, it comes first.
+  const searchBox = brazil ? (
+    <MunicipalitySearch variant="row" areas={bz.searchAreas} onPick={(code) => pickBrazil(code, undefined, { level: 'municipality' })} />
+  ) : (
+    <MapMunicipalitySearch
+      features={searchFeatures}
+      selected={highlighted}
+      onSelect={(feature) => {
+        // With Compare open the search fills A or B, as a click does.
+        if (compareOn) {
+          if (toolAccess === 'allowed' && feature?.properties?.ibge_code != null) searchCompare(String(feature.properties.ibge_code));
+          return;
+        }
+        // With Gather open it puts the plant at the municipality's centre.
+        if (gatherOn) {
+          const centre = feature ? centroidOf(feature) : null;
+          if (toolAccess === 'allowed' && centre) {
+            setGatherHub(null);
+            setGatherPoint({ lat: centre.lat, lng: centre.lng });
+          }
+          return;
+        }
+        // With Find similar open it picks the municipality, as a click does.
+        if (similarOn) {
+          if (toolAccess === 'allowed' && feature?.properties?.ibge_code != null) pickSimilar(String(feature.properties.ibge_code));
+          return;
+        }
+        // With Cruzar open it marks the municipality's cell, and the map
+        // outlines it and goes there, as for a profile picked by search.
+        if (crossOn) {
+          if (feature?.properties?.ibge_code != null) {
+            setCrossPick(String(feature.properties.ibge_code));
+            setFitKey((k) => k + 1);
+          }
+          return;
+        }
+        // Picking a municipality opens its profile, which takes the
+        // place of the open tool's window.
+        if (activeTool) closeTool();
+        if (feature) pickByReader(feature, true);
+        else selectMunicipality(null);
+      }}
+      onClear={() => (crossOn ? setCrossPick(null) : selectMunicipality(null))}
+    />
+  );
 
   return (
     <div className="flex w-full h-full">
@@ -2057,9 +2103,10 @@ export default function MapComponent({
         )}
 
         {/* ── The top row: one row of controls over the map.
-            Left: search, state (SP, the MG pilot or Brasil) and, from md up, the
-            Biomass Monitor pill. Right: scenario (md up; on phones it lives in the
-            bottom sheet) and basemap. On phones the row sits under the ribbon
+            Left: from md up the Biomass Monitor pill first, since it paints any
+            state, then state (SP, the MG pilot or Brasil), tools and search. Phones: search
+            first. Right: scenario (md up; on phones it lives in the bottom
+            sheet) and basemap. On phones the row sits under the ribbon
             and the basemap keeps its corner; on a desktop too narrow for both
             groups the right one wraps under, aligned right, instead of
             overlapping the left. The compass is gone: this map never rotates. */}
@@ -2069,51 +2116,15 @@ export default function MapComponent({
             state, tools and the Monitor do not fit one line, and a group that
             kept its full width pushed the Monitor off the screen. */}
         <div className="flex min-w-0 flex-1 flex-wrap items-start gap-2 md:flex-initial">
-          {/* Brazil: the Monitor's search over the bbp municipal names. */}
-          {brazil ? (
-            <MunicipalitySearch variant="row" areas={bz.searchAreas} onPick={(code) => pickBrazil(code, undefined, { level: 'municipality' })} />
-          ) : (
-          <MapMunicipalitySearch
-            features={searchFeatures}
-            selected={highlighted}
-            onSelect={(feature) => {
-              // With Compare open the search fills A or B, as a click does.
-              if (compareOn) {
-                if (toolAccess === 'allowed' && feature?.properties?.ibge_code != null) searchCompare(String(feature.properties.ibge_code));
-                return;
-              }
-              // With Gather open it puts the plant at the municipality's centre.
-              if (gatherOn) {
-                const centre = feature ? centroidOf(feature) : null;
-                if (toolAccess === 'allowed' && centre) {
-                  setGatherHub(null);
-                  setGatherPoint({ lat: centre.lat, lng: centre.lng });
-                }
-                return;
-              }
-              // With Find similar open it picks the municipality, as a click does.
-              if (similarOn) {
-                if (toolAccess === 'allowed' && feature?.properties?.ibge_code != null) pickSimilar(String(feature.properties.ibge_code));
-                return;
-              }
-              // With Cruzar open it marks the municipality's cell, and the map
-              // outlines it and goes there, as for a profile picked by search.
-              if (crossOn) {
-                if (feature?.properties?.ibge_code != null) {
-                  setCrossPick(String(feature.properties.ibge_code));
-                  setFitKey((k) => k + 1);
-                }
-                return;
-              }
-              // Picking a municipality opens its profile, which takes the
-              // place of the open tool's window.
-              if (activeTool) closeTool();
-              if (feature) pickByReader(feature, true);
-              else selectMunicipality(null);
-            }}
-            onClear={() => (crossOn ? setCrossPick(null) : selectMunicipality(null))}
-          />
+          {/* With the Monitor off (production today) the pill keeps only the
+              colour scale, the part of the old thematic menu that styles any map,
+              and is no tour stop: the tour's step describes the Monitor. */}
+          {isMounted && (
+            <div data-tour={MONITOR_ENABLED ? 'map-themes' : undefined} className="hidden md:block">
+              <BiomassMonitorBar variant="row" {...barBinding} monitor={MONITOR_ENABLED} />
+            </div>
           )}
+          {!desktop && searchBox}
           <div data-tour="map-scope">
             <ScopeSwitcher
               scope={scope}
@@ -2134,14 +2145,7 @@ export default function MapComponent({
               />
             </div>
           )}
-          {/* With the Monitor off (production today) the pill keeps only the
-              colour scale, the part of the old thematic menu that styles any map,
-              and is no tour stop: the tour's step describes the Monitor. */}
-          {isMounted && (
-            <div data-tour={MONITOR_ENABLED ? 'map-themes' : undefined} className="hidden md:block">
-              <BiomassMonitorBar variant="row" {...barBinding} monitor={MONITOR_ENABLED} />
-            </div>
-          )}
+          {desktop && searchBox}
         </div>
 
         <div className="ml-auto flex shrink-0 items-start gap-2">

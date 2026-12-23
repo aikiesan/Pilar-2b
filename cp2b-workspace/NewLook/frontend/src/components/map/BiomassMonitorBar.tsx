@@ -221,10 +221,9 @@ export default function BiomassMonitorBar({
         <div
           role="dialog"
           aria-label={title}
-          // Anchored to the pill's right edge from md up: the pill sits at the
-          // right end of the row's left group, so a popover opening rightwards
-          // ran off the screen. Phones keep the left edge (the ribbon's start).
-          className="map-pop absolute left-0 top-full z-20 mt-1 max-h-[70vh] w-80 max-w-[calc(100vw-1rem)] space-y-3 overflow-y-auto border border-ink bg-paper p-3 md:left-auto md:right-0"
+          // Opens rightwards: the pill is the first control of the row, beside the
+          // left window, and the ribbon starts at the screen's edge on phones.
+          className="map-pop absolute left-0 top-full z-20 mt-1 max-h-[70vh] w-80 max-w-[calc(100vw-1rem)] space-y-3 overflow-y-auto border border-ink bg-paper p-3"
         >
           {monitor && (
           <>
