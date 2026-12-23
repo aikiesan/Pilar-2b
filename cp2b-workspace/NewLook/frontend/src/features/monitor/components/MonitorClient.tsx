@@ -162,7 +162,7 @@ export default function MonitorClient() {
     <>
       <section
         aria-label={t('stage_label')}
-        className='relative h-[calc(100dvh-64px)] min-h-[600px] bg-paper max-lg:flex max-lg:h-auto max-lg:min-h-0 max-lg:flex-col max-lg:bg-paper'
+        className='relative h-[calc(100dvh-var(--header-height))] min-h-[600px] bg-paper max-lg:flex max-lg:h-auto max-lg:min-h-0 max-lg:flex-col max-lg:bg-paper'
       >
         <div className='absolute inset-0 max-lg:relative max-lg:order-2 max-lg:h-[68svh] max-lg:min-h-[360px]'>
           {geometry.data ? (

@@ -42,6 +42,7 @@ module.exports = {
         biomass: palette.sector,
         sector: palette.sector,
       },
+      spacing: { header: 'var(--header-height)' },
       fontFamily: {
         // Figtree (SIL Open Font License) is bundled from npm, so every visitor
         // sees the same type. The CP2b typeface, Neulis Sans (manual 1.13), may

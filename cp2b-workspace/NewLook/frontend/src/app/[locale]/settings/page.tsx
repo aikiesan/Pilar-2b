@@ -100,7 +100,7 @@ export default function SettingsPage() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-[calc(100vh-64px)]">
+      <div className="flex items-center justify-center h-[calc(100vh-var(--header-height))]">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-terra-600" role="status" aria-label={t('loading')}></div>
       </div>
     )
@@ -112,7 +112,7 @@ export default function SettingsPage() {
     <>
       <BreadcrumbBar items={breadcrumbs} />
 
-      <div className="h-[calc(100vh-64px)] overflow-y-auto bg-gray-50 dark:bg-slate-900 transition-colors">
+      <div className="h-[calc(100vh-var(--header-height))] overflow-y-auto bg-gray-50 dark:bg-slate-900 transition-colors">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
           {/* Page Header */}
           <div className="mb-8 flex items-center justify-between">

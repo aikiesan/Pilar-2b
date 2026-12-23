@@ -40,6 +40,10 @@
   --biomass-pecuaria: #A15500;
   --biomass-urbano: #166E97;
 
+  /* The site header, without its 1 px rule. Pages that fill or stick under it
+     read this (Tailwind: h-header, top-header, -mt-header). */
+  --header-height: 3.5rem;
+
   --focus-ring: 0 0 0 2px rgb(var(--paper)), 0 0 0 4px rgb(var(--terra));
 }
 

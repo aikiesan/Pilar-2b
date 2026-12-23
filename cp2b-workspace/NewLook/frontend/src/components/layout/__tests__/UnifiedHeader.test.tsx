@@ -74,7 +74,7 @@ describe('UnifiedHeader navigation', () => {
     // Base científica lives in the Método menu now, not in the bar.
     expect(within(nav).queryByRole('link', { name: /Base científica/i })).not.toBeInTheDocument()
     expect(within(nav).getByRole('link', { name: 'Guia' })).toHaveAttribute('href', '/guide')
-    expect(within(nav).getByRole('link', { name: 'Abrir o mapa' })).toHaveAttribute('href', '/map')
+    expect(within(nav).getByRole('link', { name: 'Mapa' })).toHaveAttribute('href', '/map')
     expect(within(nav).queryByRole('link', { name: 'Hub' })).not.toBeInTheDocument()
   })
 
@@ -154,8 +154,18 @@ describe('UnifiedHeader navigation', () => {
     expect(within(mainNav()).getByRole('link', { name: /Novidades/ })).toHaveAttribute('aria-current', 'page')
     // A page of the CP2b site is never the current page here.
     expect(within(mainNav()).getByRole('link', { name: /^O CP2b/ })).not.toHaveAttribute('aria-current')
-    expect(trigger('Sobre').className).toContain('text-terra-600')
-    expect(trigger('Método').className).not.toContain('text-terra-600')
+    expect(trigger('Sobre').className).toContain('font-semibold')
+    expect(trigger('Método').className).not.toContain('font-semibold')
+  })
+
+  it('marks "Mapa" on the map page, and not the group that also lists it', async () => {
+    mockPathname = '/map'
+    const user = userEvent.setup()
+    render(<UnifiedHeader />)
+    expect(within(mainNav()).getByRole('link', { name: 'Mapa' })).toHaveAttribute('aria-current', 'page')
+    expect(trigger('Plataforma').className).not.toContain('font-semibold')
+    await user.click(trigger('Plataforma'))
+    expect(within(mainNav()).getAllByRole('link').filter((a) => a.getAttribute('aria-current') === 'page')).toHaveLength(1)
   })
 
   it('marks a child page, not its parent, as current', async () => {
