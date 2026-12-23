@@ -3,9 +3,10 @@
 Built offline by scripts/build_truck_reach.py and loaded into the truck_*
 tables (migration 042). A request only reads rows; nothing is routed here.
 
-    GET /truck-reach/sites      the sites, public (they are public points)
-    GET /truck-reach/{site_id}  one site's towns, route tree and pipeline route,
-                                signed-in only
+    GET /truck-reach/sites      the sites
+    GET /truck-reach/{site_id}  one site's towns, route tree and pipeline route
+
+Both are signed-in only.
 """
 
 from __future__ import annotations
@@ -19,15 +20,14 @@ from fastapi.responses import JSONResponse
 
 from app.core.database import get_db
 from app.core.json_default import json_default
-from app.core.response_cache import cached_json_response
 from app.middleware.auth import require_authenticated
 from app.models.auth import UserProfile
 
 router = APIRouter()
 
 _SITE_ID_RE = re.compile(r"^[A-Za-z0-9_]{1,40}$")
-# A browser may keep a site for an hour; the ETag answers a later visit with 304.
-SITE_MAX_AGE = 3600
+# A browser may keep an answer for an hour; the ETag answers a later visit with 304.
+MAX_AGE = 3600
 
 
 class _TruckReachUnavailable(Exception):
@@ -73,16 +73,40 @@ def _build_sites() -> dict:
     return {"available": True, "built_at": built_at.isoformat(), "sites": sites}
 
 
+def _private_json(request: Request, body: dict) -> Response:
+    """Answer for this account only: the browser may keep it and revalidate with
+    the ETag; a shared proxy and the in-process cache never hold it."""
+    raw = json.dumps(body, ensure_ascii=False, separators=(",", ":"), default=json_default).encode(
+        "utf-8"
+    )
+    etag = '"' + hashlib.sha1(raw, usedforsecurity=False).hexdigest()[:20] + '"'
+    headers = {
+        "ETag": etag,
+        "Cache-Control": f"private, max-age={MAX_AGE}",
+        # The browser must not hand this copy to a request without the token.
+        "Vary": "Authorization",
+    }
+    # If-None-Match may hold a list, each tag possibly weak (W/).
+    sent = [
+        t.strip().removeprefix("W/") for t in request.headers.get("if-none-match", "").split(",")
+    ]
+    if etag in sent:
+        return Response(status_code=304, headers=headers)
+    return Response(content=raw, media_type="application/json", headers=headers)
+
+
 @router.get("/sites")
-def get_truck_sites(request: Request):
+def get_truck_sites(
+    request: Request,
+    _user: UserProfile = Depends(require_authenticated),
+):
     """Every site Truck reach has routes for: id, name, type, town, position.
 
-    Public: the same points the infrastructure layers already show. Cached in
-    process with an ETag; an empty table answers {"available": false},
-    uncached, so loading it shows up on the next request.
+    Signed-in only, like the routes. An empty table answers
+    {"available": false}, uncached, so loading it shows up on the next request.
     """
     try:
-        return cached_json_response(request, "truck-reach:sites", _build_sites, ttl=6 * 3600)
+        return _private_json(request, _build_sites())
     except _TruckReachUnavailable:
         return JSONResponse({"available": False}, headers={"Cache-Control": "no-store"})
 
@@ -184,21 +208,4 @@ def get_truck_reach(
         return JSONResponse({"available": False}, headers={"Cache-Control": "no-store"})
     if body is None:
         raise HTTPException(status_code=404, detail="No truck reach for this site")
-
-    raw = json.dumps(body, ensure_ascii=False, separators=(",", ":"), default=json_default).encode(
-        "utf-8"
-    )
-    etag = '"' + hashlib.sha1(raw, usedforsecurity=False).hexdigest()[:20] + '"'
-    headers = {
-        "ETag": etag,
-        "Cache-Control": f"private, max-age={SITE_MAX_AGE}",
-        # The browser must not hand this copy to a request without the token.
-        "Vary": "Authorization",
-    }
-    # If-None-Match may hold a list, each tag possibly weak (W/).
-    sent = [
-        t.strip().removeprefix("W/") for t in request.headers.get("if-none-match", "").split(",")
-    ]
-    if etag in sent:
-        return Response(status_code=304, headers=headers)
-    return Response(content=raw, media_type="application/json", headers=headers)
+    return _private_json(request, body)

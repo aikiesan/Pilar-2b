@@ -1574,12 +1574,12 @@ export default function MapComponent({
   }, [featureByCode, closeTool, pickByReader]);
 
   // ── Truck reach: where a truck gets from the picked site ──────────────────
-  // The sites are public; the routes need an approved sign-in. The choropleth
-  // stays, quieter, so the roads read over it.
+  // The sites and the routes need an approved sign-in. The choropleth stays,
+  // quieter, so the roads read over it.
   const truckAllowed = truckOn && toolAccess === 'allowed';
-  const truckSites = useTruckSites(truckOn && !brazil);
+  const truckSites = useTruckSites(truckAllowed && !brazil);
   const truckReach = useTruckReach(truckSite, truckAllowed);
-  const truckSiteList = truckSites.data?.available ? truckSites.data.sites : NO_TRUCK_SITES;
+  const truckSiteList = truckAllowed && truckSites.data?.available ? truckSites.data.sites : NO_TRUCK_SITES;
   const truckData = truckAllowed && isTruckReachData(truckReach.data) && truckReach.data.site.site_id === truckSite
     ? truckReach.data
     : null;
@@ -1589,6 +1589,7 @@ export default function MapComponent({
   );
   let truckState: TruckReachState = 'loading';
   if (truckSites.data?.available === false || (truckReach.data && !isTruckReachData(truckReach.data))) truckState = 'unavailable';
+  else if (truckSites.isError) truckState = 'failed';
   else if (truckReach.isError) truckState = /HTTP 404/.test(truckReach.error?.message ?? '') ? 'not_found' : 'failed';
   else if (truckData) truckState = 'ready';
   const truckSummary = useMemo(

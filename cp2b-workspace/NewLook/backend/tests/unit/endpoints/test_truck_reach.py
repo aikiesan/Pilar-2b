@@ -149,9 +149,9 @@ def signed_in(test_app):
 URL = "/api/v1/truck-reach"
 
 
-def test_sites_are_public(client, monkeypatch):
+def test_the_site_list_for_a_session(signed_in, monkeypatch):
     _patch(monkeypatch)
-    res = client.get(f"{URL}/sites")
+    res = signed_in.get(f"{URL}/sites")
     assert res.status_code == 200
     body = res.json()
     assert body["available"] is True
@@ -159,22 +159,31 @@ def test_sites_are_public(client, monkeypatch):
     assert body["sites"] == [
         {k: SITE[k] for k in SITE if k != "snap_m"},
     ]
+    # Behind a login, like the routes: never in the shared cache, here or in a proxy.
+    assert res.headers["cache-control"].startswith("private")
+    assert res.headers["vary"] == "Authorization"
+    assert not response_cache._CACHE
+    again = signed_in.get(f"{URL}/sites", headers={"If-None-Match": res.headers["etag"]})
+    assert again.status_code == 304
 
 
-def test_a_site_needs_a_session(client, monkeypatch):
+@pytest.mark.parametrize("path", ["sites", "ITB_SP_0005"])
+def test_nothing_without_a_session(client, monkeypatch, path):
     _patch(monkeypatch)
-    assert client.get(f"{URL}/ITB_SP_0005").status_code in (401, 403)
-    res = client.get(f"{URL}/ITB_SP_0005", headers={"Authorization": "Bearer nope"})
-    assert res.status_code in (401, 403)
+    for headers in ({}, {"Authorization": "Bearer nope"}):
+        res = client.get(f"{URL}/{path}", headers=headers)
+        assert res.status_code in (401, 403)
+        assert SITE["name"] not in res.text
 
 
-def test_a_site_refuses_a_visitante(test_app, monkeypatch):
+@pytest.mark.parametrize("path", ["sites", "ITB_SP_0005"])
+def test_nothing_for_a_visitante(test_app, monkeypatch, path):
     from app.middleware.auth import get_current_user
 
     _patch(monkeypatch)
     test_app.dependency_overrides[get_current_user] = lambda: _user("visitante")
     try:
-        assert TestClient(test_app).get(f"{URL}/ITB_SP_0005").status_code == 403
+        assert TestClient(test_app).get(f"{URL}/{path}").status_code == 403
     finally:
         test_app.dependency_overrides.clear()
 
