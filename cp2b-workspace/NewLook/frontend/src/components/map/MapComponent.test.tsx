@@ -1702,13 +1702,17 @@ describe('MapComponent', () => {
         window.history.replaceState(null, '', '/map?scope=br');
       });
 
-      it('shows the same left window as SP, with the Monitor controls and the legend card without a chip', async () => {
+      it('shows the same left window as SP, with the level choice and the legend card without a chip', async () => {
         render(<MapComponent />);
         act(() => { jest.advanceTimersByTime(1500); });
 
         const panel = await screen.findByRole('complementary', { name: 'Biomassa · Brasil' });
         expect(panel).toHaveAttribute('data-testid', 'desktop-left-panel');
-        expect(await within(panel).findByLabelText('Cultura')).toBeInTheDocument();
+        expect(await within(panel).findByRole('group', { name: 'Nível' })).toBeInTheDocument();
+        // The crop, quantity and year are in the Biomass Monitor bar, not repeated here.
+        expect(within(panel).queryByLabelText('Cultura')).not.toBeInTheDocument();
+        expect(within(panel).queryByRole('group', { name: 'Grandeza' })).not.toBeInTheDocument();
+        expect(within(panel).queryByText('Ano')).not.toBeInTheDocument();
         // /map paints PAM, filled: no source or display switch in its window (the Monitor page keeps them).
         expect(within(panel).queryByRole('group', { name: 'Fonte' })).not.toBeInTheDocument();
         expect(within(panel).queryByRole('group', { name: 'Exibição' })).not.toBeInTheDocument();

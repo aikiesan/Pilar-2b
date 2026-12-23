@@ -93,9 +93,10 @@ interface DesktopLeftPanelProps {
   /**
    * Brasil: the same window, titled for the country. The CP2B strip, the
    * analyses and the CP2B "O mapa mostra" go (they describe SP and MG's biogas
-   * map); the Monitor's view controls take that place, and Camadas stays.
+   * map). Camadas comes first, under a notice if there is one, and the level
+   * stays in view below the scroll; the Biomass Monitor bar picks the crop.
    */
-  brazil?: { title: string; controls: React.ReactNode };
+  brazil?: { title: string; notice?: React.ReactNode; controls: React.ReactNode };
 }
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -387,9 +388,17 @@ function LayersSection({
     else grouped.push({ labelKey: 'layerGroups.infrastructure', items: ungrouped });
   }
 
-  // The base and infrastructure groups start open; the reader opens the rest.
+  // Brasil: the groups with a national layer come first; one that is all locked waits below.
+  const allLocked = (items: Layer[]) => items.every(l => l.disabledReason !== undefined);
+  grouped.sort((a, b) => Number(allLocked(a.items)) - Number(allLocked(b.items)));
+
+  // The base and infrastructure groups start open, unless all their layers are locked; the reader opens the rest.
   const [opened, setOpened] = useState<Set<LayerGroupKey>>(
-    () => new Set<LayerGroupKey>(['layerGroups.base', 'layerGroups.infrastructure'])
+    () => new Set(
+      grouped
+        .filter(g => ['layerGroups.base', 'layerGroups.infrastructure'].includes(g.labelKey) && !allLocked(g.items))
+        .map(g => g.labelKey),
+    )
   );
   const toggleGroup = (key: LayerGroupKey) =>
     setOpened(prev => {
@@ -491,8 +500,10 @@ function LayersSection({
 // The few actions that are not map settings: compare, share, and where the
 // data comes from. Each layer cites its own source when it is on. Compare
 // opens the comparison page until Compare on the map (a click tool) replaces it.
-function PanelFooter({ onOpenExport, t }: {
+function PanelFooter({ onOpenExport, national = false, t }: {
   onOpenExport: () => void;
+  /** Brasil: compare and export read the CP2B map of SP and MG, so only the link and the sources stay. */
+  national?: boolean;
   t: MapTranslator;
 }) {
   const [copied, setCopied] = useState(false);
@@ -511,10 +522,12 @@ function PanelFooter({ onOpenExport, t }: {
   const item = 'flex min-h-[36px] flex-auto items-center justify-center gap-1 whitespace-nowrap px-1 text-[11px] text-ink transition-colors duration-100 hover:bg-paper-sunken focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-terra-600';
   return (
     <footer className="flex shrink-0 gap-1 border-t border-ink px-2 py-1.5">
-      <Link href="/compare" className={item}>
-        <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />{t('tools.compare')}
-      </Link>
-      {DATA_EXPORT_ENABLED && (
+      {!national && (
+        <Link href="/compare" className={item}>
+          <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />{t('tools.compare')}
+        </Link>
+      )}
+      {!national && DATA_EXPORT_ENABLED && (
         <button type="button" onClick={onOpenExport} className={item}>
           <Download className="h-3.5 w-3.5" aria-hidden="true" />{t('tools.export')}
         </button>
@@ -644,10 +657,12 @@ export default function DesktopLeftPanel({
   };
 
   const rail: { id: SectionId; icon: React.ReactNode; label: string; badge?: number }[] = [
-    ...(brazil ? [] : [{ id: 'map-panel-analyses' as SectionId, icon: <Grid3x3 className="h-4 w-4" aria-hidden="true" />, label: t('analyses.heading') }]),
+    { id: 'map-panel-analyses', icon: <Grid3x3 className="h-4 w-4" aria-hidden="true" />, label: t('analyses.heading') },
     { id: 'map-panel-shows', icon: <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />, label: t('panel.shows') },
     { id: 'map-panel-layers', icon: <Layers className="h-4 w-4" aria-hidden="true" />, label: t('panels.layers'), badge: activeLayerCount > 1 ? activeLayerCount : undefined },
   ];
+  // Brasil: no analyses, and the layers first, as in the open window.
+  const railShown = brazil ? [rail[2], rail[1]] : rail;
 
   return (
     <aside
@@ -683,7 +698,7 @@ export default function DesktopLeftPanel({
       {/* Collapsed: one icon per section */}
       {collapsed && (
         <nav aria-label={t('panel.sections_aria')} className="flex flex-col py-1">
-          {rail.map(item => (
+          {railShown.map(item => (
             <button
               key={item.id}
               type="button"
@@ -720,12 +735,7 @@ export default function DesktopLeftPanel({
             {!brazil && onAnalysisChange && (
               <AnalysesSection activeAnalysis={activeAnalysis} onAnalysisChange={onAnalysisChange} registry={registryAnalyses} />
             )}
-            {brazil ? (
-              <section id="map-panel-shows" aria-labelledby="map-panel-shows-h" className="space-y-1.5">
-                <h2 id="map-panel-shows-h" className="text-[0.8125rem] font-bold text-ink">{t('panel.shows')}</h2>
-                {brazil.controls}
-              </section>
-            ) : (
+            {brazil ? brazil.notice : (
             <MapShowsSection
               visualizationMode={visualizationMode} onVisualizationModeChange={onVisualizationModeChange}
               displayMetric={displayMetric} onDisplayMetricChange={onDisplayMetricChange}
@@ -742,8 +752,13 @@ export default function DesktopLeftPanel({
               layers={layers} onLayerToggle={onLayerToggle} t={t}
             />
           </div>
-          {/* Compare and export read the CP2B map of SP and MG: Brasil has neither. */}
-          {!brazil && <PanelFooter onOpenExport={onOpenExport} t={t} />}
+          {brazil && (
+            <section id="map-panel-shows" aria-labelledby="map-panel-shows-h" className="shrink-0 space-y-1.5 border-t border-ink px-3 py-2">
+              <h2 id="map-panel-shows-h" className="text-[0.8125rem] font-bold text-ink">{t('panel.shows')}</h2>
+              {brazil.controls}
+            </section>
+          )}
+          <PanelFooter onOpenExport={onOpenExport} national={brazil !== undefined} t={t} />
         </>
       )}
     </aside>

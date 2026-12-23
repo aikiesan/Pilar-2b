@@ -302,6 +302,8 @@ const IntermediateRegionsMapLayer = dynamic(
 // The Brazil scope: the bbp biomass layer (features/monitor) and its left window.
 const BbpBiomassLayer = dynamic(() => import('@/features/monitor/components/BbpBiomassLayer'), { ssr: false });
 const BrazilControls = dynamic(() => import('./BrazilLeftPanel').then((m) => m.BrazilControls), { ssr: false });
+const BrazilNotice = dynamic(() => import('./BrazilLeftPanel').then((m) => m.BrazilNotice), { ssr: false });
+const BrazilLevelControls = dynamic(() => import('./BrazilLeftPanel').then((m) => m.BrazilLevelControls), { ssr: false });
 
 /** The share of a phone's map the place sheet covers (PHONE_SHEET_SHARE in MunicipalityHighlight, kept lazy there). */
 const BRAZIL_SHEET_SHARE = 0.55;
@@ -1963,7 +1965,7 @@ export default function MapComponent({
             Brazil: the Monitor's view controls in the same chrome. ── */}
         {isMounted && brazil && desktop && (
           <DesktopLeftPanel
-            brazil={{ title: t('brazil.panel_title'), controls: <BrazilControls view={bz} /> }}
+            brazil={{ title: t('brazil.panel_title'), notice: <BrazilNotice view={bz} />, controls: <BrazilLevelControls view={bz} /> }}
             selectedResidues={selectedResidues}
             onResiduesChange={handleResiduesChange}
             biomassType={biomassType}

@@ -26,8 +26,11 @@ export default function ControlFields({
   years: number[]
   preliminaryYears: number[]
   onChange: (patch: Partial<MonitorState>) => void
-  /** Controls a host leaves out: /map paints PAM, filled, so it hides the source and display. */
-  hide?: ReadonlyArray<'source' | 'display'>
+  /**
+   * Controls a host leaves out: /map paints PAM, filled, so it hides the source and display; its left
+   * window also hides the crop, quantity and year, which the Biomass Monitor bar holds.
+   */
+  hide?: ReadonlyArray<'crop' | 'quantity' | 'year' | 'source' | 'display'>
 }) {
   const t = useTranslations('monitor')
   const crop = crops.find(c => c.code === state.crop)
@@ -35,6 +38,7 @@ export default function ControlFields({
 
   return (
     <>
+      {!hide.includes('crop') && (
       <div>
         <label htmlFor='monitor-crop' className='mb-1 block text-[0.8125rem] text-ink-muted'>
           {t('controls.crop')}
@@ -52,6 +56,8 @@ export default function ControlFields({
           ))}
         </select>
       </div>
+      )}
+      {!hide.includes('quantity') && (
       <div>
         <span className='mb-1 block text-[0.8125rem] text-ink-muted'>{t('controls.quantity')}</span>
         <Segmented<Metric>
@@ -66,6 +72,7 @@ export default function ControlFields({
           }))}
         />
       </div>
+      )}
       {!hide.includes('source') && (
       <div>
         <span className='mb-1 block text-[0.8125rem] text-ink-muted'>{t('controls.source')}</span>
@@ -82,7 +89,9 @@ export default function ControlFields({
         />
       </div>
       )}
-      <YearStepper years={years} value={state.year} preliminary={preliminaryYears} onChange={year => onChange({ year })} />
+      {!hide.includes('year') && (
+        <YearStepper years={years} value={state.year} preliminary={preliminaryYears} onChange={year => onChange({ year })} />
+      )}
       {!hide.includes('display') && (
       <div>
         <span className='mb-1 block text-[0.8125rem] text-ink-muted'>{t('controls.display')}</span>

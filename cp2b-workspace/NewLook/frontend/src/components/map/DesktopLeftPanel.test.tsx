@@ -133,17 +133,22 @@ describe('DesktopLeftPanel', () => {
       { id: 'biogas_plant', name: 'Usinas de biogás', visible: true, icon: '🏭' },
       { id: 'gas_delivery_point', name: 'Pontos de entrega', visible: false, icon: '🔷', disabledReason: 'Carregada só para São Paulo.' },
     ];
-    const brazil = { title: 'Biomassa · Brasil', controls: <label>Cultura<select><option>Cana</option></select></label> };
+    const brazil = { title: 'Biomassa · Brasil', notice: <p>Dados sintéticos</p>, controls: <button>Município</button> };
 
-    it('is the same window, titled for Brasil, with the Monitor\'s controls in place of the CP2B sections', async () => {
+    it('is the same window, titled for Brasil, with the layers first, then the level', async () => {
       const { container } = render(
         <DesktopLeftPanel {...baseProps} layers={brazilLayers} brazil={brazil} onAnalysisChange={() => {}} />,
       );
       const panel = screen.getByRole('complementary', { name: 'Biomassa · Brasil' });
       expect(within(panel).getByText('Biomassa · Brasil')).toBeInTheDocument();
-      expect(within(panel).getByRole('heading', { name: 'O mapa mostra' })).toBeInTheDocument();
-      expect(within(panel).getByLabelText('Cultura')).toBeInTheDocument();
-      // No CP2B strip, analyses, sector row or compare/export footer.
+      expect(within(panel).getAllByRole('heading').map((h) => h.textContent)).toEqual(['Camadas', 'O mapa mostra']);
+      expect(within(panel).getByText('Dados sintéticos').compareDocumentPosition(within(panel).getByRole('heading', { name: 'Camadas' })))
+        .toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(within(panel).getByRole('button', { name: 'Município' })).toBeInTheDocument();
+      // The footer keeps what works for the country.
+      expect(within(panel).getByRole('button', { name: 'Copiar link' })).toBeInTheDocument();
+      expect(within(panel).getByRole('link', { name: /Fontes/ })).toBeInTheDocument();
+      // No CP2B strip, analyses, sector row, compare or export.
       expect(within(panel).queryByRole('group', { name: /Tipo de biomassa/i })).not.toBeInTheDocument();
       expect(within(panel).queryByText('645/645')).not.toBeInTheDocument();
       expect(within(panel).queryByRole('link', { name: /Comparar/ })).not.toBeInTheDocument();
@@ -157,6 +162,13 @@ describe('DesktopLeftPanel', () => {
       const gas = screen.getByRole('switch', { name: 'Pontos de entrega' });
       expect(gas).toBeDisabled();
       expect(gas).toHaveAccessibleDescription('Carregada só para São Paulo.');
+      // A group with nothing to switch on goes below the others and starts closed.
+      const groups = screen.getAllByRole('button', { expanded: false }).concat(screen.getAllByRole('button', { expanded: true }));
+      const base = groups.find((b) => /^Base/.test(b.textContent ?? '')) as HTMLElement;
+      const infra = groups.find((b) => /^Infraestrutura/.test(b.textContent ?? '')) as HTMLElement;
+      expect(base).toHaveAttribute('aria-expanded', 'false');
+      expect(infra.compareDocumentPosition(base)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      fireEvent.click(base);
       expect(screen.getByRole('switch', { name: 'Municípios SP + MG' })).toBeDisabled();
       const plants = screen.getByRole('switch', { name: 'Usinas de biogás' });
       expect(plants).toBeEnabled();
