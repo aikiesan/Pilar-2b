@@ -18,10 +18,10 @@
 import { useCallback, useRef } from 'react';
 
 const SHELL =
-  'surface-light absolute z-[1101] map-window flex flex-col overflow-y-auto border-ink bg-paper text-ink ' +
-  'inset-x-0 bottom-[var(--map-bottom-bar,0px)] max-h-[55%] border-t-[3px] ' +
+  'surface-light absolute z-[1101] map-window flex flex-col overflow-y-auto border-line bg-paper text-ink ' +
+  'inset-x-0 bottom-[var(--map-bottom-bar,0px)] max-h-[55%] border-t ' +
   'landscape:inset-x-auto landscape:bottom-auto landscape:right-[var(--map-right-clear,0.75rem)] landscape:top-[var(--map-top-clear,4rem)] landscape:z-[999] ' +
-  'landscape:max-h-[calc(100%-var(--map-top-clear,4rem)-1rem)] landscape:border landscape:border-t-[3px]';
+  'landscape:max-h-[calc(100%-var(--map-top-clear,4rem)-1rem)] landscape:border';
 
 /** The tool window shell, 340 px wide on desktops. */
 export const MAP_WINDOW_CLASS = `${SHELL} landscape:w-[340px]`;

@@ -267,7 +267,7 @@ export default function CrossWindow({
 
             {(registry.length > 0 || signedOut) && (
               <section aria-labelledby="cross-registry-h" className="space-y-1.5">
-                <h3 id="cross-registry-h" className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
+                <h3 id="cross-registry-h" className="text-[11px] font-semibold text-ink-muted">
                   {tA('registry_section')}
                 </h3>
                 {registry.length > 0 && <div className="space-y-1">{registry.map(row)}</div>}

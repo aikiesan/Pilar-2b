@@ -39,14 +39,14 @@ export default function MapInfoWindow({
     return (
       <nav
         aria-label={t('label')}
-        className="surface-light absolute right-3 top-[var(--map-top-clear,4rem)] z-[1000] hidden w-11 flex-col border border-t-[5px] border-ink border-t-ochre-500 map-card bg-paper md:flex"
+        className="surface-light absolute right-3 top-[var(--map-top-clear,4rem)] z-[1000] hidden w-11 flex-col rounded-xl border border-line map-card bg-paper md:flex"
       >
         <button
           type="button"
           onClick={() => onFoldedChange(false)}
           aria-label={t('unfold')}
           title={t('unfold')}
-          className={`flex h-12 items-center justify-center border-b border-ink text-ink transition-colors duration-100 hover:bg-paper-sunken ${FOCUS}`}
+          className={`flex h-12 items-center justify-center border-b border-line text-ink transition-colors duration-100 hover:bg-paper-sunken ${FOCUS}`}
         >
           <ChevronsLeft className="h-4 w-4" strokeWidth={1.5} aria-hidden="true" />
         </button>
@@ -60,7 +60,7 @@ export default function MapInfoWindow({
   return (
     <section
       aria-label={t('label')}
-      className="surface-light absolute right-3 top-[var(--map-top-clear,4rem)] z-[1000] hidden max-h-[calc(100%-var(--map-top-clear,4rem)-0.75rem)] w-[340px] flex-col border border-t-[5px] border-ink border-t-ochre-500 map-card [&_#map-profile-title]:text-ochre-800 bg-paper text-ink md:flex"
+      className="surface-light absolute right-3 top-[var(--map-top-clear,4rem)] z-[1000] hidden max-h-[calc(100%-var(--map-top-clear,4rem)-0.75rem)] w-[340px] flex-col rounded-xl border border-line map-card [&_#map-profile-title]:text-ochre-800 bg-paper text-ink md:flex"
     >
       {/* No bar of its own: the profile's header carries the minimise and close buttons. */}
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">

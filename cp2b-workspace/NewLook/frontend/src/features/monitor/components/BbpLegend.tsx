@@ -87,7 +87,7 @@ export default function BbpLegend({
                       type='checkbox'
                       checked={!hidden.has(key)}
                       onChange={() => onToggleClass(key)}
-                      className='h-3.5 w-3.5 flex-none rounded-none border-ink text-ink focus-ring'
+                      className='h-3.5 w-3.5 flex-none rounded-sm border-line-strong text-ink focus-ring'
                     />
                     <Swatch color={CLASS_COLOR[key]} edge={ratio ? DRAWN_EDGE : undefined} />
                     <span className={`tabular-nums ${hidden.has(key) ? 'text-ink-muted line-through' : ''}`}>{range(i)}</span>
@@ -130,7 +130,7 @@ export default function BbpLegend({
   return (
     <section
       aria-labelledby='bbp-legend-title'
-      className='surface-light flex max-h-[calc(100dvh-11rem)] w-56 flex-col gap-1.5 overflow-y-auto border border-t-[5px] border-ink border-t-terra-600 bg-paper p-3 text-ink map-card'
+      className='surface-light flex max-h-[calc(100dvh-11rem)] w-56 flex-col gap-1.5 overflow-y-auto rounded-xl border border-line bg-paper p-3 text-ink map-card'
     >
       <h2 id='bbp-legend-title' className='text-sm font-bold leading-tight'>
         {title}

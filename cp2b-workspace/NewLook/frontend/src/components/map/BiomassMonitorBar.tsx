@@ -72,7 +72,7 @@ function PaletteRadios() {
   const ids = Object.values(MAP_PALETTES).map((p) => p.id);
   return (
     <section className="mt-2 border-t border-line pt-2" aria-label={tPalettes('heading')}>
-      <p className="pb-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-muted">{tPalettes('heading')}</p>
+      <p className="pb-1.5 text-[0.8125rem] text-ink-muted">{tPalettes('heading')}</p>
       <div
         className="grid grid-cols-3 gap-1"
         role="radiogroup"
@@ -146,9 +146,6 @@ export default function BiomassMonitorBar({
     : feedVar
       ? [t(`feedstock.${feedVar}`), t(`quantity_short.${feedstockUnit(feedVar)}`), feed?.pick.year ?? ''].filter(Boolean).join(' · ')
       : [cropLabel(pick.crop as string), tm(`metrics.${pick.qty}`), pick.year ?? ''].filter(Boolean).join(' · ');
-  // Below xl the map's top row is too narrow for the whole summary: the pill
-  // names the biomass alone, and the full summary stays in its title.
-  const short = !painted ? title : feedVar ? t(`feedstock.${feedVar}`) : cropLabel(pick.crop as string);
   const pickBiomass = (value: string) => {
     if (isFeedstock(value)) feed?.onChange({ variable: value, year: null });
     else if (value) onChange({ crop: value });
@@ -189,7 +186,7 @@ export default function BiomassMonitorBar({
         aria-expanded={open}
         aria-haspopup="dialog"
         title={summary}
-        className={`flex min-h-11 max-w-[16rem] items-center gap-2 border border-ink px-3 text-sm font-semibold transition-colors duration-100 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-terra-600 ${
+        className={`flex min-h-11 max-w-[16rem] items-center gap-2 map-btn border border-line px-3 text-sm font-semibold transition-colors duration-100 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-terra-600 ${
           open ? 'bg-paper-sunken text-ink' : 'bg-paper text-ink hover:bg-paper-sunken'
         }`}
       >
@@ -198,8 +195,8 @@ export default function BiomassMonitorBar({
         ) : (
           <Palette className="h-4 w-4 shrink-0 text-terra-800" aria-hidden="true" />
         )}
-        <span className="truncate xl:hidden">{short}</span>
-        <span className="hidden truncate xl:inline">{summary}</span>
+        {/* Always the tool's own name: what it paints is in the legend, and in the title here. */}
+        <span className="truncate">{title}</span>
         <ChevronDown aria-hidden="true" className={`h-3.5 w-3.5 shrink-0 text-ink-muted transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       {painted && allowNone && (
@@ -211,7 +208,7 @@ export default function BiomassMonitorBar({
           }}
           aria-label={t('clear')}
           title={t('clear')}
-          className="flex min-h-11 min-w-11 items-center justify-center border border-l-0 border-ink bg-paper text-ink-muted hover:bg-paper-sunken hover:text-ink focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-terra-600"
+          className="flex min-h-11 min-w-11 items-center justify-center map-btn border border-line bg-paper text-ink-muted hover:bg-paper-sunken hover:text-ink focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-terra-600"
         >
           <X className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -223,7 +220,7 @@ export default function BiomassMonitorBar({
           aria-label={title}
           // Opens rightwards: the pill is the first control of the row, beside the
           // left window, and the ribbon starts at the screen's edge on phones.
-          className="map-pop absolute left-0 top-full z-20 mt-1 max-h-[70vh] w-80 max-w-[calc(100vw-1rem)] space-y-3 overflow-y-auto border border-ink bg-paper p-3"
+          className="map-pop absolute left-0 top-full z-20 mt-1 max-h-[70vh] w-80 max-w-[calc(100vw-1rem)] space-y-3 overflow-y-auto border border-line bg-paper p-3"
         >
           {monitor && (
           <>
@@ -236,7 +233,7 @@ export default function BiomassMonitorBar({
               value={feedVar ?? pick.crop ?? ''}
               disabled={loading && crops.length === 0 && !feed}
               onChange={(e) => pickBiomass(e.target.value)}
-              className="min-h-10 w-full border border-ink bg-paper px-3 text-[0.9375rem] text-ink focus-ring"
+              className="min-h-10 w-full rounded-lg border border-line-strong bg-paper px-3 text-[0.9375rem] text-ink focus-ring"
             >
               {allowNone && <option value="">{t('none')}</option>}
               {loading && crops.length === 0 && <option value="" disabled>{t('loading')}</option>}
@@ -322,17 +319,17 @@ export default function BiomassMonitorBar({
 
   // Phones: the ribbon over the map, folding to its title.
   return (
-    <div className={`surface-light pointer-events-auto max-w-full border-b border-r border-line bg-paper-raised/95 backdrop-blur ${collapsed ? 'w-fit' : 'w-full'}`}>
+    <div className={`surface-light pointer-events-auto max-w-full border-b border-r border-line bg-paper ${collapsed ? 'w-fit' : 'w-full'}`}>
       <div className="relative z-10 flex max-w-full flex-nowrap items-center gap-1 px-1 py-1">
         <button
           type="button"
           onClick={onToggleCollapsed}
-          className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 px-1 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-muted hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-terra-600"
+          className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 px-1 py-1 text-[10px] font-semibold text-ink-muted hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-terra-600"
           title={collapsed ? t('show') : t('hide')}
           aria-expanded={!collapsed}
           aria-label={`${t('title')}${collapsed ? '' : ` — ${t('hide')}`}`}
         >
-          <Sprout className="h-3.5 w-3.5" aria-hidden="true" />
+          {collapsed && <Sprout className="h-4 w-4" aria-hidden="true" />}
           {collapsed ? <ChevronRight className="h-3 w-3" aria-hidden="true" /> : <ChevronDown className="h-3 w-3" aria-hidden="true" />}
         </button>
         {!collapsed && pill}

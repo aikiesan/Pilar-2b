@@ -14,7 +14,6 @@ interface Layer {
   id: string;
   name: string;
   visible: boolean;
-  icon: string;
 }
 
 interface MobileBottomSheetProps {
@@ -54,11 +53,11 @@ interface MobileBottomSheetProps {
 
 type ActiveSheet = 'filters' | 'layers' | null;
 
-const BIOMASS_META: { value: BiomassType; icon: string }[] = [
-  { value: 'total', icon: '⚡' },
-  { value: 'agricultural', icon: '🌾' },
-  { value: 'livestock', icon: '🐄' },
-  { value: 'urban', icon: '🏙️' },
+const BIOMASS_META: { value: BiomassType }[] = [
+  { value: 'total' },
+  { value: 'agricultural' },
+  { value: 'livestock' },
+  { value: 'urban' },
 ];
 
 
@@ -113,7 +112,7 @@ export default function MobileBottomSheet({
       {/* Content sheet — slides up when a tab is active */}
       <div
         className={`surface-light bg-paper overflow-y-auto ${
-          openSheet ? 'h-[min(60vh,32rem)] border-t-[3px] border-ink' : 'h-0 overflow-hidden'
+          openSheet ? 'h-[min(60vh,32rem)] border-t border-line' : 'h-0 overflow-hidden'
         }`}
       >
         {openSheet && (
@@ -148,7 +147,7 @@ export default function MobileBottomSheet({
                           key={m}
                           onClick={() => onDisplayMetricChange(m)}
                           aria-pressed={active}
-                          className={`pt-3 pb-2 text-xs font-semibold uppercase tracking-wide border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-terra-600 ${
+                          className={`pt-3 pb-2 text-xs font-semibold rounded-lg border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-terra-600 ${
                     active
                       ? 'border-ink bg-paper-sunken text-ink'
                       : 'border-line bg-paper-raised text-ink-muted hover:border-line-strong hover:text-ink'
@@ -165,7 +164,7 @@ export default function MobileBottomSheet({
 
                 {/* Visualization mode */}
                 <div>
-                  <label className="block text-xs font-semibold text-ink-muted uppercase tracking-wide mb-1.5">
+                  <label className="block text-xs font-semibold text-ink-muted mb-1.5">
                     {t('vizModes.label')}
                   </label>
                   <div className="grid grid-cols-2 gap-2">
@@ -179,7 +178,7 @@ export default function MobileBottomSheet({
                         key={opt.value}
                         onClick={() => !opt.disabled && onVisualizationModeChange(opt.value)}
                         disabled={opt.disabled}
-                        className={`min-h-11 py-2.5 text-xs font-medium border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-terra-600 ${
+                        className={`min-h-11 py-2.5 text-xs font-medium rounded-lg border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-terra-600 ${
                           opt.disabled
                             ? 'bg-paper-sunken border-line text-line-strong cursor-not-allowed'
                             : visualizationMode === opt.value
@@ -213,7 +212,7 @@ export default function MobileBottomSheet({
                 <div>
                   <button
                     onClick={() => setShowBiomassTypes(!showBiomassTypes)}
-                    className="mb-1.5 flex min-h-11 w-full items-center justify-between text-xs font-semibold uppercase tracking-wide text-ink-muted"
+                    className="mb-1.5 flex min-h-11 w-full items-center justify-between text-xs font-semibold text-ink-muted"
                   >
                     <span>{t('biomassTypes.label')}</span>
                     {showBiomassTypes ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
@@ -226,7 +225,7 @@ export default function MobileBottomSheet({
                           key={opt.value}
                           disabled={!enabled}
                           onClick={() => onBiomassTypeChange(opt.value)}
-                          className={`flex min-h-11 items-center gap-2 border px-3 py-2.5 text-xs font-medium transition-colors ${
+                          className={`flex min-h-11 items-center gap-2 rounded-lg border px-3 py-2.5 text-xs font-medium transition-colors ${
                             !enabled
                               ? 'cursor-not-allowed border-line bg-paper-sunken text-line-strong'
                               : biomassType === opt.value
@@ -234,7 +233,6 @@ export default function MobileBottomSheet({
                                 : 'bg-paper-raised border-line text-ink hover:bg-paper-sunken'
                           }`}
                         >
-                          <span className="text-base">{opt.icon}</span>
                           {t(`biomassTypes.${opt.value}`)}
                         </button>;
                       })}
@@ -246,7 +244,7 @@ export default function MobileBottomSheet({
                 <div>
                   <button
                     onClick={() => setShowResidues(!showResidues)}
-                    className="mb-1.5 flex min-h-11 w-full items-center justify-between text-xs font-semibold uppercase tracking-wide text-ink-muted"
+                    className="mb-1.5 flex min-h-11 w-full items-center justify-between text-xs font-semibold text-ink-muted"
                   >
                     <span>
                       {t('residueFilter.label')}
@@ -279,7 +277,7 @@ export default function MobileBottomSheet({
                           : 'bg-dusk-200 border-dusk-500';
                         return (
                           <div key={cat} className={!categoryAvailable ? 'opacity-40' : ''}>
-                            <div className="text-[10px] text-ink-muted font-bold uppercase mb-1.5 flex items-center gap-1">
+                            <div className="text-[10px] text-ink-muted font-bold mb-1.5 flex items-center gap-1">
                               {catIcon} {t(`categories.${cat}`)}
                             </div>
                             <div className="flex flex-wrap gap-2">
@@ -294,7 +292,6 @@ export default function MobileBottomSheet({
                                       isSelected ? activeColor : 'bg-paper-raised border-line text-ink-muted hover:bg-paper-sunken'
                                     }`}
                                   >
-                                    <span>{residue.icon}</span>
                                     {t(`residues.${residue.value}`)}
                                   </button>
                                 );
@@ -310,7 +307,7 @@ export default function MobileBottomSheet({
                 {/* Scenario selector — analytical control, lives in the sheet
                     on mobile (not floating over the map). */}
                 <div>
-                  <label className="block text-xs font-semibold text-ink-muted uppercase tracking-wide mb-1.5">
+                  <label className="block text-xs font-semibold text-ink-muted mb-1.5">
                     {t('scenario_label')}
                   </label>
                   <div className="grid grid-cols-2 gap-2">
@@ -319,7 +316,7 @@ export default function MobileBottomSheet({
                         key={key}
                         onClick={() => onScenarioChange(key)}
                         aria-pressed={scenario === key}
-                        className={`min-h-11 py-2.5 text-xs font-medium border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-terra-600 ${
+                        className={`min-h-11 py-2.5 text-xs font-medium rounded-lg border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-terra-600 ${
                           scenario === key ? 'text-white border-transparent' : 'bg-paper-raised text-ink-muted border-line hover:bg-paper-sunken'
                         }`}
                         style={scenario === key ? { backgroundColor: color } : undefined}
@@ -332,17 +329,17 @@ export default function MobileBottomSheet({
 
                 {/* Accessibility — daltonic (CVD-safe) palette toggle. */}
                 <div>
-                  <p className="block text-xs font-semibold text-ink-muted uppercase tracking-wide mb-1.5">
-                    Acessibilidade
+                  <p className="block text-xs font-semibold text-ink-muted mb-1.5">
+                    {t('mobile.accessibility')}
                   </p>
                   <button
                     onClick={onToggleDaltonic}
                     aria-pressed={daltonic}
-                    className={`min-h-11 w-full py-2.5 text-xs font-medium border transition-colors ${
+                    className={`min-h-11 w-full py-2.5 text-xs font-medium rounded-lg border transition-colors ${
                       daltonic ? 'bg-ink text-white border-transparent' : 'bg-paper-raised text-ink-muted border-line hover:bg-paper-sunken'
                     }`}
                   >
-                    👁 {t('mobile.daltonic')} {daltonic ? `· ${t('mobile.active')}` : ''}
+                    {t('mobile.daltonic')} {daltonic ? `· ${t('mobile.active')}` : ''}
                   </button>
                 </div>
               </>
@@ -370,7 +367,7 @@ export default function MobileBottomSheet({
 
                 {/* Opacity */}
                 <div>
-                  <label className="block text-xs font-semibold text-ink-muted uppercase tracking-wide mb-2">
+                  <label className="block text-xs font-semibold text-ink-muted mb-2">
                     {t('opacity.label')}: {Math.round(opacity * 100)}%
                   </label>
                   <div className="flex items-center gap-3">
@@ -386,7 +383,7 @@ export default function MobileBottomSheet({
 
                 {/* Layer toggles */}
                 <div>
-                  <label className="block text-xs font-semibold text-ink-muted uppercase tracking-wide mb-2">
+                  <label className="block text-xs font-semibold text-ink-muted mb-2">
                     {t('layers.mapLayers')}
                   </label>
                   <div className="space-y-1.5">
@@ -403,7 +400,7 @@ export default function MobileBottomSheet({
                           className="w-4 h-4 text-terra-600"
                         />
                         <span className="text-sm text-ink font-medium leading-tight">
-                          {layer.icon} {getLayerName(layer)}
+                          {getLayerName(layer)}
                         </span>
                       </label>
                     ))}
@@ -416,7 +413,7 @@ export default function MobileBottomSheet({
       </div>
 
       {/* Persistent tab bar — always visible */}
-      <div ref={tabBarRef} data-tour="map-mobile-tabs" className="surface-light min-h-14 flex flex-shrink-0 items-stretch border-t border-ink bg-paper pb-[env(safe-area-inset-bottom)]">
+      <div ref={tabBarRef} data-tour="map-mobile-tabs" className="surface-light min-h-14 flex flex-shrink-0 items-stretch border-t border-line bg-paper pb-[env(safe-area-inset-bottom)]">
         {/* Filtros */}
         <button
           onClick={() => toggleSheet('filters')}

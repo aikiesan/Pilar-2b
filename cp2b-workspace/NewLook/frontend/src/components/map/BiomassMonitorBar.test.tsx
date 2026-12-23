@@ -61,9 +61,11 @@ describe('BiomassMonitorBar', () => {
     expect(onChange).toHaveBeenCalledWith({ crop: 'sugarcane' });
   });
 
-  it('names the painted view on the pill and clears it with ×', () => {
+  it('keeps the tool\'s name on the pill, with the painted view in its title, and clears it with ×', () => {
     const { onClear } = renderBar({ pick: { crop: 'sugarcane', qty: 'area', year: 2024 }, years: [2023, 2024] });
-    expect(screen.getByRole('button', { name: /Cana-de-açúcar · Área · 2024/ })).toBeInTheDocument();
+    const pill = screen.getByRole('button', { name: 'Biomass Monitor' });
+    expect(pill).toHaveTextContent(/^Biomass Monitor$/);
+    expect(pill).toHaveAttribute('title', 'Cana-de-açúcar · Área · 2024');
     fireEvent.click(screen.getByRole('button', { name: 'Voltar ao mapa de biogás' }));
     expect(onClear).toHaveBeenCalled();
   });
@@ -71,7 +73,7 @@ describe('BiomassMonitorBar', () => {
   it('offers no "nenhuma" and no × in Brasil, which always paints a crop', () => {
     renderBar({ allowNone: false, pick: { crop: 'sugarcane', qty: 'area', year: 2024 }, years: [2024] });
     expect(screen.queryByRole('button', { name: 'Voltar ao mapa de biogás' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Cana-de-açúcar/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Biomass Monitor' }));
     const crop = screen.getByLabelText('Cultura');
     expect(within(crop).queryByRole('option', { name: /Nenhuma/ })).not.toBeInTheDocument();
   });
@@ -87,14 +89,6 @@ describe('BiomassMonitorBar', () => {
     expect(screen.queryByRole('button', { name: 'Voltar ao mapa de biogás' })).not.toBeInTheDocument();
   });
 
-  it('names the crop alone below xl and the whole view from xl up', () => {
-    renderBar({ pick: { crop: 'sugarcane', qty: 'area', year: 2024 }, years: [2024] });
-    const pill = screen.getByRole('button', { name: /Cana-de-açúcar · Área · 2024/ });
-    expect(pill).toHaveAttribute('title', 'Cana-de-açúcar · Área · 2024');
-    expect(within(pill).getByText('Cana-de-açúcar')).toHaveClass('xl:hidden');
-    expect(within(pill).getByText('Cana-de-açúcar · Área · 2024')).toHaveClass('hidden xl:inline');
-  });
-
   it('opens the popover rightwards from the pill, the first control of the row', () => {
     renderBar();
     fireEvent.click(screen.getByRole('button', { name: /Biomass Monitor/ }));
@@ -104,7 +98,7 @@ describe('BiomassMonitorBar', () => {
 
   it('disables Resíduo for a crop without residue', () => {
     renderBar({ pick: { crop: 'sugarcane', qty: 'area', year: 2024 }, years: [2024] });
-    fireEvent.click(screen.getByRole('button', { name: /Cana-de-açúcar/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Biomass Monitor' }));
     // The Monitor's Segmented: a pressed-button group; a disabled option is aria-disabled.
     expect(screen.getByRole('button', { name: /Resíduo/ })).toHaveAttribute('aria-disabled', 'true');
   });

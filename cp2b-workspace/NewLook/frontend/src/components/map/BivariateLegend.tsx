@@ -92,7 +92,7 @@ export default function BivariateLegend({
   return (
     <section
       aria-label={view.title}
-      className={bare ? 'text-ink' : 'surface-light w-[260px] border border-t-[5px] border-ink border-t-terra-600 bg-paper-raised/95 p-3 text-ink map-card backdrop-blur'}
+      className={bare ? 'text-ink' : 'surface-light w-[260px] rounded-xl border border-line bg-paper p-3 text-ink map-card'}
     >
       <header className="mb-2 flex items-start gap-2">
         <h3 className="min-w-0 flex-1 text-sm font-bold leading-snug">{view.question}</h3>

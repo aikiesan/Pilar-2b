@@ -34,10 +34,12 @@ import { DATA_EXPORT_ENABLED } from '@/lib/featureFlags';
 import { MG_BETA_LAYER_ID } from '@/lib/mapScope';
 import { RESIDUE_META } from '@/lib/residueMeta';
 import ColorModeSelector, { buildColorModeOptions } from './ColorModeSelector';
+import LayerSwatch from './LayerSwatch';
 import type { Messages } from '@/types/i18n';
 import {
   isServedScenario,
   DEFAULT_MAP_SCENARIO,
+  MAP_SCENARIOS,
   type MapScenarioKey,
 } from '@/data/scenarioFactors';
 
@@ -50,7 +52,6 @@ interface Layer {
   id: string;
   name: string;
   visible: boolean;
-  icon: string;
   /** Shown off and locked, with this line under it (Brasil: a layer loaded for São Paulo only). */
   disabledReason?: string;
 }
@@ -82,6 +83,9 @@ interface DesktopLeftPanelProps {
   scopeUf?: 'SP' | 'MG';
   /** Active map scenario — the headline strip follows it. */
   scenario?: MapScenarioKey;
+  onScenarioChange?: (scenario: MapScenarioKey) => void;
+  daltonic?: boolean;
+  onToggleDaltonic?: () => void;
   /** The bivariate analysis painting the map, if any. */
   activeAnalysis?: MapAnalysisRef | null;
   onAnalysisChange?: (ref: MapAnalysisRef | null) => void;
@@ -134,6 +138,33 @@ const LAYER_GROUPS: { labelKey: LayerGroupKey; ids: readonly string[] }[] = [
     ids: ['highway_state', 'highway_federal'],
   },
 ] as const;
+
+/** One switch for every on/off setting of the window. */
+function Switch({ on, label, onToggle, disabled = false, describedBy, onClass = 'border-terra-800 bg-terra-800' }: {
+  on: boolean;
+  label: string;
+  onToggle: () => void;
+  disabled?: boolean;
+  describedBy?: string;
+  onClass?: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      aria-describedby={describedBy}
+      disabled={disabled}
+      onClick={onToggle}
+      className={`relative h-5 w-9 shrink-0 rounded-full border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-terra-600 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-40 ${
+        on ? onClass : 'border-line-strong bg-line'
+      }`}
+    >
+      <span className={`absolute left-0.5 top-0.5 h-3.5 w-3.5 rounded-full bg-paper shadow-sm transition-transform ${on ? 'translate-x-4' : ''}`} />
+    </button>
+  );
+}
 
 // ── Section components ────────────────────────────────────────────────────────
 
@@ -197,7 +228,12 @@ function MapShowsSection({
   colorMode, onColorModeChange, scopeUf,
   selectedResidues, onResiduesChange, enabledCategories,
   biomassType, onBiomassTypeChange,
+  scenario, onScenarioChange, daltonic, onToggleDaltonic,
 }: {
+  scenario: MapScenarioKey;
+  onScenarioChange?: (scenario: MapScenarioKey) => void;
+  daltonic: boolean;
+  onToggleDaltonic?: () => void;
   visualizationMode: VisualizationMode;
   onVisualizationModeChange: (m: VisualizationMode) => void;
   displayMetric?: DisplayMetric;
@@ -224,7 +260,7 @@ function MapShowsSection({
   ];
   // The Monitor's segmented control: ink frame, a sunken step and a terra rule under the one that is on.
   const segment = (on: boolean) =>
-    `min-h-[32px] border-r border-ink px-1 text-[11px] transition-colors duration-100 last:border-r-0 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-terra-600 ${
+    `min-h-[32px] border-r border-line-strong px-1 text-[11px] transition-colors duration-100 last:border-r-0 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-terra-600 ${
       on ? 'bg-paper-sunken font-bold text-ink shadow-[inset_0_-3px_0_rgb(var(--terra))]' : 'bg-paper text-ink hover:bg-paper-sunken'
     }`;
 
@@ -232,7 +268,7 @@ function MapShowsSection({
     <section id="map-panel-shows" aria-labelledby="map-panel-shows-h" className="space-y-1.5">
       <h2 id="map-panel-shows-h" className="text-[0.8125rem] font-bold text-ink">{t('panel.shows')}</h2>
       {onDisplayMetricChange && (
-        <div data-tour="map-metric" role="group" aria-label={t('panel.metric_aria')} className="grid grid-cols-4 border border-ink">
+        <div data-tour="map-metric" role="group" aria-label={t('panel.metric_aria')} className="grid grid-cols-4 overflow-hidden rounded-lg border border-line-strong">
           {DISPLAY_METRICS.map((m) => {
             const spec = METRIC_SPECS[m];
             // While an analysis paints the map, no metric is "on".
@@ -254,7 +290,7 @@ function MapShowsSection({
           })}
         </div>
       )}
-      <div data-tour="map-viz" role="group" aria-label={t('vizModes.label')} className="grid grid-cols-3 border border-ink">
+      <div data-tour="map-viz" role="group" aria-label={t('vizModes.label')} className="grid grid-cols-3 overflow-hidden rounded-lg border border-line-strong">
         {vizModes.map((opt) => {
           const active = visualizationMode === opt.value;
           return (
@@ -268,7 +304,7 @@ function MapShowsSection({
       {/* The sector the map counts: every residue, or one sector's. Presets
           were the only way to it on a desktop; it is one row here now. A
           sector the state has no data for (MG) is shown but off. */}
-      <div data-tour="map-sector" role="group" aria-label={t('biomassTypes.label')} className="grid grid-cols-4 border border-ink">
+      <div data-tour="map-sector" role="group" aria-label={t('biomassTypes.label')} className="grid grid-cols-4 overflow-hidden rounded-lg border border-line-strong">
         {(['total', 'agricultural', 'livestock', 'urban'] as const).map((type) => {
           const available = type === 'total' || enabledCategories.includes(type);
           const active = !analysisActive && biomassType === type;
@@ -287,6 +323,27 @@ function MapShowsSection({
         })}
       </div>
 
+      {/* The scenario the potential is counted in: a setting of the map, like the ones above. */}
+      {onScenarioChange && (
+        <div data-tour="map-scenario" className="flex items-center gap-3">
+          <span className="w-16 shrink-0 text-xs text-ink-muted">{t('scenario_label')}</span>
+          <div role="group" aria-label={t('scenario_label')} className="grid flex-1 auto-cols-fr grid-flow-col overflow-hidden rounded-lg border border-line-strong">
+            {MAP_SCENARIOS.map(({ key }) => (
+              <button
+                key={key}
+                type="button"
+                aria-pressed={scenario === key}
+                title={key === 'fronteira' || key === 'real' || key === 'ideal' ? t(`scenario_${key}_tip`) : undefined}
+                onClick={() => onScenarioChange(key)}
+                className={segment(scenario === key)}
+              >
+                {t(`scenario_${key}`)}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* What the choropleth colours by: the metric, or the residue profile. */}
       {visualizationMode === 'choropleth' && !analysisActive && (
         <ColorModeSelector
@@ -301,6 +358,14 @@ function MapShowsSection({
             scopeUf,
           )}
         />
+      )}
+
+      {/* The colour-blind safe ramp. */}
+      {onToggleDaltonic && (
+        <div className="flex min-h-8 items-center justify-between gap-2" title={t('daltonic.title')}>
+          <span className="text-xs text-ink">{t('daltonic.toggle')}</span>
+          <Switch on={daltonic} label={t('daltonic.toggle')} onToggle={onToggleDaltonic} />
+        </div>
       )}
 
       {/* Residue filter: the map counts only the residues picked here. */}
@@ -341,7 +406,6 @@ function MapShowsSection({
                             on ? 'border-ink bg-paper-sunken font-semibold text-ink' : 'border-line text-ink-muted hover:bg-paper-sunken hover:text-ink'
                           }`}
                         >
-                          <span aria-hidden="true">{r.icon}</span>
                           {t(`residues.${r.value}`)}
                         </button>
                       );
@@ -443,22 +507,19 @@ function LayersSection({
                     return (
                       <li key={layer.id} className="py-0.5">
                         <div className="flex min-h-[26px] items-center justify-between gap-2">
-                          <span className={`truncate text-[11px] ${isBeta || locked ? 'text-ink-muted' : 'text-ink'}`}>
-                            <span aria-hidden="true">{layer.icon}</span> {layer.name}
+                          <span className={`flex min-w-0 items-center gap-2 text-xs ${isBeta || locked ? 'text-ink-muted' : 'text-ink'}`}>
+                            <LayerSwatch id={layer.id} />
+                            {/* The national source, the same in ten rows, is in the title and in the citation of a layer that is on. */}
+                            <span className="truncate" title={layer.name}>{layer.name.replace(' (MapBiomas, BR)', '')}</span>
                           </span>
-                          <button
-                            role="switch"
-                            aria-checked={layer.visible}
-                            aria-label={layer.name}
-                            aria-describedby={locked ? `${layer.id}-locked` : undefined}
+                          <Switch
+                            on={layer.visible}
+                            label={layer.name}
+                            describedBy={locked ? `${layer.id}-locked` : undefined}
                             disabled={locked}
-                            onClick={() => onLayerToggle(layer.id, !layer.visible)}
-                            className={`relative h-[18px] w-8 shrink-0 border border-ink transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
-                              layer.visible ? (isBeta ? 'bg-amber-500' : 'bg-terra-800') : 'bg-paper'
-                            }`}
-                          >
-                            <span className={`absolute left-[1px] top-[1px] h-[14px] w-[14px] border border-ink bg-paper transition-transform ${layer.visible ? 'translate-x-[14px]' : ''}`} />
-                          </button>
+                            onClass={isBeta ? 'border-amber-600 bg-amber-600' : undefined}
+                            onToggle={() => onLayerToggle(layer.id, !layer.visible)}
+                          />
                         </div>
                         {/* The caveat sits with the switch, not in a tooltip: this is
                             the one moment the user is deciding whether to trust the
@@ -521,7 +582,7 @@ function PanelFooter({ onOpenExport, national = false, t }: {
   };
   const item = 'flex min-h-[36px] flex-auto items-center justify-center gap-1 whitespace-nowrap px-1 text-[11px] text-ink transition-colors duration-100 hover:bg-paper-sunken focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-terra-600';
   return (
-    <footer className="flex shrink-0 gap-1 border-t border-ink px-2 py-1.5">
+    <footer className="flex shrink-0 gap-1 border-t border-line px-2 py-1.5">
       {!national && (
         <Link href="/compare" className={item}>
           <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />{t('tools.compare')}
@@ -570,7 +631,7 @@ function StatStrip({ municipalityCount, totalMunicipalities, filterCount, betaMu
     tier ? tMap(`scenario_${scenario}`) : tMap('stat_strip.theoretical')
   }`;
   return (
-    <div className="px-3 py-2 border-b border-ink bg-paper-sunken flex-shrink-0">
+    <div className="px-3 py-2 border-b border-line bg-paper-sunken flex-shrink-0">
       {/* Wraps instead of truncating: in the narrower sidebar the count and the
           headline don't fit on one line, and truncating cut the count to
           "645/645 munici…". The headline drops to its own line when needed. */}
@@ -591,14 +652,14 @@ function StatStrip({ municipalityCount, totalMunicipalities, filterCount, betaMu
           </span>
         )}
         {filterCount > 0 && !data && (
-          <span className="ml-auto text-[10px] bg-paper text-ink font-semibold px-1.5 py-0.5 border border-ink shrink-0">
+          <span className="ml-auto text-[10px] bg-paper text-ink font-semibold px-1.5 py-0.5 rounded-lg border border-line-strong shrink-0">
             {tMap('stat_strip.filters', { count: filterCount })}
           </span>
         )}
       </div>
       {betaMunicipalityCount > 0 && (
         <p className="mt-1 text-[9px] text-ink-muted leading-snug">
-          🧪 {tMap('stat_strip.mg_beta', { count: format.number(betaMunicipalityCount) })}
+          {tMap('stat_strip.mg_beta', { count: format.number(betaMunicipalityCount) })}
         </p>
       )}
     </div>
@@ -610,8 +671,7 @@ function StatStrip({ municipalityCount, totalMunicipalities, filterCount, betaMu
 type SectionId = 'map-panel-analyses' | 'map-panel-shows' | 'map-panel-layers';
 
 /**
- * The map's left window (desktop): a 320 px card floating over the map, with
- * square corners, an ink frame and a 3 px head rule (the Monitor's style).
+ * The map's left window (desktop): a 320 px card floating over the map.
  * Folded, it becomes a 44 px strip at the same edge with one button per
  * section. One column, no tabs:
  *   analyses   four ready questions, each a 3×3 bivariate map;
@@ -632,7 +692,7 @@ export default function DesktopLeftPanel({
   onOpenExport,
   displayMetric, onDisplayMetricChange,
   scopeUf = 'SP',
-  scenario = DEFAULT_MAP_SCENARIO,
+  scenario = DEFAULT_MAP_SCENARIO, onScenarioChange, daltonic = false, onToggleDaltonic,
   activeAnalysis = null, onAnalysisChange, registryAnalyses = [],
   collapsed: collapsedProp, onCollapsedChange,
   brazil,
@@ -667,12 +727,12 @@ export default function DesktopLeftPanel({
   return (
     <aside
       aria-label={brazil?.title}
-      className={`surface-light absolute left-3 top-3 z-[1000] hidden md:flex flex-col bg-paper border border-t-[5px] border-ink border-t-terra-600 map-card overflow-hidden ${
+      className={`surface-light absolute left-3 top-3 z-[1000] hidden md:flex flex-col bg-paper rounded-xl border border-line map-card overflow-hidden ${
         collapsed ? 'w-11' : 'bottom-3 w-[320px]'
       }`}
     >
       {/* Top bar */}
-      <div className={`flex items-center border-b border-ink flex-shrink-0 h-12 ${collapsed ? 'justify-center' : 'px-2'}`}>
+      <div className={`flex items-center border-b border-line flex-shrink-0 h-12 ${collapsed ? 'justify-center' : 'px-2'}`}>
         {!collapsed && (
           <span className="text-sm font-bold text-ink truncate flex-1 px-1">
             {/* The platform's scope is São Paulo + the Minas Gerais pilot, not
@@ -744,6 +804,8 @@ export default function DesktopLeftPanel({
               colorMode={colorMode} onColorModeChange={onColorModeChange} scopeUf={scopeUf}
               selectedResidues={selectedResidues} onResiduesChange={onResiduesChange}
               biomassType={biomassType} onBiomassTypeChange={onBiomassTypeChange}
+              scenario={scenario} onScenarioChange={onScenarioChange}
+              daltonic={daltonic} onToggleDaltonic={onToggleDaltonic}
               enabledCategories={availableResidueCategories ?? (residueBreakdownAvailable ? ['agricultural', 'livestock', 'urban'] : [])}
             />
             )}
@@ -753,7 +815,7 @@ export default function DesktopLeftPanel({
             />
           </div>
           {brazil && (
-            <section id="map-panel-shows" aria-labelledby="map-panel-shows-h" className="shrink-0 space-y-1.5 border-t border-ink px-3 py-2">
+            <section id="map-panel-shows" aria-labelledby="map-panel-shows-h" className="shrink-0 space-y-1.5 border-t border-line px-3 py-2">
               <h2 id="map-panel-shows-h" className="text-[0.8125rem] font-bold text-ink">{t('panel.shows')}</h2>
               {brazil.controls}
             </section>

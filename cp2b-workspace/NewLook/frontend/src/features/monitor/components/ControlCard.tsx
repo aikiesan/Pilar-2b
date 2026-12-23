@@ -40,11 +40,11 @@ export default function ControlCard({
   const cropLabel = (code: string) => (t.has(`crops.${cropKey(code)}`) ? t(`crops.${cropKey(code)}`) : code)
 
   return (
-    <div className='flex flex-col gap-3 border border-t-[3px] border-ink bg-paper p-4 max-lg:gap-2 max-lg:p-3'>
+    <div className='flex flex-col gap-3 rounded-xl border border-line bg-paper p-4 max-lg:gap-2 max-lg:p-3'>
       <h1 className='font-display text-[1.4375rem] font-bold leading-tight tracking-[0.04em] text-ink max-lg:hidden'>{t('title')}</h1>
       <button
         type='button'
-        className='flex min-h-10 w-full items-center justify-between gap-2 border-y border-ink text-left text-[0.9375rem] font-bold text-ink focus-ring'
+        className='flex min-h-10 w-full items-center justify-between gap-2 border-y border-line text-left text-[0.9375rem] font-bold text-ink focus-ring'
         aria-expanded={open}
         aria-controls='monitor-controls-full'
         onClick={() => setOpen(!open)}

@@ -47,7 +47,7 @@ export default function ControlFields({
           id='monitor-crop'
           value={state.crop}
           onChange={e => onChange({ crop: e.target.value, area: state.area })}
-          className='min-h-10 w-full border border-ink bg-paper px-3 text-[0.9375rem] text-ink focus-ring'
+          className='min-h-10 w-full rounded-lg border border-line-strong bg-paper px-3 text-[0.9375rem] text-ink focus-ring'
         >
           {crops.map(c => (
             <option key={c.code} value={c.code}>

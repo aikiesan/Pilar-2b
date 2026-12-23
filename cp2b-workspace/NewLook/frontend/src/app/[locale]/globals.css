@@ -1024,13 +1024,18 @@ input[type="range"]::-moz-range-thumb:active {
 @keyframes map-to-right {
   to { opacity: 0; transform: translateX(16px); }
 }
-/* The windows over the map are square paper cards: a hard offset shadow (no
-   blur, so it reads as print, not glass) lifts them off the map, and a
-   coloured top edge names their role: green for what the map shows (the left
-   window, the legends), ochre for the picked place. */
-.map-card { box-shadow: 5px 5px 0 rgb(30 62 76 / 0.45); }
+/* What floats over the map: white, a hairline and a soft neutral shadow, with
+   one set of corners. Windows 12, menus 10, buttons 8; what sits inside a
+   window (segments, inputs) takes the buttons' 8. */
+.map-card { border-radius: 12px; box-shadow: 0 1px 2px rgb(30 62 76 / 0.08), 0 6px 20px rgb(30 62 76 / 0.12); }
+.map-btn { border-radius: 8px; box-shadow: 0 1px 3px rgb(30 62 76 / 0.16); }
+.map-window { border-radius: 16px 16px 0 0; box-shadow: 0 6px 20px rgb(30 62 76 / 0.16); }
+@media (orientation: landscape) {
+  .map-window { border-radius: 12px; }
+}
 .map-pop {
-  box-shadow: 4px 4px 0 rgb(30 62 76 / 0.45);
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgb(30 62 76 / 0.08), 0 6px 20px rgb(30 62 76 / 0.14);
   transform-origin: top left;
   animation: map-pop-in var(--motion-fast) var(--ease-enter) both;
 }

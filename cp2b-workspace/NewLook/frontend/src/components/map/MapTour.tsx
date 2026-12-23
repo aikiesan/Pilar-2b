@@ -36,7 +36,7 @@ const STEPS = [
   { id: 'metric', pose: 'neutro', anchor: 'map-metric', placement: 'right' },
   { id: 'viz', pose: 'neutro', anchor: 'map-viz', placement: 'right' },
   { id: 'tabs', pose: 'curioso', anchor: 'map-tabs', placement: 'right' },
-  { id: 'scenario', pose: 'tranquilo', anchor: 'map-scenario', placement: 'bottom' },
+  { id: 'scenario', pose: 'tranquilo', anchor: 'map-scenario', placement: 'right' },
   { id: 'scope', pose: 'em-pe', anchor: 'map-scope', placement: 'bottom-start' },
   { id: 'basemap', pose: 'neutro', anchor: 'map-basemap', placement: 'left' },
   { id: 'legend', pose: 'tranquilo', anchor: 'map-legend', placement: 'left' },
@@ -75,7 +75,7 @@ function TourCard({
       <div className="flex items-end gap-3">
         <Metaninho pose={step.data?.pose} size={64} className="-mb-1 shrink-0" />
         <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
+          <p className="text-[11px] font-semibold text-ink-muted">
             {t('progress', { current: index + 1, total: size })}
           </p>
           <h2 id="map-tour-title" className="text-sm font-bold text-ink">{step.title}</h2>
@@ -127,7 +127,7 @@ function TourCard({
 /** The map's help button dispatches this; MapTour listens. */
 const OPEN_EVENT = 'pilar2b:open-map-tour'
 
-/** "Guia do mapa": opens the tour at any time. Sits with the map's top-right controls. */
+/** "Guia": opens the tour at any time. Sits with the map's top-right controls. */
 export function MapTourButton() {
   const t = useTranslations('Map.tour')
   return (
@@ -137,18 +137,18 @@ export function MapTourButton() {
       onClick={() => window.dispatchEvent(new Event(OPEN_EVENT))}
       aria-label={t('open')}
       title={t('open')}
-      className="surface-light flex min-h-11 min-w-11 items-center justify-center gap-1.5 border border-ink bg-paper px-2 py-1 text-xs font-semibold text-ink transition-colors duration-100 hover:bg-paper-sunken focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-terra-600"
+      className="surface-light flex min-h-11 min-w-11 items-center justify-center gap-1.5 map-btn border border-line bg-paper px-3 py-1 text-sm font-semibold text-ink transition-colors duration-100 hover:bg-paper-sunken focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-terra-600"
     >
       <Metaninho pose="feliz" size={24} className="shrink-0" />
-      {/* Name from 2xl up; below, Metaninho alone (aria-label names it), so the map's top row fits on one line. */}
-      <span className="hidden 2xl:inline">{t('open')}</span>
+      {/* Name from 1400 px up; below, Metaninho alone (aria-label names it), so the map's top row fits on one line. */}
+      <span className="hidden min-[1400px]:inline">{t('open')}</span>
     </button>
   )
 }
 
 /**
  * Guided tour of the map with Metaninho, one step per control. On a visitor's
- * first map visit Metaninho offers it in a card; the "Guia do mapa" button
+ * first map visit Metaninho offers it in a card; the "Guia" button
  * opens it at any time. Steps whose control is not on screen (the left panel
  * on a phone, a legend the current mode hides) are left out. Finishing the
  * tour or "Não mostrar novamente" stops the offer; "Agora não", the close

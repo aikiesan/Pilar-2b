@@ -21,7 +21,7 @@ export default function YearStepper({
   const t = useTranslations('monitor.controls')
   const i = value === null ? -1 : years.indexOf(value)
   const button =
-    'flex h-10 w-10 items-center justify-center border border-ink bg-paper text-ink transition-colors duration-100 hover:bg-paper-sunken active:bg-line disabled:cursor-not-allowed disabled:bg-paper-sunken disabled:text-ink-muted focus-ring'
+    'flex h-10 w-10 items-center justify-center rounded-lg border border-line-strong bg-paper text-ink transition-colors duration-100 hover:bg-paper-sunken active:bg-line disabled:cursor-not-allowed disabled:bg-paper-sunken disabled:text-ink-muted focus-ring'
   return (
     <div>
       <span id='monitor-year-label' className='mb-1 block text-[0.8125rem] text-ink-muted'>

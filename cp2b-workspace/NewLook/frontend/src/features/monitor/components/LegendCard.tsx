@@ -95,7 +95,7 @@ export default function LegendCard({
         onClick={() => onCollapsedChange(false)}
         aria-expanded={false}
         aria-controls='monitor-legend'
-        className='ml-auto flex min-h-10 items-center gap-2 border border-t-[3px] border-ink bg-paper px-3 text-sm text-ink focus-ring'
+        className='ml-auto flex min-h-10 items-center gap-2 rounded-xl border border-line bg-paper px-3 text-sm text-ink focus-ring'
       >
         <ChevronsLeft size={16} strokeWidth={1.5} aria-hidden='true' />
         {t('legend.open')}
@@ -108,7 +108,7 @@ export default function LegendCard({
   else if (!map) body = <StateNote loading={loading} />
   else if (map.unavailable) {
     body = (
-      <div role='status' className='border-l-[3px] border-ink bg-paper-sunken px-3 py-2 text-sm'>
+      <div role='status' className='rounded-lg bg-paper-sunken px-3 py-2 text-sm'>
         <strong className='flex items-center gap-2'>
           <Pictogram kind='gap' />
           {t(`legend.unavailable_title.${map.unavailable}`)}
@@ -139,7 +139,7 @@ export default function LegendCard({
           <li>• {t('legend.release_id', { id: map.release_id })}</li>
         </ul>
         {b ? (
-          <fieldset className='m-0 border-0 border-t border-ink p-0 pt-2'>
+          <fieldset className='m-0 border-0 border-t border-line p-0 pt-2'>
             <legend className='sr-only'>{t('legend.filter')}</legend>
             <ul className='m-0 flex list-none flex-col gap-0.5 p-0 text-sm'>
               {classKeys(map.unit).map((key, i) => (
@@ -149,7 +149,7 @@ export default function LegendCard({
                       type='checkbox'
                       checked={!hidden.has(key)}
                       onChange={() => onToggleClass(key)}
-                      className='h-4 w-4 flex-none rounded-none border-ink text-ink focus-ring'
+                      className='h-4 w-4 flex-none rounded-sm border-line-strong text-ink focus-ring'
                     />
                     <Swatch color={CLASS_COLOR[key]} edge={ratio ? DRAWN_EDGE : undefined} />
                     <span className={`tabular-nums ${hidden.has(key) ? 'text-ink-muted line-through' : ''}`}>{range(i)}</span>
@@ -178,12 +178,12 @@ export default function LegendCard({
             {ratio ? t('legend.blank') : t('legend.novalue')}
           </li>
         </ul>
-        <ul className='m-0 flex list-none flex-col gap-1 border-t border-ink p-0 pt-2 text-[0.8125rem]' aria-label={t('legend.lines')}>
+        <ul className='m-0 flex list-none flex-col gap-1 border-t border-line p-0 pt-2 text-[0.8125rem]' aria-label={t('legend.lines')}>
           <LineKey kind='selected' label={t('legend.line_selected')} />
           <LineKey kind='state' label={t('legend.line_state')} />
           <LineKey kind='grid' label={t('legend.line_grid')} />
         </ul>
-        <p className='border-t border-ink pt-2 text-sm'>
+        <p className='border-t border-line pt-2 text-sm'>
           {t(map.unit === '1' ? 'legend.quality_ratio' : 'legend.quality', {
             n: f.count(map.counts.with_value),
             total: f.count(map.counts.total),
@@ -204,7 +204,7 @@ export default function LegendCard({
     <section
       id='monitor-legend'
       aria-labelledby='monitor-legend-title'
-      className='flex flex-none flex-col gap-3 border border-t-[3px] border-ink bg-paper p-4'
+      className='flex flex-none flex-col gap-3 rounded-xl border border-line bg-paper p-4'
     >
       <div className='flex items-start justify-between gap-2'>
         <PlateNumber n={1} label={t('legend.plate_label')} />
@@ -233,7 +233,7 @@ export default function LegendCard({
         {t('legend.about')}
       </button>
       {about && (
-        <p id='monitor-about' className='border-l-[3px] border-ink pl-2 text-[0.8125rem] text-ink'>
+        <p id='monitor-about' className='rounded-lg pl-2 text-[0.8125rem] text-ink'>
           {t('legend.method')}
         </p>
       )}

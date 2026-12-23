@@ -743,7 +743,7 @@
       "anp_note": "Agência Nacional do Petróleo, Gás Natural e Biocombustíveis"
     },
     "basemaps": {
-      "mapa": "Mapa",
+      "mapa": "Ruas",
       "satelite": "Satélite",
       "terreno": "Terreno",
       "switch": "Trocar mapa base",
@@ -797,7 +797,7 @@
     },
     "daltonic": {
       "title": "Modo daltônico — paleta segura para daltonismo",
-      "toggle": "Daltônico"
+      "toggle": "Modo daltônico"
     },
     "layerAlert": {
       "unavailable": "{layer} indisponível",
@@ -811,7 +811,8 @@
       "shown": "{count} municípios exibidos",
       "toggle_title_br": "Escolher entre o Brasil, São Paulo e o piloto beta de Minas Gerais",
       "br_option": "Brasil (biomassa agrícola)",
-      "br_name": "Brasil"
+      "br_name": "Brasil",
+      "label": "Escopo"
     },
     "magnitude": {
       "aria_dots": "Legenda do mapa de pontos",
@@ -880,7 +881,8 @@
       "close_layers": "Fechar camadas",
       "mg_filters_note": "Em MG beta, somente os filtros agrícolas estão validados. Pecuária e urbano aguardam promoção.",
       "daltonic": "Modo daltônico",
-      "active": "ativo"
+      "active": "ativo",
+      "accessibility": "Acessibilidade"
     },
     "exportPanel": {
       "title": "Exportar dados",
@@ -966,7 +968,7 @@
     },
     "clusters_loading": "Calculando agrupamentos de co-digestão…",
     "tour": {
-      "open": "Guia do mapa",
+      "open": "Guia",
       "progress": "{current} de {total}",
       "back": "Voltar",
       "next": "Próximo",
@@ -1010,12 +1012,12 @@
           "body": "Real é o potencial acessível, já descontadas as perdas e a logística (CP2b N4). Ideal é o mobilizável antes delas (N3). Daltônico troca as cores por uma paleta segura para daltonismo."
         },
         "scope": {
-          "title": "Qual estado",
-          "body": "Alterne entre São Paulo e o piloto de Minas Gerais, ainda em validação (beta)."
+          "title": "Escopo",
+          "body": "Escolha onde olhar: o Brasil inteiro, São Paulo ou o piloto de Minas Gerais, ainda em validação (beta)."
         },
         "basemap": {
-          "title": "Mapa de fundo",
-          "body": "Troque o fundo entre mapa, satélite e terreno, conforme o que quiser enxergar."
+          "title": "Mapa base",
+          "body": "Troque o fundo entre ruas, satélite e terreno, conforme o que quiser enxergar."
         },
         "legend": {
           "title": "Legenda",

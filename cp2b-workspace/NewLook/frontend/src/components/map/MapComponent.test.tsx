@@ -1107,6 +1107,20 @@ describe('MapComponent', () => {
       });
     });
 
+    it('floats the basemap and the guide, and leaves the scenario to the left window', async () => {
+      mockDesktop = true;
+      try {
+        const { container } = render(<MapComponent />);
+        act(() => { jest.advanceTimersByTime(1500); });
+        expect(await screen.findByRole('button', { name: /^Mapa base/ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Guia' })).toBeInTheDocument();
+        // DesktopLeftPanel is mocked here, so a scenario control could only be the floating one.
+        expect(container.querySelector('[data-tour="map-scenario"]')).not.toBeInTheDocument();
+      } finally {
+        mockDesktop = false;
+      }
+    });
+
     it('keeps the active sector and metric when switching to MG', async () => {
       window.history.replaceState(
         null,
@@ -1117,9 +1131,9 @@ describe('MapComponent', () => {
       act(() => { jest.advanceTimersByTime(1500); });
 
       await waitFor(() => {
-        expect(screen.getByRole('button', { name: /São Paulo SP/i })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Escopo.*São Paulo/i })).toBeInTheDocument();
       });
-      fireEvent.click(screen.getByRole('button', { name: /São Paulo SP/i }));
+      fireEvent.click(screen.getByRole('button', { name: /Escopo.*São Paulo/i }));
       fireEvent.click(screen.getByRole('option', { name: /Minas Gerais/i }));
 
       await waitFor(() => {

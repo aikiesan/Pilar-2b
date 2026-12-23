@@ -45,7 +45,7 @@ export default function MagnitudeLegend({
   return (
     <section
       aria-label={t(view === 'dots' ? 'aria_dots' : 'aria_symbols')}
-      className="surface-light w-60 border border-t-[5px] border-ink border-t-terra-600 bg-paper-raised/95 p-3 text-ink map-card backdrop-blur-sm"
+      className="surface-light w-60 rounded-xl border border-line bg-paper p-3 text-ink map-card"
     >
       <h3 className="font-display text-sm font-bold leading-snug">{legend}</h3>
       <p className="text-xs text-ink-muted">{selection}</p>

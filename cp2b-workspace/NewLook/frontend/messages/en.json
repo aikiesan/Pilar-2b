@@ -743,7 +743,7 @@
       "anp_note": "Brazil's National Agency of Petroleum, Natural Gas and Biofuels"
     },
     "basemaps": {
-      "mapa": "Map",
+      "mapa": "Streets",
       "satelite": "Satellite",
       "terreno": "Terrain",
       "switch": "Change basemap",
@@ -797,7 +797,7 @@
     },
     "daltonic": {
       "title": "Color-blind mode — a palette safe for color vision deficiency",
-      "toggle": "Color-blind"
+      "toggle": "Colorblind mode"
     },
     "layerAlert": {
       "unavailable": "{layer} unavailable",
@@ -811,7 +811,8 @@
       "shown": "{count} municipalities shown",
       "toggle_title_br": "Choose between Brazil, São Paulo and the Minas Gerais beta pilot",
       "br_option": "Brazil (crop biomass)",
-      "br_name": "Brazil"
+      "br_name": "Brazil",
+      "label": "Scope"
     },
     "magnitude": {
       "aria_dots": "Dot map legend",
@@ -880,7 +881,8 @@
       "close_layers": "Close layers",
       "mg_filters_note": "In the MG beta, only the agricultural filters are validated. Livestock and urban are awaiting publication.",
       "daltonic": "Color-blind mode",
-      "active": "on"
+      "active": "on",
+      "accessibility": "Accessibility"
     },
     "exportPanel": {
       "title": "Export Data",
@@ -966,7 +968,7 @@
     },
     "clusters_loading": "Calculating co-digestion clusters…",
     "tour": {
-      "open": "Map guide",
+      "open": "Guide",
       "progress": "{current} of {total}",
       "back": "Back",
       "next": "Next",
@@ -1010,12 +1012,12 @@
           "body": "Real is the accessible potential, after losses and logistics (CP2b N4). Ideal is the mobilizable potential before them (N3). Color-blind switches to a palette safe for color vision deficiency."
         },
         "scope": {
-          "title": "Which state",
-          "body": "Switch between São Paulo and the Minas Gerais pilot, still under validation (beta)."
+          "title": "Scope",
+          "body": "Choose where to look: the whole of Brazil, São Paulo or the Minas Gerais pilot, still being validated (beta)."
         },
         "basemap": {
           "title": "Basemap",
-          "body": "Switch the background between map, satellite and terrain, depending on what you want to see."
+          "body": "Switch the background between streets, satellite and terrain, depending on what you want to see."
         },
         "legend": {
           "title": "Legend",

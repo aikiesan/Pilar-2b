@@ -28,7 +28,7 @@ const baseProps: React.ComponentProps<typeof DesktopLeftPanel> = {
   onVisualizationModeChange: () => {},
   opacity: 0.8,
   onOpacityChange: () => {},
-  layers: [{ id: 'municipalities', name: 'Municípios', visible: true, icon: '🗺️' }],
+  layers: [{ id: 'municipalities', name: 'Municípios', visible: true }],
   onLayerToggle: () => {},
   municipalityCount: 645,
   totalMunicipalities: 645,
@@ -66,6 +66,22 @@ describe('DesktopLeftPanel', () => {
     fireEvent.click(within(sectors).getByRole('button', { name: 'Agrícola' }));
     expect(onBiomassTypeChange).toHaveBeenCalledWith('agricultural');
     expect(within(sectors).getByRole('button', { name: 'Pecuária' })).toBeDisabled();
+  });
+
+  it('holds the scenario and the colorblind mode, which used to float over the map', () => {
+    const onScenarioChange = jest.fn();
+    const onToggleDaltonic = jest.fn();
+    render(
+      <DesktopLeftPanel {...baseProps} scenario="real" onScenarioChange={onScenarioChange} daltonic onToggleDaltonic={onToggleDaltonic} />,
+    );
+    const scenarios = screen.getByRole('group', { name: 'Cenário' });
+    expect(within(scenarios).getByRole('button', { name: 'Real' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(within(scenarios).getByRole('button', { name: 'Ideal' }));
+    expect(onScenarioChange).toHaveBeenCalledWith('ideal');
+    const colorblind = screen.getByRole('switch', { name: 'Modo daltônico' });
+    expect(colorblind).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(colorblind);
+    expect(onToggleDaltonic).toHaveBeenCalled();
   });
 
   it('folds to its edge strip under the map’s control, keeping one button per section', () => {

@@ -334,7 +334,6 @@ type MapLayerId = keyof Messages['Map']['layerNames'];
 interface MapLayerState {
   id: MapLayerId;
   visible: boolean;
-  icon: string;
 }
 
 // Snake_case ids are national PostGIS layers (migration 023, MapBiomas 10.1);
@@ -344,32 +343,32 @@ interface MapLayerState {
 // transmission/pipelines are retired here rather than listed twice.
 // ETEs and highways stay SP-only: there is no national equivalent loaded yet.
 const INITIAL_LAYERS: MapLayerState[] = [
-  { id: 'municipalities', visible: true, icon: '📍' },
+  { id: 'municipalities', visible: true },
   // São Paulo is the canonical scope and the first thing a visitor should see, so the
   // Minas Gerais pilot starts hidden. Users opt into it from the layer panel.
-  { id: MG_BETA_LAYER_ID, visible: false, icon: '🧪' },
-  { id: 'intermediate-regions', visible: false, icon: '🗺️' },
-  { id: 'mapbiomas', visible: false, icon: '🌳' },
-  { id: 'biogas_plant', visible: false, icon: '🏭' },
-  { id: 'ethanol_plant', visible: false, icon: '🌾' },
-  { id: 'biomass_thermal_plant', visible: false, icon: '🔥' },
-  { id: 'biodiesel_plant', visible: false, icon: '🛢️' },
-  { id: 'slaughterhouse', visible: false, icon: '🥩' },
-  { id: 'substation', visible: false, icon: '⚡' },
-  { id: 'transmission_line', visible: false, icon: '🔌' },
-  { id: 'gas_pipeline_transport', visible: false, icon: '🔧' },
-  { id: 'gas_pipeline_distribution', visible: false, icon: '🔩' },
-  { id: 'gas_delivery_point', visible: false, icon: '🔷' },
-  { id: 'compression_station', visible: false, icon: '🔶' },
-  { id: 'gas_processing_unit', visible: false, icon: '🔹' },
-  { id: 'gas_pipeline_outflow', visible: false, icon: '🧵' },
-  { id: 'protected_area_state', visible: false, icon: '🌲' },
-  { id: 'indigenous_territory', visible: false, icon: '🪶' },
-  { id: 'settlement', visible: false, icon: '🏘️' },
-  { id: 'highway_state', visible: false, icon: '🛣️' },
-  { id: 'highway_federal', visible: false, icon: '🛤️' },
-  { id: 'etes', visible: false, icon: '💧' },
-  { id: 'railways', visible: false, icon: '🛣️' },
+  { id: MG_BETA_LAYER_ID, visible: false },
+  { id: 'intermediate-regions', visible: false },
+  { id: 'mapbiomas', visible: false },
+  { id: 'biogas_plant', visible: false },
+  { id: 'ethanol_plant', visible: false },
+  { id: 'biomass_thermal_plant', visible: false },
+  { id: 'biodiesel_plant', visible: false },
+  { id: 'slaughterhouse', visible: false },
+  { id: 'substation', visible: false },
+  { id: 'transmission_line', visible: false },
+  { id: 'gas_pipeline_transport', visible: false },
+  { id: 'gas_pipeline_distribution', visible: false },
+  { id: 'gas_delivery_point', visible: false },
+  { id: 'compression_station', visible: false },
+  { id: 'gas_processing_unit', visible: false },
+  { id: 'gas_pipeline_outflow', visible: false },
+  { id: 'protected_area_state', visible: false },
+  { id: 'indigenous_territory', visible: false },
+  { id: 'settlement', visible: false },
+  { id: 'highway_state', visible: false },
+  { id: 'highway_federal', visible: false },
+  { id: 'etes', visible: false },
+  { id: 'railways', visible: false },
 ];
 
 const NATIONAL_INFRA_LAYERS: {
@@ -1683,7 +1682,7 @@ export default function MapComponent({
   const infraAlertCards = infrastructureAlerts.map(status => (
     <div
       key={status.layerType}
-      className="rounded-lg border border-amber-300 bg-amber-50/95 px-3 py-2 text-xs text-amber-900 shadow-lg backdrop-blur"
+      className="rounded-lg border border-amber-300 bg-amber-50/95 px-3 py-2 text-xs text-amber-900 shadow-lg"
       role="status"
     >
       <p className="font-semibold">
@@ -2010,7 +2009,8 @@ export default function MapComponent({
             residueBreakdownAvailable={residueBreakdownAvailable}
             availableResidueCategories={availableResidueCategories}
             scopeUf={isMgScope ? 'MG' : 'SP'}
-            scenario={mapScenario}
+            scenario={mapScenario} onScenarioChange={setMapScenario}
+            daltonic={daltonic} onToggleDaltonic={toggleDaltonic}
             activeAnalysis={analysisShown}
             collapsed={leftFolded}
             onCollapsedChange={setLeftFolded}
@@ -2052,7 +2052,7 @@ export default function MapComponent({
         {!brazil && (error || noData) && (
           <div
             role="alert"
-            className="surface-light absolute top-16 left-1/2 z-[1001] w-[min(92%,560px)] -translate-x-1/2 border border-line border-l-2 border-l-terra-900 bg-paper-raised/95 p-4 shadow-xl backdrop-blur md:top-16"
+            className="surface-light absolute top-16 left-1/2 z-[1001] w-[min(92%,560px)] -translate-x-1/2 border border-line border-l-2 border-l-terra-900 bg-paper p-4 shadow-xl md:top-16"
           >
             <div className="flex items-start gap-3">
               <CircleAlert aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-terra-900" />
@@ -2080,7 +2080,7 @@ export default function MapComponent({
         {!brazil && loading && (
           <p
             role="status"
-            className="surface-light absolute top-16 left-1/2 z-[1001] flex -translate-x-1/2 items-center gap-2 border border-ink bg-paper px-3 py-2 text-sm text-ink"
+            className="surface-light absolute top-16 left-1/2 z-[1001] flex -translate-x-1/2 items-center gap-2 rounded-lg border border-line-strong bg-paper px-3 py-2 text-sm text-ink"
           >
             <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
             {t('loading.title')}
@@ -2108,17 +2108,15 @@ export default function MapComponent({
         {/* ── The top row: one row of controls over the map.
             Left: from md up the Biomass Monitor pill first, since it paints any
             state, then state (SP, the MG pilot or Brasil), tools and search. Phones: search
-            first. Right: scenario (md up; on phones it lives in the bottom
-            sheet) and basemap. On phones the row sits under the ribbon
-            and the basemap keeps its corner; on a desktop too narrow for both
-            groups the right one wraps under, aligned right, instead of
-            overlapping the left. The compass is gone: this map never rotates. */}
+            first. Right: basemap and guide, always on the first line. The
+            scenario and the colorblind mode are map settings, so they live in
+            the left window (the bottom sheet on phones). On phones the row
+            sits under the ribbon and the basemap keeps its corner. The compass is gone: this map never rotates. */}
         <div ref={topRowRef} className="pointer-events-none absolute top-14 left-2 right-2 z-[1000] flex flex-nowrap items-start justify-between gap-2 md:top-3 md:left-[var(--map-left-clear,0.75rem)] md:right-3 md:flex-wrap [&>*]:pointer-events-auto">
-        {/* The left group shrinks to the row and wraps its own controls (md
-            up): between 768 and 1280 px, with the left window open, search,
-            state, tools and the Monitor do not fit one line, and a group that
-            kept its full width pushed the Monitor off the screen. */}
-        <div className="flex min-w-0 flex-1 flex-wrap items-start gap-2 md:flex-initial">
+        {/* The left group takes what the right one leaves and the search takes
+            the slack, so from 1280 px (a 1920 px screen at 150%) everything is
+            on one line; under that the group wraps its own controls. */}
+        <div className="flex min-w-0 flex-1 flex-wrap items-start gap-2">
           {/* With the Monitor off (production today) the pill keeps only the
               colour scale, the part of the old thematic menu that styles any map,
               and is no tour stop: the tour's step describes the Monitor. */}
@@ -2152,58 +2150,6 @@ export default function MapComponent({
         </div>
 
         <div className="ml-auto flex shrink-0 items-start gap-2">
-          {/* Each button is the full 44 px of the bar (the click target); the
-              coloured pill inside it is only the look. */}
-          <div data-tour="map-scenario" className="surface-light hidden h-11 md:flex items-stretch px-1 border border-ink bg-paper">
-            <span className="hidden items-center px-2 text-[11px] font-semibold text-gray-500 2xl:flex">{t('scenario_label')}</span>
-            {MAP_SCENARIOS.map(({ key, color }) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setMapScenario(key)}
-                // The scenarios scale the CP2B potential: nothing to scale in Brazil.
-                disabled={brazil}
-                title={
-                  brazil
-                    ? t('brazil.cp2b_only')
-                    : key === 'fronteira' || key === 'real' || key === 'ideal'
-                    ? t(`scenario_${key}_tip`)
-                    : undefined
-                }
-                aria-pressed={mapScenario === key}
-                className="group flex items-center px-0.5 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <span
-                  className={`px-3 py-1 text-[11px] font-medium transition-colors group-focus-visible:ring-2 group-focus-visible:ring-terra-600 ${
-                    mapScenario === key ? 'text-white shadow-sm' : 'text-gray-600 group-hover:bg-gray-100'
-                  }`}
-                  style={mapScenario === key ? { backgroundColor: color } : undefined}
-                >
-                  {t(`scenario_${key}`)}
-                </span>
-              </button>
-            ))}
-            <span className="mx-0.5 my-auto h-4 w-px bg-gray-200" aria-hidden="true" />
-            <button
-              type="button"
-              onClick={toggleDaltonic}
-              aria-pressed={daltonic}
-              // The bbp classes are already colour-blind safe; the toggle swaps the CP2B ramp only.
-              disabled={brazil}
-              // Below 2xl only the eye shows; the name stays for screen readers.
-              aria-label={t('daltonic.toggle')}
-              title={brazil ? t('brazil.cp2b_only') : t('daltonic.title')}
-              className="group flex items-center px-0.5 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <span
-                className={`px-2.5 py-1 text-[11px] font-medium transition-colors group-focus-visible:ring-2 group-focus-visible:ring-terra-600 ${
-                  daltonic ? 'bg-slate-700 text-white shadow-sm' : 'text-gray-600 group-hover:bg-gray-100'
-                }`}
-              >
-                👁<span className="hidden 2xl:inline"> {t('daltonic.toggle')}</span>
-              </span>
-            </button>
-          </div>
           {isMounted && (
             <div data-tour="map-basemap">
               <BasemapControl value={basemap} onChange={setBasemap} />
@@ -2522,7 +2468,7 @@ export default function MapComponent({
           <MapPresence show={brazilArea !== undefined}>
             <aside
               aria-label={t('info.label')}
-              className="surface-light absolute z-[1101] map-window flex flex-col overflow-y-auto border-t-[5px] border-t-ochre-500 bg-paper inset-x-0 bottom-[var(--map-bottom-bar,0px)] max-h-[55%]"
+              className="surface-light absolute z-[1101] map-window flex flex-col overflow-y-auto border-t border-line bg-paper inset-x-0 bottom-[var(--map-bottom-bar,0px)] max-h-[55%]"
             >
               <div className="flex justify-center pt-2" aria-hidden="true">
                 <span className="h-1 w-10 bg-ink/40" />
@@ -2537,7 +2483,7 @@ export default function MapComponent({
           <MapPresence show>
             <aside
               aria-label={t('info.label')}
-              className="surface-light absolute z-[1101] map-window flex flex-col overflow-y-auto border-t-[5px] border-t-ochre-500 bg-paper inset-x-0 bottom-[var(--map-bottom-bar,0px)] max-h-[55%]"
+              className="surface-light absolute z-[1101] map-window flex flex-col overflow-y-auto border-t border-line bg-paper inset-x-0 bottom-[var(--map-bottom-bar,0px)] max-h-[55%]"
             >
               <div className="flex justify-center pt-2" aria-hidden="true">
                 <span className="h-1 w-10 bg-ink/40" />
@@ -2713,10 +2659,10 @@ export default function MapComponent({
           if (counts.size === 0) return null;
 
           return (
-            <div className="bg-white px-3 py-2 map-card border border-t-[5px] border-ink border-t-terra-600 text-xs max-w-[15rem]">
+            <div className="bg-white px-3 py-2 map-card rounded-xl border border-line text-xs max-w-[15rem]">
               <p className="font-semibold text-gray-900 mb-1.5 flex items-center gap-1.5">
                 {t(isTip ? 'colorModes.tipologia' : 'colorModes.regime')}
-                <span className="bg-amber-100 px-1 py-0.5 text-[9px] font-bold uppercase text-amber-800">{tCommon('badge.beta')}</span>
+                <span className="bg-amber-100 px-1 py-0.5 text-[9px] font-bold text-amber-800">{tCommon('badge.beta')}</span>
               </p>
               {order.filter((label) => counts.has(label)).map((label) => {
                 const on = highlightClass === label;
@@ -2750,7 +2696,7 @@ export default function MapComponent({
 
         {/* C/N Profile legend — shown when cn_profile color mode is active */}
         {!brazil && colorMode === 'cn_profile' && (
-          <div className="bg-white/95 backdrop-blur-sm px-3 py-2 map-card border border-t-[5px] border-ink border-t-terra-600 text-xs">
+          <div className="bg-paper px-3 py-2 map-card rounded-xl border border-line text-xs">
             <p className="font-semibold text-gray-700 mb-1.5">{t('cnLegend.title')}</p>
             {CN_LEGEND_ROWS.map(({ color, labelKey }) => (
               <div key={labelKey} className="flex items-center gap-2 py-0.5">
@@ -2802,7 +2748,7 @@ export default function MapComponent({
                       type="button"
                       onClick={() => setLegendOpenMobile(false)}
                       aria-label={t('legend.collapse')}
-                      className="absolute -top-2 -right-2 z-10 flex h-11 w-11 items-center justify-center border border-ink bg-paper"
+                      className="absolute -top-2 -right-2 z-10 flex h-11 w-11 items-center justify-center rounded-lg border border-line-strong bg-paper"
                     >
                       <span className="block text-base leading-none text-ink-muted">×</span>
                     </button>
@@ -2812,7 +2758,7 @@ export default function MapComponent({
                   <button
                     type="button"
                     onClick={() => setLegendOpenMobile(true)}
-                    className="surface-light flex min-h-11 items-center gap-1.5 px-3.5 py-2.5 border border-ink bg-paper text-xs font-semibold text-ink"
+                    className="surface-light flex min-h-11 items-center gap-1.5 px-3.5 py-2.5 rounded-lg border border-line-strong bg-paper text-xs font-semibold text-ink"
                   >
                     <span className="h-2.5 w-8" style={{ background: BBP_RAMP }} aria-hidden="true" />
                     {t('legend.title')}
@@ -2851,7 +2797,7 @@ export default function MapComponent({
                         type="button"
                         onClick={() => setLegendOpenMobile(false)}
                         aria-label={t('legend.collapse')}
-                        className="absolute -top-2 -right-2 z-10 flex h-11 w-11 items-center justify-center border border-ink bg-paper"
+                        className="absolute -top-2 -right-2 z-10 flex h-11 w-11 items-center justify-center rounded-lg border border-line-strong bg-paper"
                       >
                         <span className="block text-base leading-none text-gray-500">×</span>
                       </button>
@@ -2861,7 +2807,7 @@ export default function MapComponent({
                     <button
                       type="button"
                       onClick={() => setLegendOpenMobile(true)}
-                      className="surface-light flex min-h-11 items-center gap-1.5 px-3.5 py-2.5 border border-ink bg-paper text-xs font-semibold text-ink"
+                      className="surface-light flex min-h-11 items-center gap-1.5 px-3.5 py-2.5 rounded-lg border border-line-strong bg-paper text-xs font-semibold text-ink"
                     >
                       <span className="h-2.5 w-8 bg-gradient-to-r from-[#eff3ff] via-[#6baed6] to-[#08519c]" aria-hidden="true" />
                       {t('legend.title')}
@@ -2885,7 +2831,7 @@ export default function MapComponent({
         )}
 
         {!brazil && visualizationMode === 'clusters' && clusterLoading && isMounted && (
-          <div role="status" className="surface-light flex items-center gap-2 border border-line bg-paper-raised/95 px-3 py-2 text-xs text-ink shadow-md backdrop-blur-sm">
+          <div role="status" className="surface-light flex items-center gap-2 border border-line bg-paper px-3 py-2 text-xs text-ink shadow-md">
             <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> {t('clusters_loading')}
           </div>
         )}

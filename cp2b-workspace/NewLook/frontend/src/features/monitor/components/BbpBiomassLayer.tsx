@@ -346,10 +346,9 @@ export default function BbpBiomassLayer(props: BbpBiomassLayerProps) {
 
 /** Styles for the layer's callouts, grid labels and Leaflet bars; the host puts them on its map container. */
 export const BBP_LAYER_CLASS = [
-  '[&_.leaflet-bar]:rounded-none [&_.leaflet-bar]:border [&_.leaflet-bar]:border-ink [&_.leaflet-bar]:shadow-none',
-  '[&_.leaflet-bar_a]:rounded-none [&_.leaflet-bar_a]:text-ink',
-  '[&_.monitor-callout]:rounded-none [&_.monitor-callout]:border [&_.monitor-callout]:border-ink [&_.monitor-callout]:bg-paper [&_.monitor-callout]:px-1.5 [&_.monitor-callout]:py-0.5 [&_.monitor-callout]:text-xs [&_.monitor-callout]:text-ink [&_.monitor-callout]:shadow-none',
-  '[&_.monitor-callout-city]:font-mono',
+  '[&_.leaflet-bar]:overflow-hidden [&_.leaflet-bar]:rounded-lg [&_.leaflet-bar]:border [&_.leaflet-bar]:border-line',
+  '[&_.leaflet-bar_a]:text-ink',
+  '[&_.monitor-callout]:rounded-md [&_.monitor-callout]:border [&_.monitor-callout]:border-line [&_.monitor-callout]:bg-paper [&_.monitor-callout]:px-1.5 [&_.monitor-callout]:py-0.5 [&_.monitor-callout]:text-xs [&_.monitor-callout]:text-ink [&_.monitor-callout]:shadow-none',
   '[&_.monitor-grid-label]:font-mono [&_.monitor-grid-label]:text-[11px] [&_.monitor-grid-label]:text-ink-muted',
   '[&_.monitor-ocean-label]:text-center [&_.monitor-ocean-label]:text-[11px] [&_.monitor-ocean-label]:italic [&_.monitor-ocean-label]:text-ink-muted',
 ].join(' ')

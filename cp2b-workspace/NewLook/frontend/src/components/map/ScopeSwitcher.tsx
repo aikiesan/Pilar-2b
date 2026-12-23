@@ -8,7 +8,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { Check, ChevronDown, MapPin } from 'lucide-react';
+import { Check, ChevronDown, Crosshair } from 'lucide-react';
 import { getState, SCOPE_BRAZIL, type MapScope } from '@/data/brazilStates';
 import { useFormat } from '@/hooks/useFormat';
 
@@ -33,7 +33,7 @@ export default function ScopeSwitcher({ scope, onScopeChange, count, className =
   const state = brazil ? undefined : getState(scope) ?? getState('35');
   const scopes: readonly MapScope[] = brazilEnabled ? SCOPES_WITH_BRAZIL : PUBLIC_SCOPES;
   const optionLabel = (code: MapScope) =>
-    code === SCOPE_BRAZIL ? t('br_option') : code === '35' ? `⭐ ${t('sp_option')}` : `🧪 ${t('mg_option')}`;
+    code === SCOPE_BRAZIL ? t('br_option') : t(code === '35' ? 'sp_option' : 'mg_option');
 
   useEffect(() => {
     if (!open) return;
@@ -66,20 +66,19 @@ export default function ScopeSwitcher({ scope, onScopeChange, count, className =
         aria-haspopup="listbox"
         aria-expanded={open}
         title={brazilEnabled ? t('toggle_title_br') : t('toggle_title')}
-        className="flex min-h-[44px] items-center gap-1.5 px-3 py-2.5 border border-ink bg-paper text-sm font-semibold text-ink transition-colors duration-100 hover:bg-paper-sunken"
+        className="flex min-h-[44px] items-center gap-1.5 px-3 py-2.5 map-btn border border-line bg-paper text-sm font-semibold text-ink transition-colors duration-100 hover:bg-paper-sunken"
       >
-        <MapPin className="h-4 w-4 text-terra-800" />
+        <Crosshair className="h-4 w-4 shrink-0 text-terra-800" aria-hidden="true" />
+        <span className="font-normal text-ink-muted md:sr-only md:min-[1400px]:not-sr-only">{t('label')}</span>
         <span className="max-w-[9rem] truncate">
           {brazil ? t('br_name') : state?.nome ?? 'São Paulo' /* i18n-exempt: proper noun */}
         </span>
-        <span className="bg-terra-800/10 px-1.5 py-0.5 text-[10px] font-bold text-terra-800">
-          {brazil ? 'BR' : state?.sigla ?? 'SP'}{scope === '31' ? ' · BETA' : ''}
-        </span>
+        {scope === '31' && <span className="rounded bg-terra-800/10 px-1.5 py-0.5 text-xs text-terra-800">beta</span>}
         <ChevronDown className={`h-4 w-4 text-ink-muted transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {open && (
-        <div role="listbox" className="map-pop absolute left-0 top-full z-[1200] mt-1 w-64 border border-ink bg-paper p-1">
+        <div role="listbox" className="map-pop absolute left-0 top-full z-[1200] mt-1 w-64 border border-line bg-paper p-1">
           {scopes.map((code) => {
             const active = scope === code;
             return (
@@ -88,7 +87,7 @@ export default function ScopeSwitcher({ scope, onScopeChange, count, className =
                 role="option"
                 aria-selected={active}
                 onClick={() => pick(code)}
-                className={`flex min-h-11 w-full items-center justify-between px-3 py-2 text-sm transition-colors duration-100 ${
+                className={`flex min-h-11 w-full items-center justify-between rounded-md px-3 py-2 text-sm transition-colors duration-100 ${
                   active
                     ? 'bg-terra-800 text-white'
                     : 'text-ink hover:bg-paper-sunken'

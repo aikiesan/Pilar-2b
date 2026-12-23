@@ -83,13 +83,13 @@ export default function MapLegend({
 
   return (
     <div>
-      <div className="surface-light bg-paper-raised/95 backdrop-blur-sm map-card border border-t-[5px] border-ink border-t-terra-600 overflow-hidden w-40 md:w-48">
+      <div className="surface-light bg-paper map-card rounded-xl border border-line overflow-hidden w-40 md:w-48">
         {/* Header */}
-        <div className="flex items-center justify-between px-3 py-2.5 bg-gradient-to-r from-paper-sunken to-paper-raised border-b border-line">
+        <div className="flex items-center justify-between px-3 py-2.5 border-b border-line">
           {/* The ramp is the São Paulo ramp. Saying so in the legend header is
               the cheapest place to prevent the whole misreading — the reader is
               already looking here to decode the colours. */}
-          <span key={`${title}|${scenarioApplies ? scenario : ''}`} className={`text-[10px] font-semibold text-ink uppercase tracking-wide leading-tight ${swap}`}>
+          <span key={`${title}|${scenarioApplies ? scenario : ''}`} className={`text-xs font-semibold text-ink leading-tight ${swap}`}>
             {title}
             <span className="block text-[9px] font-bold text-terra-700 normal-case tracking-normal">
               {scopeLabel}{betaScope ? ' · BETA' : ''}
@@ -121,7 +121,7 @@ export default function MapLegend({
             CVD-safe palette instead of being locked to one blue ramp. */}
         {!isCollapsed && daltonic && (
           <div className="px-3 pt-2.5">
-            <span className="mb-1 block text-[9px] font-bold uppercase tracking-wide text-ink-muted">
+            <span className="mb-1 block text-[9px] font-bold text-ink-muted">
               {t('legend.cvd_palette')}
             </span>
             <div className="flex gap-1" role="radiogroup" aria-label={t('legend.cvd_palette_aria')}>

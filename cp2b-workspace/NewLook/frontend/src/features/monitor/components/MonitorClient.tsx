@@ -201,7 +201,7 @@ export default function MonitorClient() {
               onPickArea={code => update({ level: 'municipality', area: code })}
             />
           ) : (
-            <div className='border border-t-[3px] border-ink bg-paper p-4'>
+            <div className='rounded-xl border border-line bg-paper p-4'>
               <StateNote error={crops.error} loading={!crops.error} onRetry={() => crops.refetch()} />
             </div>
           )}
