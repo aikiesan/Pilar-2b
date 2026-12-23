@@ -127,7 +127,7 @@ export default function UnifiedHeader() {
 
   // The one filled control in the header, so visitors find where to sign in or ask for access.
   const loginButton = `bg-gradient-to-b from-terra-500 to-terra-600 font-semibold text-white hover:from-terra-600 hover:to-terra-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${
-    overHero ? 'focus-visible:ring-white focus-visible:ring-offset-transparent' : 'focus-visible:ring-terra-600'
+    overHero ? 'focus-visible:ring-white focus-visible:ring-offset-transparent' : 'focus-visible:ring-terra-600 focus-visible:ring-offset-paper dark:focus-visible:ring-terra-400'
   }`
 
   const mobileRow = (active: boolean) =>
@@ -176,11 +176,11 @@ export default function UnifiedHeader() {
             : 'border-line bg-paper-raised/95 backdrop-blur-sm'
         }`}
       >
-        <nav className="max-w-full mx-auto px-4 sm:px-6 lg:px-8" aria-label={tWay('main_nav')}>
+        <nav className="max-w-full mx-auto px-3 sm:px-6 lg:px-8" aria-label={tWay('main_nav')}>
           <div className="flex items-center justify-between h-header gap-2 sm:gap-4">
             {/* Logo: the CP2b mark leads to the CP2b site; the PILAR-2b name to
                 this platform's home. */}
-            <div className="flex flex-shrink-0 items-center gap-2 sm:gap-3">
+            <div className="flex flex-shrink-0 items-center gap-1.5 sm:gap-3">
               {/* Official CP2b logo: positive on the light header, negative on
                   the dark one (manual 1.7), never recoloured. */}
               <a
@@ -313,7 +313,7 @@ export default function UnifiedHeader() {
                     )}
                   </div>
                 ) : (
-                  <Link href="/login" rel="nofollow" onClick={goToLogin} className={`ml-1 inline-flex h-8 items-center whitespace-nowrap xl:ml-2 [@media(pointer:coarse)]:h-11 rounded-md px-4 text-sm ${loginButton}`}>
+                  <Link href="/login" rel="nofollow" onClick={goToLogin} className={`inline-flex h-8 items-center whitespace-nowrap rounded-md px-3 text-sm sm:ml-1 sm:px-4 xl:ml-2 [@media(pointer:coarse)]:h-11 ${loginButton}`}>
                     {t('auth.login')}
                   </Link>
                 )}
@@ -340,7 +340,7 @@ export default function UnifiedHeader() {
             <div
               id="mobile-menu"
               /* Phones: it ends above the bottom bar (the site's, or the map's own). */
-              className="xl:hidden relative z-50 -mx-4 max-h-[calc(100dvh-var(--header-height)-3.5rem)] overflow-y-auto border-t border-line bg-paper-raised sm:-mx-6 md:max-h-[calc(100dvh-var(--header-height))] lg:-mx-8"
+              className="xl:hidden relative z-50 -mx-3 max-h-[calc(100dvh-var(--header-height)-3.5rem-env(safe-area-inset-bottom))] overflow-y-auto border-t border-line bg-paper-raised sm:-mx-6 md:max-h-[calc(100dvh-var(--header-height))] lg:-mx-8"
             >
               <div className="px-4 py-3">
                 <Link href="/map" className="btn-primary w-full min-h-[44px]" onClick={() => setMobileMenuOpen(false)}>
