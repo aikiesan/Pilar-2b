@@ -72,7 +72,7 @@ describe('datasetNode', () => {
     expect(d['@id']).toBe('https://example.org/x#dataset')
     expect(d.name).toBe('Potencial de biogás de Itaberá (SP)')
     expect(d.license).toBe(DATASET_LICENSE)
-    expect(DATASET_LICENSE).toBe('https://creativecommons.org/licenses/by/4.0/')
+    expect(DATASET_LICENSE).toBe('https://creativecommons.org/licenses/by-nc/4.0/')
     // The DOI is a landing page, not a file: it identifies the dataset, it is no DataDownload.
     expect(d.identifier).toBe(DATASET_DOI_URL)
     expect(d.sameAs).toBe(DATASET_DOI_URL)

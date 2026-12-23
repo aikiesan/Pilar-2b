@@ -158,10 +158,10 @@ class GeospatialClient {
     return response.json();
   }
 
-  /** Every site Truck reach has routes for (public points). */
+  /** Every site Truck reach has routes for (signed-in only). */
   async getTruckSites(): Promise<TruckSitesResponse> {
     const url = `${this.baseUrl}/api/v1/truck-reach/sites`;
-    const response = await fetch(url, { headers: { 'Content-Type': 'application/json' } });
+    const response = await authenticatedFetch(url);
     if (!response.ok) throw new Error(`truck sites: HTTP ${response.status}`);
     return response.json();
   }

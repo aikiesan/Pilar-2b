@@ -56,8 +56,7 @@ function installFetchMock() {
   return fn
 }
 
-const createWrapper = () => {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+const createWrapper = (queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })) => {
   function Wrapper({ children }: { children: React.ReactNode }) {
     return (
       <QueryClientProvider client={queryClient}>
@@ -129,5 +128,21 @@ describe('AuthContext (real)', () => {
     expect(localStorage.getItem(TOKEN_STORAGE_KEY)).toBeNull()
     expect(result.current.user).toBeNull()
     expect(result.current.isAuthenticated).toBe(false)
+  })
+
+  it('drops what was fetched for the account when another tab signs out', async () => {
+    localStorage.setItem(TOKEN_STORAGE_KEY, 'existing.jwt')
+    const queryClient = new QueryClient()
+    const { result } = renderHook(() => useAuth(), { wrapper: createWrapper(queryClient) })
+    await waitFor(() => expect(result.current.user?.role).toBe('interno'))
+    queryClient.setQueryData(['truck-sites'], { sites: ['x'] })
+
+    act(() => { window.dispatchEvent(new StorageEvent('storage', { key: 'unrelated-key' })) })
+    expect(queryClient.getQueryData(['truck-sites'])).toBeDefined()
+
+    localStorage.removeItem(TOKEN_STORAGE_KEY)
+    act(() => { window.dispatchEvent(new StorageEvent('storage', { key: TOKEN_STORAGE_KEY })) })
+    await waitFor(() => expect(result.current.user).toBeNull())
+    expect(queryClient.getQueryData(['truck-sites'])).toBeUndefined()
   })
 })

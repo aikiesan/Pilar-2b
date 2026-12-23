@@ -1,7 +1,7 @@
 """Truck reach: the stored routes, their endpoints, the build and the loader.
 
-/truck-reach/sites is public; /truck-reach/{site_id} is signed-in only, 404 for
-an unknown site, and private in the browser. The build routes town -> site on
+Both endpoints need an approved account at level 1 or above and are never kept
+by a browser; an unknown site is a 404. The build routes town -> site on
 the transposed graph and site -> pipeline on the forward one, so a one-way
 road counts only in its own direction.
 """
@@ -124,7 +124,7 @@ def _patch(monkeypatch, loaded=True):
     monkeypatch.setattr(truck_reach, "get_db", fake_db)
 
 
-def _user(role):
+def _user(role, clearance=1):
     from app.models.auth import UserProfile
 
     return UserProfile(
@@ -132,6 +132,7 @@ def _user(role):
         email=f"{role}@example.com",
         full_name=role,
         role=role,
+        clearance=clearance,
         created_at=datetime(2025, 1, 1, tzinfo=timezone.utc),
         updated_at=datetime(2025, 1, 1, tzinfo=timezone.utc),
     )
@@ -149,9 +150,9 @@ def signed_in(test_app):
 URL = "/api/v1/truck-reach"
 
 
-def test_sites_are_public(client, monkeypatch):
+def test_the_site_list_for_a_session(signed_in, monkeypatch):
     _patch(monkeypatch)
-    res = client.get(f"{URL}/sites")
+    res = signed_in.get(f"{URL}/sites")
     assert res.status_code == 200
     body = res.json()
     assert body["available"] is True
@@ -159,22 +160,39 @@ def test_sites_are_public(client, monkeypatch):
     assert body["sites"] == [
         {k: SITE[k] for k in SITE if k != "snap_m"},
     ]
+    assert not response_cache._CACHE
 
 
-def test_a_site_needs_a_session(client, monkeypatch):
-    _patch(monkeypatch)
-    assert client.get(f"{URL}/ITB_SP_0005").status_code in (401, 403)
-    res = client.get(f"{URL}/ITB_SP_0005", headers={"Authorization": "Bearer nope"})
-    assert res.status_code in (401, 403)
-
-
-def test_a_site_refuses_a_visitante(test_app, monkeypatch):
+@pytest.mark.parametrize("path", ["sites", "ITB_SP_0005", "ITB_SP_9999"])
+def test_no_browser_or_proxy_keeps_an_answer(monkeypatch, path):
+    # Shared computers: nothing may be left on disk after a sign-out.
+    from app.main import app
     from app.middleware.auth import get_current_user
 
     _patch(monkeypatch)
-    test_app.dependency_overrides[get_current_user] = lambda: _user("visitante")
+    monkeypatch.setitem(app.dependency_overrides, get_current_user, lambda: _user("autenticado"))
+    res = TestClient(app).get(f"{URL}/{path}")
+    assert res.headers["cache-control"] == "private, no-store"
+
+
+@pytest.mark.parametrize("path", ["sites", "ITB_SP_0005"])
+def test_nothing_without_a_session(client, monkeypatch, path):
+    _patch(monkeypatch)
+    for headers in ({}, {"Authorization": "Bearer nope"}):
+        res = client.get(f"{URL}/{path}", headers=headers)
+        assert res.status_code in (401, 403)
+        assert SITE["name"] not in res.text
+
+
+@pytest.mark.parametrize("path", ["sites", "ITB_SP_0005"])
+@pytest.mark.parametrize("user", [("visitante", 1), ("autenticado", 0)])
+def test_nothing_below_a_registered_account(test_app, monkeypatch, path, user):
+    from app.middleware.auth import get_current_user
+
+    _patch(monkeypatch)
+    test_app.dependency_overrides[get_current_user] = lambda: _user(*user)
     try:
-        assert TestClient(test_app).get(f"{URL}/ITB_SP_0005").status_code == 403
+        assert TestClient(test_app).get(f"{URL}/{path}").status_code == 403
     finally:
         test_app.dependency_overrides.clear()
 
@@ -196,19 +214,7 @@ def test_one_site_in_full(signed_in, monkeypatch):
     assert body["pipeline"] == PIPELINE
     assert body["caps"]["motorway"] == 80
     assert body["town_limit_min"] == 90.0
-    # Behind a login: the browser may keep it, a shared proxy must not, and
-    # it never takes a slot in the shared in-process cache.
-    assert res.headers["cache-control"].startswith("private")
-    assert res.headers["vary"] == "Authorization"
     assert not response_cache._CACHE
-    again = signed_in.get(f"{URL}/ITB_SP_0005", headers={"If-None-Match": res.headers["etag"]})
-    assert again.status_code == 304
-    # A list, or a weak tag, still matches; a longer tag that contains it does not.
-    etag = res.headers["etag"]
-    listed = signed_in.get(f"{URL}/ITB_SP_0005", headers={"If-None-Match": f'"x", W/{etag}'})
-    assert listed.status_code == 304
-    longer = signed_in.get(f"{URL}/ITB_SP_0005", headers={"If-None-Match": etag[:-1] + 'x"'})
-    assert longer.status_code == 200
 
 
 def test_unknown_and_malformed_sites(signed_in, monkeypatch):
@@ -222,7 +228,6 @@ def test_not_available_before_loading(signed_in, monkeypatch):
     for path in ("sites", "ITB_SP_0005"):
         res = signed_in.get(f"{URL}/{path}")
         assert res.json() == {"available": False}
-        assert res.headers["cache-control"] == "no-store"
     assert not response_cache._CACHE
 
 

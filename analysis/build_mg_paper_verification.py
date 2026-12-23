@@ -1184,7 +1184,7 @@ The following table indexes all authoritative primary datasets, intermediate mod
 | `analysis/paper_verification/PILAR2b_MG_paper_verification.xlsx` | 7 sheets | Consolidated multi-tab workbook with formulas | `{calculate_sha256(VERIF_DIR / 'PILAR2b_MG_paper_verification.xlsx')}` |
 
 ---
-*PILAR-2b Analytical Engine — Verified under GNU GPL 3.0 (Code) / CC BY 4.0 (Data).*
+*PILAR-2b Analytical Engine — Verified under GNU GPL 3.0 (Code) / CC BY-NC 4.0 (Data).*
 """
 
     output_path.write_text(md_content, encoding="utf-8")
