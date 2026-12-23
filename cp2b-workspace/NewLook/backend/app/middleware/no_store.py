@@ -1,9 +1,9 @@
 """Cache-Control: private, no-store on every response that depends on who asks.
 
-Analyses (and the admin routes that decide who sees them) answer differently
-per person, so no shared proxy or browser may keep a copy. Setting the header
-here, not only in the handlers, covers the paths no handler reaches: 401, 403,
-404, 422, 429, redirects and unhandled errors.
+Analyses (and the admin routes that decide who sees them) and Truck reach
+answer differently per person, so no shared proxy or browser may keep a copy.
+Setting the header here, not only in the handlers, covers the paths no handler
+reaches: 401, 403, 404, 422, 429, redirects and unhandled errors.
 """
 
 import logging
@@ -15,7 +15,7 @@ from fastapi.responses import JSONResponse
 log = logging.getLogger(__name__)
 
 NO_STORE = "private, no-store"
-_PREFIXES = ("/api/v1/analyses", "/api/v1/admin/analyses")
+_PREFIXES = ("/api/v1/analyses", "/api/v1/admin/analyses", "/api/v1/truck-reach")
 _CLEARANCE = re.compile(r"/api/v1/auth/users/[^/]+/clearance/?")
 
 
