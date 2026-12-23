@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse
 
 from app.core.database import get_db, table_exists
 from app.core.log_sanitizer import log_safe
-from app.core.response_cache import cached_json_response
+from app.core.response_cache import cached_json_response, warm_cache
 from app.middleware.auth import optional_auth, require_authenticated
 from app.models.auth import UserProfile
 from app.services.biomass_availability import derive_biomass_with_coverage, raw_value
@@ -409,7 +409,7 @@ def _geojson_select_sql(
                 FROM municipalities m{join}
                 WHERE m.geometry IS NOT NULL
                   AND LEFT(m.ibge_code::text, 2) = ANY(%s)
-                ORDER BY m.total_biogas_m3_year DESC NULLS LAST
+                ORDER BY m.total_biogas_m3_year DESC NULLS LAST, m.ibge_code
                 {limit_clause}
                 """
 
@@ -689,8 +689,32 @@ def _build_municipalities_geojson(limit: Optional[int], detail: str, fields: str
     }
 
 
+# How long an expired map payload is still served while a thread rebuilds it.
+_MAP_GEOJSON_STALE_S = 24 * 3600
+
+
+def _map_geojson_key(limit: Optional[int], detail: str, fields: str) -> str:
+    """Every parameter that changes the body is in the key."""
+    enabled_ufs = ",".join(_MAP_ENABLED_UF_PREFIXES)
+    return (
+        f"municipalities:geojson:ufs={enabled_ufs}:limit={limit}:"
+        f"detail={detail}:fields={fields}"
+    )
+
+
+def warm_map_geojson() -> None:
+    """Build what /map asks for first, so no visitor waits for it after a restart."""
+    try:
+        warm_cache(
+            _map_geojson_key(None, "map", "map"),
+            lambda: _build_municipalities_geojson(None, "map", "map"),
+        )
+    except Exception:
+        logger.exception("could not warm the map geojson; the first visit will build it")
+
+
 @router.get("/geojson")
-async def get_municipalities_geojson(
+def get_municipalities_geojson(
     request: Request,
     limit: Optional[int] = Query(
         default=None,
@@ -730,15 +754,11 @@ async def get_municipalities_geojson(
     pedidos diferentes compartilharem bytes — o modo silencioso de um cache
     errar, e a razão de a chave ser montada aqui e não dentro do cache.
     """
-    enabled_ufs = ",".join(_MAP_ENABLED_UF_PREFIXES)
-    key = (
-        f"municipalities:geojson:ufs={enabled_ufs}:limit={limit}:"
-        f"detail={detail}:fields={fields}"
-    )
     return cached_json_response(
         request,
-        key,
+        _map_geojson_key(limit, detail, fields),
         lambda: _build_municipalities_geojson(limit, detail, fields),
+        stale_ttl=_MAP_GEOJSON_STALE_S,
     )
 
 
