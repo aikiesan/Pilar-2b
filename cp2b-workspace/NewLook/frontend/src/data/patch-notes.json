@@ -2,6 +2,37 @@
   "_comment": "Patch notes, newest first. Each entry carries its own pt-BR and en text, deliberately OUTSIDE messages/*.json: the catalogs are gated by check-i18n-parity.mjs, and threading one release note through two catalogs per deploy makes writing a note a chore nobody does. scripts/check-patch-notes.mjs enforces that both locales are present here instead. `date` is ISO 8601 WITH offset -- it is rendered in the reader's locale, so a bare date would drift a day across timezones. `kind` must be one of: added, changed, fixed, security, data.",
   "entries": [
     {
+      "version": "3.9.0",
+      "date": "2026-12-26T12:00:00-03:00",
+      "title": {
+        "pt-BR": "Ferramentas no mapa e uma página para cada lugar",
+        "en": "Tools on the map and a page for each place"
+      },
+      "changes": [
+        {
+          "kind": "added",
+          "text": {
+            "pt-BR": "O mapa ganhou ferramentas para comparar dois municípios, juntar resíduos em volta de um ponto, achar municípios parecidos e ver até onde um caminhão chega.",
+            "en": "The map has new tools to compare two municipalities, gather residues around a point, find similar municipalities and see how far a truck can reach."
+          }
+        },
+        {
+          "kind": "changed",
+          "text": {
+            "pt-BR": "A página de cada município foi refeita, e há uma lista de todos os municípios e páginas por região.",
+            "en": "Each municipality's page was rebuilt, with a list of all municipalities and pages by region."
+          }
+        },
+        {
+          "kind": "changed",
+          "text": {
+            "pt-BR": "A partir desta, o número da versão é o mesmo nas novidades, na citação e no GitHub. As versões 3.2.0 a 3.8.5 abaixo são anteriores à 3.1.0 publicada no GitHub em novembro de 2026.",
+            "en": "From this one on, the version number is the same in the news, the citation and GitHub. Versions 3.2.0 to 3.8.5 below are older than the 3.1.0 published on GitHub in November 2026."
+          }
+        }
+      ]
+    },
+    {
       "version": "3.8.5",
       "date": "2026-10-21T12:00:00-03:00",
       "title": {
