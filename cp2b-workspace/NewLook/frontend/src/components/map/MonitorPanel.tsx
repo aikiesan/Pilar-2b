@@ -15,12 +15,13 @@ import { useTranslations } from 'next-intl';
 import { Beef, Building2, ChevronLeft, ChevronRight, Fish, Trees, Wheat, type LucideIcon } from 'lucide-react';
 import { isRegion } from '@/data/brazilStates';
 import { useEmptyFeedstocks } from '@/features/monitor/api/queries';
-import type { MapLevel, Metric } from '@/features/monitor/api/types';
+import type { MapLevel, MapSource, Metric } from '@/features/monitor/api/types';
 import { cropKey } from '@/features/monitor/lib/keys';
 import { FEEDSTOCK_GROUPS, feedstockGroup, feedstockUnit, isFeedstock, type FeedstockGroup, type FeedstockVariable } from '@/lib/feedstock';
 import { ChoiceButtons, InfoNote, RadioRows, RowButton, Section, SwitchRow, type Choice, type Hue } from './panelParts';
 import MonitorTotal from './MonitorTotal';
-import { WHY_OFF } from './MonitorControls';
+import { AREA_SOURCES, WHY_OFF } from './MonitorControls';
+import MonitorLink from './MonitorLink';
 import { PANEL_LINK } from './PotentialPanel';
 import type { CropPick } from './useCropMap';
 import type { FeedstockOff, FeedstockPick } from './useFeedstockView';
@@ -53,6 +54,8 @@ export interface MonitorPanelProps {
   preliminaryYears: number[];
   /** The satellite counts the picked crop's area. */
   hasSatellite: boolean;
+  /** The same view on the Monitor's own page; none for what that page does not have. */
+  monitorHref?: string;
   loading?: boolean;
   onChange: (patch: Partial<CropPick>) => void;
   feed: {
@@ -104,7 +107,7 @@ function YearRow({ years, value, preliminary, onChange }: { years: number[]; val
 }
 
 export default function MonitorPanel({
-  uf, place, crops, missingCrops, pick, years, preliminaryYears, hasSatellite, loading = false, onChange, feed,
+  uf, place, crops, missingCrops, pick, years, preliminaryYears, hasSatellite, monitorHref, loading = false, onChange, feed,
   level, prelim, empty = false, onBack, notice, time,
 }: MonitorPanelProps) {
   const t = useTranslations('Map.monitor_bar');
@@ -246,18 +249,30 @@ export default function MonitorPanel({
               </div>
             )}
             {hasSatellite && !variable && (
-              <SwitchRow label={tp('satellite')} on={pick.satellite} onToggle={() => onChange({ satellite: !pick.satellite })}>
-                <InfoNote title={tp('satellite_title')} label={tp('about', { name: tp('satellite') })}>
-                  <p>{tp('satellite_normal')}</p>
-                  <p>{tp('satellite_seen')}</p>
-                  <p className="text-ink-muted">{tp('satellite_differ')}</p>
-                </InfoNote>
-              </SwitchRow>
+              <div>
+                <div className="flex min-h-7 items-center justify-between text-ink-muted">
+                  <span aria-hidden="true">{tp('area_from')}</span>
+                  <InfoNote title={tp('satellite_title')} label={tp('about', { name: tp('area_from') })}>
+                    <p>{tp('satellite_normal')}</p>
+                    <p>{tp('satellite_seen')}</p>
+                    <p>{tp('satellite_ratio')}</p>
+                    <p className="text-ink-muted">{tp('satellite_differ')}</p>
+                  </InfoNote>
+                </div>
+                <ChoiceButtons<MapSource>
+                  look="joined"
+                  label={tp('area_from')}
+                  value={pick.source}
+                  onChange={(source) => onChange({ source })}
+                  options={AREA_SOURCES.map((s) => ({ value: s, label: tp(`area_sources.${s}`) }))}
+                />
+              </div>
             )}
             {prelim && !variable && preliminaryYears.length > 0 && (
               <SwitchRow label={tm('controls.prelim', { years: preliminaryYears.join(', ') })} on={prelim.on} onToggle={prelim.onToggle} />
             )}
             {empty && !changing && <p role="status" className="text-ink-muted">{tp('empty_view', { place })}</p>}
+            {monitorHref && <MonitorLink href={monitorHref} />}
             {onBack && <button type="button" onClick={onBack} className={PANEL_LINK}>{tp('back_to_potential')}</button>}
           </div>
         </Section>

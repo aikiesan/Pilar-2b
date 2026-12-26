@@ -7,6 +7,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import BiomassMonitorBar, { type BiomassMonitorBarProps } from './BiomassMonitorBar';
 
 jest.mock('next-intl', () => jest.requireActual('@/test/mocks/next-intl-real'));
+jest.mock('@/navigation', () => ({ Link: ({ children, ...props }: React.ComponentProps<'a'>) => <a {...props}>{children}</a> }));
 
 const mockSetPalette = jest.fn();
 jest.mock('@/hooks/useMapPalette', () => ({ useMapPalette: () => ['ylgnbu', mockSetPalette] }));
@@ -21,7 +22,7 @@ function renderBar(props: Partial<BiomassMonitorBarProps> = {}) {
   render(
     <BiomassMonitorBar
       crops={crops}
-      pick={{ crop: null, qty: 'area', year: null, satellite: false }}
+      pick={{ crop: null, qty: 'area', year: null, source: 'pam' }}
       years={[]}
       preliminaryYears={[]}
       allowNone
@@ -33,6 +34,15 @@ function renderBar(props: Partial<BiomassMonitorBarProps> = {}) {
 }
 
 describe('BiomassMonitorBar', () => {
+  it('offers the source of the area and the way to the Monitor page, where the crop has them', () => {
+    const { onChange } = renderBar({ pick: { crop: 'sugarcane', qty: 'area', year: 2024, source: 'ratio' }, years: [2024], hasSatellite: true, monitorHref: '/monitor?crop=sugarcane' });
+    fireEvent.click(screen.getByRole('button', { name: /Monitor/ }));
+    expect(screen.getByText('MapBiomas e PAM (IBGE)')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Satélite'));
+    expect(onChange).toHaveBeenCalledWith({ source: 'mapbiomas' });
+    expect(screen.getByRole('link', { name: 'Abrir no Monitor de Biomassa' })).toHaveAttribute('href', '/monitor?crop=sugarcane');
+  });
+
   it('is one pill named Biomass Monitor while no crop is painted', () => {
     renderBar();
     expect(screen.getByRole('button', { name: 'Biomass Monitor' })).toBeInTheDocument();
@@ -61,7 +71,7 @@ describe('BiomassMonitorBar', () => {
   });
 
   it('keeps the tool\'s name on the pill, with the painted view in its title, and clears it with ×', () => {
-    const { onClear } = renderBar({ pick: { crop: 'sugarcane', qty: 'area', year: 2024, satellite: false }, years: [2023, 2024] });
+    const { onClear } = renderBar({ pick: { crop: 'sugarcane', qty: 'area', year: 2024, source: 'pam' }, years: [2023, 2024] });
     const pill = screen.getByRole('button', { name: 'Biomass Monitor' });
     expect(pill).toHaveTextContent(/^Biomass Monitor$/);
     expect(pill).toHaveAttribute('title', 'Cana-de-açúcar · Área · 2024');
@@ -70,7 +80,7 @@ describe('BiomassMonitorBar', () => {
   });
 
   it('offers no "nenhuma" and no × in Brasil, which always paints a crop', () => {
-    renderBar({ allowNone: false, pick: { crop: 'sugarcane', qty: 'area', year: 2024, satellite: false }, years: [2024] });
+    renderBar({ allowNone: false, pick: { crop: 'sugarcane', qty: 'area', year: 2024, source: 'pam' }, years: [2024] });
     expect(screen.queryByRole('button', { name: 'Voltar ao mapa de biogás' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Biomass Monitor' }));
     const crop = screen.getByLabelText('Cultura');
@@ -96,7 +106,7 @@ describe('BiomassMonitorBar', () => {
   });
 
   it('disables Resíduo for a crop without residue', () => {
-    renderBar({ pick: { crop: 'sugarcane', qty: 'area', year: 2024, satellite: false }, years: [2024] });
+    renderBar({ pick: { crop: 'sugarcane', qty: 'area', year: 2024, source: 'pam' }, years: [2024] });
     fireEvent.click(screen.getByRole('button', { name: 'Biomass Monitor' }));
     // The Monitor's Segmented: a pressed-button group; a disabled option is aria-disabled.
     expect(screen.getByRole('button', { name: /Resíduo/ })).toHaveAttribute('aria-disabled', 'true');
@@ -118,7 +128,7 @@ describe('BiomassMonitorBar', () => {
     const onChangeMode = jest.fn();
     const info = { total: { value: 5_400_000, since: -0.022, sinceYear: 2014, share: 0.538, reported: null }, unit: 'hectares', year: 2024, bars: [], span: [2014, 2024], loading: false };
     const time = { info, change: false, onChangeMode } as unknown as BiomassMonitorBarProps['time'];
-    const props = { pick: { crop: 'sugarcane', qty: 'area' as const, year: 2024, satellite: false }, years: [2023, 2024] };
+    const props = { pick: { crop: 'sugarcane', qty: 'area' as const, year: 2024, source: 'pam' }, years: [2023, 2024] };
     renderBar({ ...props, time });
     fireEvent.click(screen.getByRole('button', { name: 'Biomass Monitor' }));
     expect(screen.getByTestId('monitor-total')).toHaveTextContent('desde 2014');
@@ -128,7 +138,7 @@ describe('BiomassMonitorBar', () => {
 
   it.each([[true, 1], [false, 0]])('says when the years may only reflect who answered: %s', (partial, times) => {
     const time = { info: { total: null, year: 2022, unit: 'mil_m3', span: null, partial }, change: false, onChangeMode: jest.fn() } as unknown as BiomassMonitorBarProps['time'];
-    renderBar({ pick: { crop: 'sugarcane', qty: 'area', year: 2024, satellite: false }, years: [2023, 2024], time });
+    renderBar({ pick: { crop: 'sugarcane', qty: 'area', year: 2024, source: 'pam' }, years: [2023, 2024], time });
     fireEvent.click(screen.getByRole('button', { name: 'Biomass Monitor' }));
     expect(screen.queryAllByText('Pode refletir só quais cidades informaram.')).toHaveLength(times as number);
   });

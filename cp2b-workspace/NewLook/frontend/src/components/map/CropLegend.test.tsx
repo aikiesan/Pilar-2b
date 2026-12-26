@@ -4,6 +4,7 @@
  */
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { MapResponse } from '@/features/monitor/api/types';
+import { CLASS_COLOR } from '@/features/monitor/lib/classes';
 import { NO_DATA_FILL, ZERO_FILL } from '@/lib/mapMetrics';
 import CropLegend from './CropLegend';
 
@@ -45,6 +46,16 @@ describe('CropLegend', () => {
     expect(rows.map(swatch)).toEqual(['#c3', NO_DATA_FILL]);
     expect(rows[0]).toHaveTextContent('com valor');
     expect(screen.getByText('Poucos municípios para dividir em faixas.')).toBeInTheDocument();
+  });
+
+  it('keys a ratio on its own two-way colours, lowest first, with what 1 means', () => {
+    render(<CropLegend map={{ unit: '1', values: { a: 0.9, b: null }, breaks: [0.5, 0.8, 1.25, 2] }} colors={colors} title="t" scopeLabel="Brasil" />);
+    const rows = screen.getAllByRole('listitem');
+    expect(rows.map(swatch)).toEqual([CLASS_COLOR.d1, CLASS_COLOR.d2, CLASS_COLOR.d3, CLASS_COLOR.d4, CLASS_COLOR.d5, NO_DATA_FILL]);
+    expect(rows[0]).toHaveTextContent('abaixo de 0,5');
+    expect(rows[2]).toHaveTextContent('0,8 a 1,25');
+    expect(rows[5]).toHaveTextContent('sem razão');
+    expect(screen.getByText('Abaixo de 1, o satélite contou menos área que o IBGE.')).toBeInTheDocument();
   });
 
   it('folds like MapLegend', () => {

@@ -49,9 +49,9 @@ export function polygonStyle(
     display: Display
     hidden: ReadonlySet<ClassKey>
     /**
-     * The fill of a magnitude unit, from the host: /map paints the Monitor with
-     * São Paulo's colours (lib/cropClasses) instead of this file's palette. The
-     * edges, dots, hidden classes and the ratio map keep this file's rules.
+     * The fill of a unit, from the host: /map paints the Monitor with São Paulo's
+     * colours (lib/cropClasses) instead of this file's palette. The edges, dots
+     * and hidden classes keep this file's rules.
      */
     fillFor?: (code: string) => string
     /** How strongly the colours cover the basemap (0-1); absent, they are solid, as on the Monitor's own page. */
@@ -69,9 +69,10 @@ export function polygonStyle(
   if (cls === null) return { fillColor: CLASS_COLOR.novalue, fillOpacity, ...UNIT_EDGE, weight: thin }
   if (hidden.has(cls)) return { fillColor: PAPER, fillOpacity: opacity, color: QUIET_EDGE, weight: thin, opacity: 1 }
   if (values?.unit === '1') {
+    const blank = fillFor?.(code) ?? CLASS_COLOR.blank
     return cls === 'blank'
-      ? { fillColor: CLASS_COLOR.blank, fillOpacity, color: CLASS_COLOR.blank, weight: thin, opacity: 1 }
-      : { fillColor: CLASS_COLOR[cls], fillOpacity, color: DRAWN_EDGE, weight: thin + 0.2, opacity: 1 }
+      ? { fillColor: blank, fillOpacity, color: blank, weight: thin, opacity: 1 }
+      : { fillColor: fillFor?.(code) ?? CLASS_COLOR[cls], fillOpacity, color: DRAWN_EDGE, weight: thin + 0.2, opacity: 1 }
   }
   return { fillColor: CLASS_COLOR[cls], fillOpacity, ...UNIT_EDGE, weight: thin }
 }
