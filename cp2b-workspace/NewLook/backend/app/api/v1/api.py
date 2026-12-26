@@ -23,6 +23,7 @@ from app.api.v1.endpoints import (
     monitor_feedstock,
     municipalities,
     newsletter,
+    ogc,
     proximity,
     residuos,
     scientific,
@@ -137,3 +138,6 @@ api_router.include_router(
 api_router.include_router(
     calculator.router, prefix="/calculator", tags=["calculator", "leads", "viability"]
 )
+
+# OGC API - Features: the Monitor's municipal areas for GIS software
+api_router.include_router(ogc.router, prefix="/ogc", tags=["ogc"])
