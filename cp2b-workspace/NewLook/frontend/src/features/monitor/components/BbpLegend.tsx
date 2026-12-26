@@ -96,7 +96,7 @@ export default function BbpLegend({
               ))}
             </ul>
             {hidden.size > 0 && (
-              <button type='button' onClick={onShowAll} className='min-h-6 text-[11px] text-terra-600 underline underline-offset-2 dark:text-terra-300 focus-ring'>
+              <button type='button' onClick={onShowAll} className='min-h-6 text-[11px] text-terra-600 underline underline-offset-2 focus-ring'>
                 {t('legend.show_all')}
               </button>
             )}
