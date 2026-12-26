@@ -4,14 +4,17 @@
  * How many places each map layer has in the scope, for the Camadas list. The
  * country's counts come from the layer index; a state's are the points the map
  * would draw there, asked with the map's own request, so turning the layer on
- * needs no second one. The index also says which layers have nothing loaded.
+ * needs no second one; a region's are its states' points in the country's layer. The index also says which layers have nothing loaded.
  * Until an answer arrives, or if it fails, there is simply no count.
  */
 import { useQueries, useQuery } from '@tanstack/react-query';
+import { isRegion, statesOf } from '@/data/brazilStates';
+import { placeFeatures } from '@/lib/placeFeatures';
 import { infrastructureLayerQuery } from '@/hooks/useGeospatialData';
 import { NATIONAL_INFRA_LAYERS, SCOPED_LAYER_IDS } from '@/lib/mapLayers';
 
-export type LayerScope = 'BR' | 'SP' | 'MG';
+/** 'BR', a state's letters ("PR") or a region's id ("sul"). */
+export type LayerScope = string;
 type LayerIndex = { layers: { layer_id: string; features: number }[] };
 
 async function fetchIndex(): Promise<LayerIndex> {
@@ -25,7 +28,8 @@ export function useLayerCounts(scope: LayerScope, ids: readonly string[], on = t
   const index = useQuery({ queryKey: ['infrastructure', 'index'], queryFn: fetchIndex, staleTime: 1000 * 60 * 10, retry: 1, enabled: on });
   const loaded = Array.isArray(index.data?.layers) ? new Map(index.data.layers.map((l) => [l.layer_id, l.features])) : null;
   const counted = scope === 'BR' || !on ? [] : ids.filter((id) => SCOPED_LAYER_IDS.has(id) && loaded?.has(id));
-  const inState = useQueries({ queries: counted.map((id) => infrastructureLayerQuery(id, scope)) });
+  const region = isRegion(scope) ? statesOf(scope).map((s) => s.sigla) : null;
+  const inPlace = useQueries({ queries: counted.map((id) => infrastructureLayerQuery(id, region ? undefined : scope)) });
 
   const counts: Record<string, number> = {};
   if (scope === 'BR') {
@@ -35,8 +39,8 @@ export function useLayerCounts(scope: LayerScope, ids: readonly string[], on = t
     }
   } else {
     counted.forEach((id, i) => {
-      const features = inState[i].data?.features;
-      if (Array.isArray(features)) counts[id] = features.length;
+      const data = inPlace[i].data;
+      if (Array.isArray(data?.features)) counts[id] = (region ? placeFeatures(data, region) : data).features.length;
     });
   }
   const missing = new Set<string>(loaded ? NATIONAL_INFRA_LAYERS.map((l) => l.id).filter((id) => !loaded.get(id)) : []);

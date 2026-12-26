@@ -11,6 +11,8 @@ import type { ApiErrorBody } from './types'
 export type Route =
   | 'releases'
   | 'crops'
+  /** The crops of one state or region: the years each has a value in, and its latest area. */
+  | 'place-crops'
   | 'areas'
   | 'timeseries'
   | 'coverage'
@@ -19,7 +21,7 @@ export type Route =
   | 'map'
   /** Outside bbp: PPM herds and aquaculture, SNIS urban waste (PR #84). No release. */
   | 'feedstock-map'
-  /** The same variables over their years, for a municipality, a state or Brazil. */
+  /** The same variables over their years, for a municipality, a state, a region or Brazil. */
   | 'feedstock-timeseries'
 
 export type Params = Record<string, string | number | undefined | null>

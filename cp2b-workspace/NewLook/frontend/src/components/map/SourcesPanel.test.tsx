@@ -33,11 +33,26 @@ describe('SourcesPanel', () => {
     expect(list('No mapa agora').getAllByRole('button').map((b) => b.textContent)).toEqual([
       expect.stringContaining('CP2b v5.1'), expect.stringContaining('IBGE, malha 2025'), expect.stringContaining('MapBiomas 10.1'),
     ]);
-    expect(screen.queryByRole('list', { name: 'Potencial' })).not.toBeInTheDocument();
-    expect(list('Monitor').getAllByRole('button')).toHaveLength(3);
+    expect(screen.queryByRole('list', { name: 'No Potencial' })).not.toBeInTheDocument();
+    expect(list('No Monitor').getAllByRole('button')).toHaveLength(3);
     // The satellite areas and planted forest: Collection 11, which the registry does not have (its land-use entry is Collection 10).
-    expect(list('Monitor').getByText('MapBiomas Collection 11')).toBeInTheDocument();
+    expect(list('No Monitor').getByText(/MapBiomas Collection 11/)).toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('says what the data is first, then who publishes it and the date', () => {
+    setup();
+    const first = (name: string, row: RegExp) => list(name).getByRole('button', { name: row }).textContent;
+    expect(first('No Potencial', /CP2b/)).toMatch(/^Potencial de biogásCP2b v5\.1, /);
+    // The short name already says IBGE and the year.
+    expect(first('No Potencial', /malha/)).toBe('Limites dos municípiosIBGE, malha 2025');
+    expect(first('No Monitor', /SNIS/)).toBe('Lixo e esgotoSNIS 2022, Ministério das Cidades');
+  });
+
+  it('leads with the source’s own name when the list has a source this page does not know', () => {
+    mockCatalog = { ...full, sources: { ...full.sources, novo: ibge('novo', 'Base nova', '2026') }, layers: { ...full.layers, biogas_plant: ['novo'] } };
+    setup();
+    expect(list('Nas camadas').getByRole('button', { name: /Base nova/ }).textContent).toMatch(/^Base nova/);
   });
 
   it('gives the Monitor the year of the map’s own answer, never the registry’s', () => {
@@ -48,31 +63,31 @@ describe('SourcesPanel', () => {
     const note = screen.getByRole('dialog');
     expect(note).toHaveTextContent('IBGE, PAM, título');
     expect(note).not.toHaveTextContent('2023');
-    expect(list('Monitor').getByRole('button', { name: /SNIS/ })).not.toHaveTextContent('no mapa');
+    expect(list('No Monitor').getByRole('button', { name: /SNIS/ })).not.toHaveTextContent('no mapa');
   });
 
   it('names a source the registry does not have as the map’s own answer does', () => {
     setup({ monitorOn: { key: null, label: 'MapBiomas Collection 11', year: 2025 } });
-    const row = list('No mapa agora').getByText('MapBiomas Collection 11').closest('li');
+    const row = list('No mapa agora').getByText(/MapBiomas Collection 11/).closest('li');
     expect(row).toHaveTextContent('no mapa: 2025');
-    expect(screen.getAllByText('MapBiomas Collection 11')).toHaveLength(1);
+    expect(screen.getAllByText(/MapBiomas Collection 11/)).toHaveLength(1);
   });
 
   it('shows no year where the registry has none', () => {
     setup();
-    expect(list('Camadas').getByRole('button', { name: /MapBiomas 10\.1/ }).textContent).not.toMatch(/20\d\d/);
+    expect(list('Nas camadas').getByRole('button', { name: /MapBiomas 10\.1/ }).textContent).not.toMatch(/20\d\d/);
   });
 
   it('opens the whole citation with its link', () => {
     setup();
-    fireEvent.click(list('Potencial').getByRole('button', { name: /malha 2025/ }));
+    fireEvent.click(list('No Potencial').getByRole('button', { name: /malha 2025/ }));
     const note = within(screen.getByRole('dialog'));
     expect(note.getByRole('link')).toHaveAttribute('href', full.sources.ibge_malha_municipal.url!);
   });
 
   it('credits the roads while the truck reach is on, in the tool’s own words', () => {
     setup({ truckOn: true });
-    fireEvent.click(screen.getByRole('button', { name: /Alcance do caminhão/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Rotas de caminhão/ }));
     expect(screen.getByRole('dialog')).toHaveTextContent('OpenStreetMap');
   });
 

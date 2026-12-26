@@ -73,6 +73,24 @@ it('takes the change and the classes from the years the scope itself has values 
   expect(asked()).toEqual([2015, 2016, 2017]);
 });
 
+it('asks for the scope\'s own last year only, never the country\'s while the totals load', () => {
+  mockSeries.mockReturnValue({ data: undefined, isLoading: true });
+  const { result, rerender } = hook(2015);
+  expect(asked()).toEqual([2015]);
+  expect(result.current.data).toBeUndefined();
+  mockSeries.mockReturnValue(seriesOf(2015, 2016));
+  rerender({ y: 2015, crop: 'soybean', m: STILL });
+  expect(asked()).toEqual([2015, 2016]);
+  expect(result.current.data).toMatchObject({ year: 2015, breaks: [2016, 2017, 2018, 2019] });
+});
+
+it('falls back on the years on offer when the totals fail', () => {
+  mockSeries.mockReturnValue({ data: undefined, isLoading: false, error: new Error('down') });
+  const { result } = hook(2015);
+  expect(asked()).toEqual([2015, 2017]);
+  expect(result.current.data).toMatchObject({ breaks: [2017, 2018, 2019, 2020] });
+});
+
 it('asks for no first year while the totals load, nor where the scope has no value at all', () => {
   mockSeries.mockReturnValue({ data: undefined, isLoading: true });
   const { result, rerender } = hook(2017, { change: true, playing: false });

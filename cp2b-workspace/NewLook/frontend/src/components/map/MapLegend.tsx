@@ -37,6 +37,7 @@ export default function MapLegend({
   scopeLabel = 'São Paulo', // i18n-exempt: proper noun, the same in both languages
   betaScope = false,
   perYear = false,
+  empty = false,
 }: {
   displayMetric?: DisplayMetric;
   daltonic?: boolean;
@@ -56,6 +57,8 @@ export default function MapLegend({
   betaScope?: boolean;
   /** Biomethane beside yearly figures (Municípios, Projeto): the same limits, written per year. */
   perYear?: boolean;
+  /** Nothing in the place has a value: no class is on the map, only "no data". */
+  empty?: boolean;
 }) {
   const t = useTranslations('Map');
   const tCommon = useTranslations('common');
@@ -65,7 +68,7 @@ export default function MapLegend({
   const [mapPalette] = useMapPalette();
   const spec = getMetricSpec(displayMetric);
   const rowLabels = { zero: t('legend.zero'), noData: tCommon('states.no_data') };
-  const legendItems = buildLegendItems(spec, daltonic, cvdPalette, scaleBreaks, mapPalette).map((row) => ({
+  const legendItems = buildLegendItems(spec, daltonic, cvdPalette, scaleBreaks, mapPalette).filter((row) => !empty || row.kind === 'noData').map((row) => ({
     color: row.color,
     label: describeLegendRow(row, (value) => format.compact(perYear ? value / spec.toDisplay(1) : value), rowLabels),
   }));

@@ -3,6 +3,7 @@
  * every year: the change and the share of Brazil would compare different cities.
  */
 import { render, renderHook, screen } from '@testing-library/react';
+import { PLANTED_FOREST } from '@/lib/feedstock';
 import MonitorTotal from './MonitorTotal';
 import { useMonitorYears, type YearsOf } from './useMonitorYears';
 
@@ -58,6 +59,12 @@ it('changes between the first and the last year the state has values in', () => 
   expect(years.span).toEqual([2022, 2023]);
   expect(years.total).toMatchObject({ value: 210, sinceYear: 2022 });
   expect(years.total?.since).toBeCloseTo(0.05);
+});
+
+it.each([[{ '3106200': null }, null], [{}, null], [{ '3106200': null, '3170206': 0 }, 0], [{ '3106200': 2, '3170206': 3 }, 5]])('sums the planted forest of %j as %s: no data is not zero', (values, sum) => {
+  const view = { release: null, data: { variable: PLANTED_FOREST, year: 2022, unit: 'ha', values }, years: [2022], preliminaryYears: [] } as unknown as YearsOf;
+  const { total } = renderHook(() => useMonitorYears(view, 'MG', false)).result.current;
+  expect(total?.value ?? null).toBe(sum);
 });
 
 it('offers no change where the state has no value: the year on screen is the one said', () => {

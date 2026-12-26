@@ -170,6 +170,20 @@ export interface PointGeometryResponse extends Envelope {
   features: PointFeature[]
 }
 
+/** `/place-crops`: every crop of the release in one state or region. */
+export interface PlaceCropsResponse extends Envelope {
+  /** The year of the areas: the last final one. */
+  year: number
+  /** `years`: the first and the last with a value from either source, preliminary ones included; `null` when it has none. */
+  crops: {
+    code: string
+    years: [number, number] | null
+    /** The same, for each source apart. Missing in the answer of an API older than 2026-12-23. */
+    sources?: { pam: [number, number] | null; mapbiomas: [number, number] | null }
+    area_ha: number | null
+  }[]
+}
+
 export interface MapResponse extends Envelope {
   crop: string
   metric: Metric
@@ -187,10 +201,11 @@ export interface MapResponse extends Envelope {
   /** Four inner edges of five classes, computed on the server; `null` with fewer than 5 positive values. */
   breaks: [number, number, number, number] | null
   classing: 'quantile' | 'fixed'
-  /** `api_state`: cut over the one state asked for with `uf`. */
-  breaks_source: 'api_interim' | 'api_state' | 'bbp' | 'fixed'
-  /** The state asked for, when one was. */
+  /** `api_state`, `api_region`: cut over the one place asked for with `uf` or `region`. */
+  breaks_source: 'api_interim' | 'api_state' | 'api_region' | 'bbp' | 'fixed'
+  /** The state or the region asked for, when one was. */
   uf?: string
+  region?: string
   /** Absent for the ratio and in a release without bbp's biomass_by_unit. */
   aggregation?: Aggregation
   /** On residue only (PAM residue; MapBiomas residue is not served). */
@@ -227,8 +242,9 @@ export interface FeedstockMapResponse {
   /** Four inner edges of five quantile classes over the national positive values; `null` with fewer than 5. */
   breaks: [number, number, number, number] | null
   classing: 'quantile'
-  breaks_source: 'api_interim' | 'api_state' | 'client'
+  breaks_source: 'api_interim' | 'api_state' | 'api_region' | 'client'
   uf?: string
+  region?: string
 }
 
 /** `/feedstock-timeseries`: a municipality's own values, or the sum of the scope's municipalities that have one. */
@@ -236,7 +252,7 @@ export interface FeedstockSeriesResponse {
   variable: string
   source: 'ibge_ppm' | 'snis'
   source_label: string
-  level: 'brazil' | 'uf' | 'municipality'
+  level: 'brazil' | 'region' | 'uf' | 'municipality'
   code: string
   unit: FeedstockUnit
   rule: string

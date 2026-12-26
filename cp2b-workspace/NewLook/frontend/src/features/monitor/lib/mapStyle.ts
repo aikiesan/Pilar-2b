@@ -12,6 +12,7 @@
  * municipalities stop dominating the picture. A class the reader hid in the
  * legend is drawn as paper in both modes.
  */
+import { noDataOpacity } from '@/lib/mapOpacity'
 import type { MapResponse } from '../api/types'
 import { CLASS_COLOR, DRAWN_EDGE, classFor, type ClassKey } from './classes'
 
@@ -53,22 +54,26 @@ export function polygonStyle(
      * edges, dots, hidden classes and the ratio map keep this file's rules.
      */
     fillFor?: (code: string) => string
+    /** How strongly the colours cover the basemap (0-1); absent, they are solid, as on the Monitor's own page. */
+    opacity?: number
   }
 ): PathStyle {
-  const { thin, display, hidden, fillFor } = options
+  const { thin, display, hidden, fillFor, opacity = 1 } = options
   const cls = unitClass(values, code)
-  if (display === 'dots') return { fillColor: PAPER, fillOpacity: 1, color: QUIET_EDGE, weight: thin, opacity: 1 }
+  const quiet = opacity < 1 ? noDataOpacity(opacity) : 1
+  const fillOpacity = cls === null || cls === 'novalue' || cls === 'zero' || cls === 'blank' ? quiet : opacity
+  if (display === 'dots') return { fillColor: PAPER, fillOpacity: opacity, color: QUIET_EDGE, weight: thin, opacity: 1 }
   if (fillFor && values?.unit !== '1' && !(cls !== null && hidden.has(cls))) {
-    return { fillColor: fillFor(code), fillOpacity: 1, ...UNIT_EDGE, weight: thin }
+    return { fillColor: fillFor(code), fillOpacity, ...UNIT_EDGE, weight: thin }
   }
-  if (cls === null) return { fillColor: CLASS_COLOR.novalue, fillOpacity: 1, ...UNIT_EDGE, weight: thin }
-  if (hidden.has(cls)) return { fillColor: PAPER, fillOpacity: 1, color: QUIET_EDGE, weight: thin, opacity: 1 }
+  if (cls === null) return { fillColor: CLASS_COLOR.novalue, fillOpacity, ...UNIT_EDGE, weight: thin }
+  if (hidden.has(cls)) return { fillColor: PAPER, fillOpacity: opacity, color: QUIET_EDGE, weight: thin, opacity: 1 }
   if (values?.unit === '1') {
     return cls === 'blank'
-      ? { fillColor: CLASS_COLOR.blank, fillOpacity: 1, color: CLASS_COLOR.blank, weight: thin, opacity: 1 }
-      : { fillColor: CLASS_COLOR[cls], fillOpacity: 1, color: DRAWN_EDGE, weight: thin + 0.2, opacity: 1 }
+      ? { fillColor: CLASS_COLOR.blank, fillOpacity, color: CLASS_COLOR.blank, weight: thin, opacity: 1 }
+      : { fillColor: CLASS_COLOR[cls], fillOpacity, color: DRAWN_EDGE, weight: thin + 0.2, opacity: 1 }
   }
-  return { fillColor: CLASS_COLOR[cls], fillOpacity: 1, ...UNIT_EDGE, weight: thin }
+  return { fillColor: CLASS_COLOR[cls], fillOpacity, ...UNIT_EDGE, weight: thin }
 }
 
 /** The dot for a unit in "Dots" mode, or null: no value, zero, a blank ratio and hidden classes get none. */

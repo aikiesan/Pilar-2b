@@ -28,6 +28,7 @@ export interface BiomassMonitorBarProps extends MonitorBinding {
 
 export default function BiomassMonitorBar({
   crops,
+  missingCrops,
   pick,
   years,
   preliminaryYears,
@@ -84,7 +85,7 @@ export default function BiomassMonitorBar({
   };
 
   const pill = (
-    <div ref={rootRef} className="surface-light relative flex items-stretch">
+    <div ref={rootRef} className="surface-light relative flex items-stretch gap-1">
       <button
         ref={buttonRef}
         type="button"
@@ -131,6 +132,7 @@ export default function BiomassMonitorBar({
             <MonitorControls
               time={time}
               crops={crops}
+              missingCrops={missingCrops}
               pick={pick}
               years={years}
               preliminaryYears={preliminaryYears}

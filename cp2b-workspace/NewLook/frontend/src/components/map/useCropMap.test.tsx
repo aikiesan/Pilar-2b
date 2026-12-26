@@ -9,12 +9,14 @@ import { useCropMap } from './useCropMap';
 const mockReleases = jest.fn();
 const mockCrops = jest.fn();
 const mockMapValues = jest.fn();
+const mockPlaceCrops = jest.fn();
 const answer = (data: unknown) => ({ data, isLoading: false, error: null, refetch: jest.fn() });
 
 jest.mock('@/features/monitor/api/queries', () => ({
   useReleases: (enabled: boolean) => mockReleases(enabled),
   useCrops: (release: number | null) => mockCrops(release),
   useMapValues: (release: number | null, request: unknown) => mockMapValues(release, request),
+  usePlaceCrops: (release: number | null, place: string | undefined) => mockPlaceCrops(release, place),
   useTimeseries: () => ({ data: undefined, isLoading: false }),
 }));
 
@@ -26,6 +28,7 @@ beforeEach(() => {
   mockReleases.mockImplementation((enabled: boolean) => answer(enabled ? releases : undefined));
   mockCrops.mockImplementation((release: number | null) => answer(release === null ? undefined : crops));
   mockMapValues.mockImplementation(() => answer(undefined));
+  mockPlaceCrops.mockImplementation(() => ({ ...answer(undefined), error: new Error('down') }));
   window.history.replaceState(null, '', '/map?scope=sp&mode=choropleth');
 });
 
@@ -62,6 +65,39 @@ describe('useCropMap', () => {
     // /map's own parameters stay; the Monitor's Brazil-only ones are not written in SP.
     expect(params.get('scope')).toBe('sp');
     expect(params.has('source') || params.has('level')).toBe(false);
+  });
+
+  describe('with the years of the state', () => {
+    const cotton = (mapbiomas: [number, number] | null) =>
+      answer({ year: 2024, crops: [{ code: 'cotton', years: [2018, 2025], area_ha: 1, sources: { pam: [2018, 2025], mapbiomas } }] });
+    const link = 'scope=sp&crop=cotton&source=mapbiomas&year=2024';
+    const asked = () => mockMapValues.mock.calls.map(([, r]) => r).filter(Boolean);
+
+    it('opens the satellite on its last year in the state', () => {
+      mockPlaceCrops.mockImplementation(() => cotton([2020, 2021]));
+      const { result } = renderHook(() => useCropMap(true, link, 'SP'));
+      expect(mockPlaceCrops).toHaveBeenLastCalledWith(4, 'SP');
+      expect(result.current.pick).toEqual({ crop: 'cotton', qty: 'area', year: 2021, satellite: true });
+      expect(result.current.years).toEqual([2020, 2021]);
+      expect(new URLSearchParams(window.location.search).get('year')).toBe('2021');
+    });
+
+    it('shows the declared area where the satellite never saw the crop', () => {
+      mockPlaceCrops.mockImplementation(() => cotton(null));
+      const { result } = renderHook(() => useCropMap(true, link, 'SP'));
+      expect(result.current.pick).toMatchObject({ satellite: false, year: 2024 });
+      expect(result.current.hasSatellite).toBe(false);
+    });
+
+    it('asks for no map and writes no year until it knows them, and for nothing before a crop is picked', () => {
+      mockPlaceCrops.mockImplementation(() => ({ ...answer(undefined), isLoading: true }));
+      renderHook(() => useCropMap(true, link, 'SP'));
+      expect(asked()).toEqual([]);
+      expect(window.location.search).toBe('?scope=sp&mode=choropleth');
+      mockPlaceCrops.mockClear();
+      renderHook(() => useCropMap(true, 'scope=sp', 'SP'));
+      expect(mockPlaceCrops).not.toHaveBeenCalledWith(expect.anything(), 'SP');
+    });
   });
 
   it('reopens a shared crop link painted', () => {

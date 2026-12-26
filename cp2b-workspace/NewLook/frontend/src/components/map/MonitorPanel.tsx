@@ -1,11 +1,11 @@
 'use client';
 
 /**
- * The Monitor tab: what biomass the map paints and how, in every scope. Five
- * sectors, one open at a time, each a list to pick from; then the quantity, the
- * value or its change, the year and, in Brasil, the division. The scope's total
- * is on top. A biomass the scope has no data for stays
- * in its list, off, with the reason.
+ * The Monitor tab: what biomass the map paints and how, in every scope, in
+ * three steps. The sector, one open at a time; its products, one without data
+ * here in sight and off, with the reason; and, once a product is chosen, its
+ * years: the quantity, the value or its change, the place's total and the bars,
+ * and in Brasil the division. Nothing is chosen for the reader.
  *
  * No state of its own but the open sector: the caller binds it to the scope
  * (useCropMap and useFeedstockView in SP and MG, useBrazilView in Brasil).
@@ -13,11 +13,12 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { Beef, Building2, ChevronLeft, ChevronRight, Fish, Trees, Wheat, type LucideIcon } from 'lucide-react';
+import { isRegion } from '@/data/brazilStates';
 import { useEmptyFeedstocks } from '@/features/monitor/api/queries';
 import type { MapLevel, Metric } from '@/features/monitor/api/types';
 import { cropKey } from '@/features/monitor/lib/keys';
 import { FEEDSTOCK_GROUPS, feedstockGroup, feedstockUnit, isFeedstock, type FeedstockGroup, type FeedstockVariable } from '@/lib/feedstock';
-import { CheckRow, HAIRLINE, InfoNote, PanelRow, RadioRows, TextChoice, ValueSelect, type Choice } from './panelParts';
+import { ChoiceButtons, InfoNote, RadioRows, RowButton, Section, SwitchRow, type Choice, type Hue } from './panelParts';
 import MonitorTotal from './MonitorTotal';
 import { WHY_OFF } from './MonitorControls';
 import { PANEL_LINK } from './PotentialPanel';
@@ -27,12 +28,12 @@ import type { MonitorYears } from './useMonitorYears';
 import YearBars, { BarsPicture } from './YearBars';
 
 type Sector = 'crops' | FeedstockGroup;
-const SECTORS: readonly { key: Sector; icon: LucideIcon }[] = [
-  { key: 'crops', icon: Wheat },
-  { key: 'herds', icon: Beef },
-  { key: 'urban', icon: Building2 },
-  { key: 'aquaculture', icon: Fish },
-  { key: 'forest', icon: Trees },
+const SECTORS: readonly { key: Sector; icon: LucideIcon; hue: Hue }[] = [
+  { key: 'crops', icon: Wheat, hue: 'lime' },
+  { key: 'herds', icon: Beef, hue: 'brown' },
+  { key: 'urban', icon: Building2, hue: 'blue' },
+  { key: 'aquaculture', icon: Fish, hue: 'teal' },
+  { key: 'forest', icon: Trees, hue: 'green' },
 ];
 /** The one sector whose variables a whole state can lack: asked when opened, so no other sector costs a request. */
 const CHECKED = 'aquaculture';
@@ -40,11 +41,13 @@ const QUANTITIES: readonly Metric[] = ['area', 'production', 'residue'];
 const LEVELS: readonly MapLevel[] = ['municipality', 'rgint', 'uf'];
 
 export interface MonitorPanelProps {
-  /** The state in view; undefined in Brasil. */
-  uf?: 'SP' | 'MG';
+  /** The state ("PR") or region ("sul") in view; undefined in Brasil. */
+  uf?: string;
   /** The scope's name ("São Paulo"). */
   place: string;
   crops: Array<{ code: string; has_residue: boolean }>;
+  /** Crops without a value in the place: in the list, off. */
+  missingCrops?: ReadonlySet<string>;
   pick: CropPick;
   years: number[];
   preliminaryYears: number[];
@@ -83,10 +86,11 @@ function YearRow({ years, value, preliminary, onChange }: { years: number[]; val
   const t = useTranslations('monitor.controls');
   const at = value === null ? -1 : years.indexOf(value);
   const arrow =
-    'grid h-6 w-6 place-items-center rounded text-ink-muted enabled:hover:bg-paper-sunken enabled:hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-terra-600 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11';
+    'grid h-7 w-7 place-items-center rounded text-ink-muted enabled:hover:bg-paper-sunken enabled:hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-terra-600 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11';
   return (
-    <PanelRow label={t('year')}>
-      <button type="button" className={`-ml-1.5 ${arrow}`} aria-label={t('year_prev')} disabled={at <= 0} onClick={() => onChange(years[at - 1])}>
+    <div className="flex min-h-8 items-center">
+      <span aria-hidden="true" className="mr-2 text-ink-muted">{t('year')}</span>
+      <button type="button" className={arrow} aria-label={t('year_prev')} disabled={at <= 0} onClick={() => onChange(years[at - 1])}>
         <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
       </button>
       <output aria-live="polite" className="min-w-9 px-1 text-center font-medium tabular-nums text-ink">
@@ -95,12 +99,12 @@ function YearRow({ years, value, preliminary, onChange }: { years: number[]; val
       <button type="button" className={arrow} aria-label={t('year_next')} disabled={at < 0 || at >= years.length - 1} onClick={() => onChange(years[at + 1])}>
         <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
       </button>
-    </PanelRow>
+    </div>
   );
 }
 
 export default function MonitorPanel({
-  uf, place, crops, pick, years, preliminaryYears, hasSatellite, loading = false, onChange, feed,
+  uf, place, crops, missingCrops, pick, years, preliminaryYears, hasSatellite, loading = false, onChange, feed,
   level, prelim, empty = false, onBack, notice, time,
 }: MonitorPanelProps) {
   const t = useTranslations('Map.monitor_bar');
@@ -119,14 +123,15 @@ export default function MonitorPanel({
   const empties = useEmptyFeedstocks(uf && opened === CHECKED ? FEEDSTOCK_GROUPS[CHECKED] : [], uf);
 
   const cropLabel = (code: string) => (tm.has(`crops.${cropKey(code)}`) ? tm(`crops.${cropKey(code)}`) : code);
+  const noneHere = !uf ? undefined : isRegion(uf) ? tp('none_in_region') : tp('none_in', { uf });
   const whyOff = (v: FeedstockVariable): string | undefined => {
     const off = feed.off[v];
     if (off) return tp(WHY_OFF[off]);
-    return empties.has(v) && uf ? tp('none_in', { uf }) : undefined;
+    return empties.has(v) ? noneHere : undefined;
   };
   const optionsOf = (sector: Sector): Choice<string>[] =>
     sector === 'crops'
-      ? crops.map((c) => ({ value: c.code, label: cropLabel(c.code) }))
+      ? crops.map((c) => ({ value: c.code, label: cropLabel(c.code), off: missingCrops?.has(c.code) ? noneHere : undefined }))
       : FEEDSTOCK_GROUPS[sector].map((v) => ({ value: v, label: t(`feedstock.${v}`), off: whyOff(v) }));
   const choose = (value: string) => (isFeedstock(value) ? feed.onChange({ variable: value, year: null }) : onChange({ crop: value }));
 
@@ -134,121 +139,128 @@ export default function MonitorPanel({
   const pickedLabel = variable ? t(`feedstock.${variable}`) : pick.crop ? cropLabel(pick.crop) : null;
   const changing = Boolean(time?.change && time.info.span);
   const setYear = (year: number) => (variable ? feed.onChange({ year }) : onChange({ year }));
+  // "hectares de soja": inside a sentence the name starts small.
+  const inWords = (name: string) => name.charAt(0).toLocaleLowerCase() + name.slice(1);
   const hasResidue = crops.find((c) => c.code === pick.crop)?.has_residue ?? false;
+
+  const openOptions = opened ? optionsOf(opened) : [];
+  const rangeYears = changing && time?.info.span ? time.info.span : null;
 
   return (
     <>
       {notice}
-      {time && picked && <MonitorTotal years={time.info} />}
       <div data-tour="map-themes">
-        {SECTORS.map(({ key, icon: Icon }) => {
-          const open = opened === key;
-          const options = optionsOf(key);
-          return (
-            <div key={key}>
-              <button
-                type="button"
-                aria-expanded={open}
-                onClick={() => setOpened(open ? null : key)}
-                className={`flex min-h-[25px] w-full items-center gap-2 text-left text-[0.8125rem] hover:text-terra-800 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-terra-600 [@media(pointer:coarse)]:min-h-11 ${
-                  key === paintedSector || open ? 'font-semibold text-ink' : 'text-ink'
-                }`}
-              >
-                <Icon className="h-[18px] w-[18px] shrink-0 text-terra-800" strokeWidth={1.7} aria-hidden="true" />
-                <span className="flex-1">{t(`sectors.${key}`)}</span>
-                <span className="max-w-[7rem] truncate text-xs font-normal text-ink-muted">
-                  {key === paintedSector ? pickedLabel : options.length > 0 ? options.length : ''}
-                </span>
-                <ChevronRight className={`h-3 w-3 shrink-0 text-ink-muted transition-transform ${open ? 'rotate-90' : ''}`} aria-hidden="true" />
-              </button>
-              {open && options.length > 0 && <RadioRows label={t(`sectors.${key}`)} value={picked} options={options} onChange={choose} />}
-              {open && options.length === 0 && loading && <p className="pb-1 pl-[26px] text-ink-muted">{t('loading')}</p>}
-            </div>
-          );
-        })}
+        <Section title={t('step_sector')}>
+          <div className="space-y-1.5">
+            {SECTORS.map(({ key, icon, hue }) => {
+              const count = optionsOf(key).length;
+              return (
+                <RowButton
+                  key={key}
+                  icon={icon}
+                  hue={hue}
+                  label={t(`sectors.${key}`)}
+                  aside={key === paintedSector ? pickedLabel : count > 0 ? count : undefined}
+                  expanded={opened === key}
+                  onClick={() => setOpened(opened === key ? null : key)}
+                />
+              );
+            })}
+          </div>
+        </Section>
+        {opened && (
+          <Section title={t('step_product')}>
+            {openOptions.length > 0
+              ? <RadioRows buttons label={t(`sectors.${opened}`)} value={picked} options={openOptions} onChange={choose} />
+              : loading && <p className="text-ink-muted">{t('loading')}</p>}
+          </Section>
+        )}
       </div>
 
-      {picked && (
-        <>
-          <hr className={HAIRLINE} />
-          {variable ? (
-            <PanelRow label={tp('show')}>
-              <span className="font-medium">{t(`quantity_long.${feedstockUnit(variable)}`)}</span>
-            </PanelRow>
-          ) : (
-            <TextChoice<Metric>
-              label={tp('show')}
-              value={pick.qty}
-              onChange={(qty) => onChange({ qty })}
-              options={QUANTITIES.filter((m) => m !== 'residue' || hasResidue).map((m) => ({ value: m, label: tm(`metrics.${m}`) }))}
-            />
-          )}
-          {time?.info.span && (
-            <TextChoice<'value' | 'change'>
-              label={ty('map')}
-              value={time.change ? 'change' : 'value'}
-              onChange={(mode) => time.onChangeMode(mode === 'change')}
-              options={[{ value: 'value', label: ty('value') }, { value: 'change', label: ty('change') }]}
-            />
-          )}
-          {time && changing && time.info.span ? (
-            <>
-              <PanelRow label={tm('controls.year')}>
-                <span className="font-medium tabular-nums">{ty('range', { from: time.info.span[0], to: time.info.span[1] })}</span>
-              </PanelRow>
-              <BarsPicture bars={time.info.bars} marked={time.info.span} unit={time.info.unit} />
-            </>
-          ) : time && time.info.bars.length > 0 ? (
-            <YearBars
-              bars={time.info.bars}
-              year={variable ? feed.pick.year : pick.year}
-              unit={time.info.unit}
-              playing={time.playing}
-              onYear={setYear}
-              onPlay={time.onPlay}
-            />
-          ) : time?.info.loading ? (
-            <>
-              <PanelRow label={tm('controls.year')}>
-                <span className="font-medium tabular-nums">{(variable ? feed.pick.year : pick.year) ?? ''}</span>
-              </PanelRow>
-              {/* The bars' room, so nothing below them moves when they come. */}
-              <div aria-hidden="true" className="h-[46px]" />
-            </>
-          ) : (
-            <YearRow
-              years={variable ? feed.years : years}
-              value={variable ? feed.pick.year : pick.year}
-              preliminary={variable ? [] : preliminaryYears}
-              onChange={setYear}
-            />
-          )}
-          {time?.info.partial && time.info.bars.length > 0 && <p className="leading-tight text-ink-muted">{ty('snis_note')}</p>}
-          {level && !variable && (
-            <ValueSelect<MapLevel>
-              label={tp('divide_by')}
-              value={level.value}
-              onChange={level.onChange}
-              options={LEVELS.map((l) => ({ value: l, label: tp(`levels.${l}`) }))}
-            />
-          )}
-          {hasSatellite && !variable && (
-            <CheckRow label={tp('satellite')} on={pick.satellite} onToggle={() => onChange({ satellite: !pick.satellite })}>
-              <InfoNote title={tp('satellite_title')} label={tp('about', { name: tp('satellite') })}>
-                <p>{tp('satellite_normal')}</p>
-                <p>{tp('satellite_seen')}</p>
-                <p className="text-ink-muted">{tp('satellite_differ')}</p>
-              </InfoNote>
-            </CheckRow>
-          )}
-          {prelim && !variable && preliminaryYears.length > 0 && (
-            <CheckRow label={tm('controls.prelim', { years: preliminaryYears.join(', ') })} on={prelim.on} onToggle={prelim.onToggle} />
-          )}
-          {empty && !changing && <p role="status" className="mt-1 text-ink-muted">{tp('empty_view', { place })}</p>}
-          {onBack && (
-            <button type="button" onClick={onBack} className={`mt-1 ${PANEL_LINK}`}>{tp('back_to_potential')}</button>
-          )}
-        </>
+      {picked && pickedLabel && (
+        <Section title={t('step_time')} aside={<span title={place}>{place}</span>}>
+          <div className="space-y-2">
+            {!variable && (
+              <ChoiceButtons<Metric>
+                look="joined"
+                label={tp('show')}
+                value={pick.qty}
+                onChange={(qty) => onChange({ qty })}
+                options={QUANTITIES.filter((m) => m !== 'residue' || hasResidue).map((m) => ({ value: m, label: tm(`metrics.${m}`) }))}
+              />
+            )}
+            {time?.info.span && (
+              <ChoiceButtons<'value' | 'change'>
+                look="joined"
+                label={ty('map')}
+                value={time.change ? 'change' : 'value'}
+                onChange={(mode) => time.onChangeMode(mode === 'change')}
+                options={[{ value: 'value', label: ty('value') }, { value: 'change', label: ty('change') }]}
+              />
+            )}
+            {time?.info.total
+              ? <MonitorTotal years={time.info} of={{ name: inWords(pickedLabel), residue: !variable && pick.qty === 'residue' }} />
+              : variable && <p>{t(`quantity_long.${feedstockUnit(variable)}`)}</p>}
+            {time && rangeYears ? (
+              <div>
+                <p className="mb-1 font-medium tabular-nums">{ty('range', { from: rangeYears[0], to: rangeYears[1] })}</p>
+                <BarsPicture bars={time.info.bars} marked={rangeYears} unit={time.info.unit} />
+              </div>
+            ) : time && time.info.bars.length > 0 ? (
+              <YearBars
+                bars={time.info.bars}
+                year={variable ? feed.pick.year : pick.year}
+                unit={time.info.unit}
+                playing={time.playing}
+                onYear={setYear}
+                onPlay={time.onPlay}
+              />
+            ) : time?.info.loading ? (
+              <div>
+                <p className="flex min-h-7 items-center gap-1.5 font-medium tabular-nums">
+                  <span aria-hidden="true" className="font-normal text-ink-muted">{tm('controls.year')}</span>
+                  {(variable ? feed.pick.year : pick.year) ?? ''}
+                </p>
+                {/* The bars' room, so nothing below them moves when they come. */}
+                <div aria-hidden="true" className="h-[62px]" />
+              </div>
+            ) : (
+              <YearRow
+                years={variable ? feed.years : years}
+                value={variable ? feed.pick.year : pick.year}
+                preliminary={variable ? [] : preliminaryYears}
+                onChange={setYear}
+              />
+            )}
+            {time?.info.partial && time.info.bars.length > 0 && <p className="text-xs text-ink-muted">{ty('snis_note')}</p>}
+            {level && !variable && (
+              <div>
+                <p aria-hidden="true" className="mb-1 text-ink-muted">{tp('divide_by')}</p>
+                <ChoiceButtons<MapLevel>
+                  label={tp('divide_by')}
+                  columns="grid-cols-[auto_minmax(0,1fr)_auto]"
+                  value={level.value}
+                  onChange={level.onChange}
+                  options={LEVELS.map((l) => ({ value: l, label: tp(`levels.${l}`) }))}
+                />
+              </div>
+            )}
+            {hasSatellite && !variable && (
+              <SwitchRow label={tp('satellite')} on={pick.satellite} onToggle={() => onChange({ satellite: !pick.satellite })}>
+                <InfoNote title={tp('satellite_title')} label={tp('about', { name: tp('satellite') })}>
+                  <p>{tp('satellite_normal')}</p>
+                  <p>{tp('satellite_seen')}</p>
+                  <p className="text-ink-muted">{tp('satellite_differ')}</p>
+                </InfoNote>
+              </SwitchRow>
+            )}
+            {prelim && !variable && preliminaryYears.length > 0 && (
+              <SwitchRow label={tm('controls.prelim', { years: preliminaryYears.join(', ') })} on={prelim.on} onToggle={prelim.onToggle} />
+            )}
+            {empty && !changing && <p role="status" className="text-ink-muted">{tp('empty_view', { place })}</p>}
+            {onBack && <button type="button" onClick={onBack} className={PANEL_LINK}>{tp('back_to_potential')}</button>}
+          </div>
+        </Section>
       )}
     </>
   );

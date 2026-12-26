@@ -8,6 +8,7 @@
 
 import { useState } from 'react'
 import dynamic from 'next/dynamic'
+import { DEFAULT_MAP_OPACITY } from '@/lib/mapOpacity';
 import type { FilterCriteria, BiomassType } from '@/types/map'
 import MapLoadingSkeleton from '@/components/map/MapLoadingSkeleton'
 
@@ -20,7 +21,7 @@ const MapComponent = dynamic(() => import('@/components/map/MapComponent'), {
 export default function PublicMapPage() {
   // Map state
   const [biomassType, setBiomassType] = useState<BiomassType>('total')
-  const [opacity, setOpacity] = useState(0.7)
+  const [opacity, setOpacity] = useState(DEFAULT_MAP_OPACITY)
 
   // Filter state
   const [activeFilters, setActiveFilters] = useState<FilterCriteria>({

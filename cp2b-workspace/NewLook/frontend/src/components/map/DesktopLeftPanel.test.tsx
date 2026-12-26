@@ -4,6 +4,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { axe } from 'jest-axe';
 import DesktopLeftPanel, { type DesktopLeftPanelProps } from './DesktopLeftPanel';
+import { DOCK_WIDTH_CLASS } from './MapDock';
 
 jest.mock('next-intl', () => jest.requireActual('@/test/mocks/next-intl-real'));
 jest.mock('@/navigation', () => ({ Link: ({ href, children, ...rest }: any) => <a href={href} {...rest}>{children}</a> }));
@@ -13,16 +14,16 @@ jest.mock('@/lib/featureFlags', () => ({ ...jest.requireActual('@/lib/featureFla
 const noop = () => undefined;
 const props: DesktopLeftPanelProps = {
   place: 'São Paulo',
-  level: 'municipality',
   tab: 'potential',
   onTabChange: noop,
   folded: false,
   onFoldedChange: noop,
   potential: {
+    total: { value: 181e6, counted: 645 },
     displayMetric: 'biomass_tons', onDisplayMetricChange: noop, biomassType: 'total', onBiomassTypeChange: noop,
     selectedResidues: [], onResiduesChange: noop, scenario: 'real', onScenarioChange: noop,
     visualizationMode: 'choropleth', onVisualizationModeChange: noop,
-    enabledCategories: ['agricultural', 'livestock', 'urban'], scopeUf: 'SP', municipalityCount: 645, totalMunicipalities: 645,
+    enabledCategories: ['agricultural', 'livestock', 'urban'], scopeUf: 'SP', totalMunicipalities: 645,
   },
   monitor: {
     uf: 'SP', place: 'São Paulo', crops: [{ code: 'sugarcane', has_residue: true }],
@@ -72,14 +73,17 @@ describe('DesktopLeftPanel', () => {
   });
 
   it.each([
-    ['potential', 'Potencial', 'São Paulo, por município'],
-    ['monitor', 'Biomass Monitor', 'São Paulo, por município'],
-    ['municipalities', 'Municípios', 'Biometano, cenário Real'],
-    ['project', 'Projeto', 'Uma usina neste lugar'],
-    ['layers', 'Mapa base e camadas', '1 camada ligada'],
-    ['analyses', 'Análises', 'Escolha uma'],
-    ['sources', 'Fontes', 'De onde vêm os dados do mapa'],
-  ] as const)('heads the tab %s with its name and one line', async (tab, title, line) => {
+    ['potential', 'Potencial', 'Quanto cada município pode dar'],
+    ['monitor', 'Biomass Monitor', 'O que cada lugar produz, ano a ano'],
+    ['municipalities', 'Municípios', 'Do maior para o menor, em biometano'],
+    ['project', 'Projeto', 'Monte uma usina em quatro passos'],
+    ['layers', 'Camadas', 'O que aparece em cima do mapa'],
+    ['analyses', 'Análises', 'Escolha uma ferramenta e use no mapa'],
+    ['sources', 'Fontes', 'De onde vem cada dado do mapa'],
+  ] as const)('heads the tab %s with its name and one plain sentence, in every place', async (tab, title, line) => {
+    const abroad = draw({ tab, place: 'Brasil', national: true });
+    expect(within(screen.getByRole('tabpanel')).getByText(line)).toBeInTheDocument();
+    abroad.unmount();
     const { container } = draw({ tab });
     const panel = within(screen.getByRole('tabpanel'));
     expect(panel.getByRole('heading', { level: 2, name: title })).toBeInTheDocument();
@@ -121,8 +125,15 @@ describe('DesktopLeftPanel', () => {
     expect(onOpenExport).toHaveBeenCalled();
   });
 
-  it('in Brasil names the level the Monitor paints', () => {
-    draw({ place: 'Brasil', national: true, level: 'uf', tab: 'monitor' });
-    expect(screen.getByText('Brasil, por estado')).toBeInTheDocument();
+  it.each(['potential', 'municipalities', 'project'] as const)('in a place without a calculation, says so in %s and nothing else', (tab) => {
+    draw({ place: 'Paraná', national: true, tab, pending: <p>Cálculo em desenvolvimento.</p> });
+    const panel = screen.getByRole('tabpanel');
+    expect(panel).toHaveTextContent('Cálculo em desenvolvimento.');
+    expect(within(panel).queryByText('Campinas')).not.toBeInTheDocument();
+    expect(within(panel).queryByText(/calculado para/i)).not.toBeInTheDocument();
+  });
+
+  it('takes a rail of 80 px, for the longest name and its margins, and a panel of 284 px', () => {
+    expect(DOCK_WIDTH_CLASS).toEqual({ open: 'w-[364px]', folded: 'w-[80px]' });
   });
 });

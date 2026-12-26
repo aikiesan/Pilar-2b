@@ -9,7 +9,7 @@ import CropLegend from './CropLegend';
 
 jest.mock('next-intl', () => jest.requireActual('@/test/mocks/next-intl-real'));
 
-const map = { unit: 'ha', values: {}, breaks: [1000, 5000, 20000, 80000] } as unknown as MapResponse;
+const map = { unit: 'ha', values: { a: 1200 }, breaks: [1000, 5000, 20000, 80000] } as unknown as MapResponse;
 const colors = ['#c1', '#c2', '#c3', '#c4', '#c5'];
 
 describe('CropLegend', () => {
@@ -37,6 +37,14 @@ describe('CropLegend', () => {
     expect(rows.slice(5).map(swatch)).toEqual([ZERO_FILL, NO_DATA_FILL]);
     expect(rows[5]).toHaveTextContent('Zero');
     expect(rows[6]).toHaveTextContent('Sem dado');
+  });
+
+  it('says why there is one colour where the place has too few values to class', () => {
+    render(<CropLegend map={{ ...map, values: { a: 5, b: 9 }, breaks: null }} colors={colors} title="t" scopeLabel="Distrito Federal" />);
+    const rows = screen.getAllByRole('listitem');
+    expect(rows.map(swatch)).toEqual(['#c3', NO_DATA_FILL]);
+    expect(rows[0]).toHaveTextContent('com valor');
+    expect(screen.getByText('Poucos municípios para dividir em faixas.')).toBeInTheDocument();
   });
 
   it('folds like MapLegend', () => {

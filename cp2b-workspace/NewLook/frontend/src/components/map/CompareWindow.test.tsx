@@ -51,7 +51,7 @@ const renderWindow = (props: Partial<CompareWindowProps> = {}) => render(<Compar
 describe('CompareWindow', () => {
   it('asks for a first pick', () => {
     renderWindow()
-    expect(screen.getByRole('heading', { name: 'Comparar' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Comparar dois' })).toBeInTheDocument()
     expect(screen.getByText(/O primeiro que você escolher é o A/)).toBeInTheDocument()
   })
 
@@ -150,7 +150,7 @@ describe('CompareWindow', () => {
     renderWindow({ pair: ['3550308', '3543402'], sides: [saoPaulo, ribeirao], onRemove, onClose })
     fireEvent.click(screen.getByRole('button', { name: 'Tirar Ribeirão Preto' }))
     expect(onRemove).toHaveBeenCalledWith('3543402')
-    fireEvent.click(screen.getByRole('button', { name: 'Fechar Comparar' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar Comparar dois' }))
     expect(onClose).toHaveBeenCalled()
   })
 })

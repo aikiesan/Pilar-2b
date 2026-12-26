@@ -37,16 +37,39 @@ function renderWindow(props: Partial<GatherWindowProps>) {
 describe('GatherWindow', () => {
   it('signed out: asks to sign in, back to this point, and offers no radius', () => {
     renderWindow({ access: 'sign_in', point })
-    expect(screen.getByText('Entre para usar o Reunir')).toBeInTheDocument()
+    expect(screen.getByText('Entre para usar Reunir biomassa')).toBeInTheDocument()
     const link = screen.getByRole('link', { name: 'Entrar' })
     expect(decodeURIComponent(link.getAttribute('href')!)).toContain('tool=gather&lat=-21.1800&lng=-47.8100&radius=50')
     expect(screen.queryByRole('group', { name: 'Raio' })).not.toBeInTheDocument()
   })
 
+  it('while the account is not known yet: only says it is loading, whatever the link brings', () => {
+    renderWindow({
+      access: 'loading', point, result,
+      choices: { amounts: result.bySource, sources: ['agricultural'], onSources: jest.fn(), take: 50, onTake: jest.fn() },
+    })
+    expect(screen.getByRole('status')).toHaveTextContent('carregando')
+    expect(screen.queryByRole('group')).not.toBeInTheDocument()
+    expect(screen.queryByText(/num raio de/)).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button')).toHaveLength(1) // close
+  })
+
+  it('signed out on a link by municipality: sign-in comes back to that municipality', () => {
+    window.history.replaceState(null, '', '/map?scope=sp&tool=gather&hub=3543402&radius=50')
+    try {
+      renderWindow({ access: 'sign_in', point })
+      const href = decodeURIComponent(screen.getByRole('link', { name: 'Entrar' }).getAttribute('href')!)
+      expect(href).toContain('hub=3543402')
+      expect(href).not.toContain('lat=')
+    } finally {
+      window.history.replaceState(null, '', '/')
+    }
+  })
+
   it('idle: says to click the map, at the chosen radius', () => {
     renderWindow({ radius: 25 })
     expect(screen.getByText(/num raio de 25 km/)).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Reunir' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Reunir biomassa' })).toBeInTheDocument()
   })
 
   it('changes the radius from the buttons, and not to the one already on', () => {
@@ -79,7 +102,7 @@ describe('GatherWindow', () => {
 
   it('closes', () => {
     const { onClose } = renderWindow({})
-    fireEvent.click(screen.getByRole('button', { name: 'Fechar Reunir' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar Reunir biomassa' }))
     expect(onClose).toHaveBeenCalled()
   })
 })

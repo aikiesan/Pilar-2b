@@ -29,7 +29,8 @@ export function useAmount(unit: string) {
       signed: (value: number) => sign(value) + text(Math.abs(value)),
       /** A share of one, signed: −0.108 is "−10,8%". */
       percent: (share: number) => sign(share) + format.percent(Math.abs(share) * 100),
-      share: (share: number) => format.percent(share * 100),
+      /** Under a twentieth of a percent would round to a zero it is not. */
+      share: (share: number) => (share > 0 && share < 0.0005 ? `<${format.percent(0.1)}` : format.percent(share * 100)),
     };
   }, [unit, t, format]);
 }

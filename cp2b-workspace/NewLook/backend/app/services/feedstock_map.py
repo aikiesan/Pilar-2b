@@ -4,7 +4,7 @@ Contract: docs/monitor/api-contract.md, `GET /feedstock-map`. One variable,
 one year, every municipality, in the shape of `/map`: values by 7-digit IBGE
 code, the unit, the source and national class breaks cut on positive values.
 `GET /feedstock-timeseries` is the same variable over its years, for one
-municipality or summed over a state or the country.
+municipality or summed over a state, a region or the country.
 
 Reads `public.municipality_timeseries` and nothing else, read-only. Values are
 passed through as the ingest stored them: raw IBGE and SNIS numbers in their
@@ -19,6 +19,7 @@ from __future__ import annotations
 import statistics
 
 from app.services.profile_place import CAPITAL_BY_UF
+from app.services.regions import REGIONS
 
 # variable -> source_id in municipality_timeseries. Anything else is 400.
 # Subset herds (suino_matrizes, galinaceos_galinhas) and animal products
@@ -175,15 +176,19 @@ def _series_prefix(level: str | None, code: str | None) -> str:
         return ""
     if level == "uf" and code in CAPITAL_BY_UF:
         return CAPITAL_BY_UF[code][:2]
+    if level == "region" and code in REGIONS:
+        return REGIONS[code]
     if level == "municipality" and code and len(code) == 7 and code.isascii() and code.isdigit():
         return code
     raise FeedstockError(
-        400, "bad_param", "level must be brazil (BR), uf (like SP) or municipality (7 digits)"
+        400,
+        "bad_param",
+        "level must be brazil (BR), region (like sul), uf (like SP) or municipality (7 digits)",
     )
 
 
 def get_feedstock_series(cur, variable: str | None, level: str | None, code: str | None) -> dict:
-    """The variable's every year: one municipality's values, or their sum over a state or Brazil.
+    """The variable's every year: one place's values, summed above the municipality.
 
     A year in which no municipality of the scope has a row is `null`, never 0.
     `reported` says how many had a number, zero included, and `with_value` how many a
@@ -193,7 +198,7 @@ def get_feedstock_series(cur, variable: str | None, level: str | None, code: str
         raise FeedstockError(
             400, "bad_param", f"variable must be one of {', '.join(sorted(VARIABLES))}"
         )
-    code = code.upper() if code else code
+    code = code.upper() if code and level != "region" else code
     prefix = _series_prefix(level, code)
     source = VARIABLES[variable]
     if level == "municipality" and not _exists(cur, code):

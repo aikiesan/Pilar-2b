@@ -9,6 +9,7 @@ from psycopg2.extras import RealDictCursor
 
 from app.services import feedstock_map as fm
 from app.services.feedstock_map import FeedstockError
+from app.services.regions import region_ufs
 
 pytestmark = pytest.mark.database
 
@@ -114,3 +115,15 @@ def test_a_state_total_is_the_sum_of_its_municipalities(cur, variable):
     assert [p["year"] for p in series["points"]] == fm.get_feedstock_map(cur, variable, None)[
         "years"
     ]
+
+
+@pytest.mark.parametrize("variable", ["suino_total", "rdo_rpu_coletado"])
+def test_a_region_total_is_the_sum_of_its_states(cur, variable):
+    south = fm.get_feedstock_series(cur, variable, "region", "sul")["points"]
+    states = [
+        fm.get_feedstock_series(cur, variable, "uf", uf)["points"] for uf in region_ufs("sul")
+    ]
+    for i, point in enumerate(south):
+        own = [s[i]["value"] for s in states if s[i]["value"] is not None]
+        assert point["value"] == (pytest.approx(sum(own)) if own else None)
+        assert point["reported"] == sum(s[i]["reported"] for s in states)

@@ -62,23 +62,23 @@ describe('CrossWindow', () => {
   it('chooses a question, and choosing it again from the list turns it off', () => {
     const onChoose = jest.fn()
     const { rerender } = renderWindow({ onChoose })
-    fireEvent.click(screen.getByRole('button', { name: /Com quem codigerir/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Misturar resíduos/ }))
     expect(onChoose).toHaveBeenLastCalledWith('codigestao')
 
     rerender(<CrossWindow {...base} onChoose={onChoose} active="codigestao" result={result} />)
     fireEvent.click(screen.getByRole('button', { name: /Trocar/ }))
-    fireEvent.click(screen.getByRole('button', { name: /Com quem codigerir/, pressed: true }))
+    fireEvent.click(screen.getByRole('button', { name: /Misturar resíduos/, pressed: true }))
     expect(onChoose).toHaveBeenLastCalledWith(null)
   })
 
   it('folds the choices into one line once a reading shows, with focus on it', () => {
     const onChoose = jest.fn()
     const { rerender } = renderWindow({ onChoose })
-    fireEvent.click(screen.getByRole('button', { name: /Com quem codigerir/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Misturar resíduos/ }))
     rerender(<CrossWindow {...base} onChoose={onChoose} active="codigestao" result={result} />)
 
     expect(screen.queryByRole('group', { name: 'Perguntas' })).not.toBeInTheDocument()
-    const summary = screen.getByRole('button', { name: /Com quem codigerir.*Trocar/ })
+    const summary = screen.getByRole('button', { name: /Misturar resíduos.*Trocar/ })
     expect(summary).toHaveAttribute('aria-expanded', 'false')
     expect(summary).toHaveFocus()
     // The reading sits right under the line.
@@ -90,7 +90,7 @@ describe('CrossWindow', () => {
     const { rerender } = renderWindow({ onChoose, active: 'codigestao', result })
     fireEvent.click(screen.getByRole('button', { name: /Trocar/ }))
     expect(screen.getByRole('group', { name: 'Perguntas' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Com quem codigerir/, pressed: true })).toHaveFocus()
+    expect(screen.getByRole('button', { name: /Misturar resíduos/, pressed: true })).toHaveFocus()
     // The reading stays while browsing.
     expect(screen.getByRole('heading', { name: 'Onde resíduo agrícola e pecuário se encontram?' })).toBeInTheDocument()
 

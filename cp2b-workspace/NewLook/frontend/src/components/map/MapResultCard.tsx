@@ -33,13 +33,15 @@ export interface MapResultCardProps {
   chart?: ReactNode;
   /** The card over the map: the place's years, under the figure. */
   years?: ReactNode;
+  /** Brasil by state: the state as a place of its own. */
+  onSeeState?: () => void;
   onOpenProfile: () => void;
   onClose: () => void;
   /** Phones: a sheet on the bottom bar instead of a card over the map. */
   sheet?: boolean;
 }
 
-export default function MapResultCard({ title, context, rank, figures, chart, years, onOpenProfile, onClose, sheet = false }: MapResultCardProps) {
+export default function MapResultCard({ title, context, rank, figures, chart, years, onSeeState, onOpenProfile, onClose, sheet = false }: MapResultCardProps) {
   const t = useTranslations('Map.card');
   const contextLine = context && <p className={sheet ? 'text-[0.8125rem] leading-snug text-ink-muted' : 'text-ink-muted'}>{context}</p>;
   return (
@@ -106,6 +108,15 @@ export default function MapResultCard({ title, context, rank, figures, chart, ye
         {sheet && <ArrowRight className="h-4 w-4" aria-hidden="true" />}
       </button>
       </div>
+      {onSeeState && (
+        <button
+          type="button"
+          onClick={onSeeState}
+          className={`w-full rounded-md border border-line-strong font-semibold text-terra-800 hover:bg-paper-sunken focus-ring ${sheet ? 'mt-2 min-h-11 text-sm' : 'mt-1.5 min-h-7 [@media(pointer:coarse)]:min-h-11'}`}
+        >
+          {t('see_state')}
+        </button>
+      )}
     </section>
   );
 }

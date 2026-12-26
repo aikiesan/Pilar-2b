@@ -4,7 +4,7 @@
  * the paths are.
  */
 import type * as Leaflet from 'leaflet';
-import { flyMapTo } from '../mapFlight';
+import { flyMapTo, flyMapToBounds } from '../mapFlight';
 
 // jest.config maps 'leaflet' to a mock; this fault lives in Leaflet's own events.
 const L = jest.requireActual<typeof Leaflet>('leaflet/dist/leaflet-src.js');
@@ -56,5 +56,34 @@ describe('flyMapTo', () => {
     expect(drift()).toBeLessThan(2);
     expect(map.getZoom()).toBe(zoom);
     expect(map.project(map.getCenter()).distanceTo(map.project(goal))).toBeLessThan(2);
+  });
+});
+
+// Zooms are fractional (zoomSnap 0.1), so two that should be equal can differ in the last digit.
+it.each([4.3, 4.3 + 1e-15, 4.3 - 1e-9])('keeps markers with the map from zoom 4.3 to %s', async (zoom) => {
+  const { map, drift } = makeMap();
+  map.setView([-14, -54], 4.3, { animate: false });
+  await starve(() => flyMapTo(map, beside(map, 4.3), zoom, 0.05));
+  expect(drift()).toBeLessThan(2);
+});
+
+describe('flyMapToBounds', () => {
+  const framing = { paddingTopLeft: [60, 20] as [number, number], paddingBottomRight: [20, 40] as [number, number], maxZoom: 9 };
+  const around = (lat: number, lng: number, by: number) => L.latLngBounds([lat - by, lng - by], [lat + by, lng + by]);
+  const wanted = (map: Leaflet.Map, bounds: Leaflet.LatLngBounds) => Math.min(9, map.getBoundsZoom(bounds, false, L.point(80, 60)));
+
+  it.each([
+    ['at the zoom it has', 3],
+    ['at another zoom', 1],
+    ['held at the widest zoom allowed', 0.01],
+  ])('frames a place when the frames are starved: %s', async (name, by) => {
+    const { map, drift } = makeMap();
+    const bounds = around(-15, -52, by);
+    const zoom = wanted(map, bounds);
+    if (name === 'at the zoom it has') map.setView([-14, -54], zoom, { animate: false });
+    await starve(() => flyMapToBounds(map, bounds, framing, 0.05));
+    expect(drift()).toBeLessThan(2);
+    expect(map.getZoom()).toBeCloseTo(zoom, 6);
+    expect(map.getBounds().contains(bounds)).toBe(true);
   });
 });

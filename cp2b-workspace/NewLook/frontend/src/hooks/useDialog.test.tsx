@@ -43,4 +43,14 @@ describe('useDialog', () => {
     expect(opener).toHaveFocus()
     expect(document.body.style.overflow).toBe('')
   })
+
+  it.each([[false, 'First'], [true, 'Last']])('brings a lost focus back into the dialog (Shift+Tab: %s)', (shiftKey, name) => {
+    // What had the focus was removed, so the page has it: Tab went on behind the dialog.
+    render(<Page />)
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }))
+    ;(document.activeElement as HTMLElement).blur()
+    expect(document.body).toHaveFocus()
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey })
+    expect(screen.getByRole('button', { name })).toHaveFocus()
+  })
 })

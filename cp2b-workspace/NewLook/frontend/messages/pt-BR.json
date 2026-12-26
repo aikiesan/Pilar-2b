@@ -152,7 +152,6 @@
     "units": {
       "t_year": "t/ano",
       "m3_year": "m³/ano",
-      "nm3_ch4_year": "Nm³ CH₄/ano",
       "mwh_year": "MWh/ano",
       "km": "km",
       "km2": "km²",
@@ -319,12 +318,6 @@
       "municipalities": "Municípios",
       "project": "Projeto"
     },
-    "search": {
-      "label": "Buscar município",
-      "placeholder": "Nome ou código IBGE…",
-      "clear_aria": "Limpar busca",
-      "no_match": "Nenhum município com esse nome no mapa. Confira a grafia ou limpe a busca."
-    },
     "residues": {
       "sugarcane": "Cana-de-açúcar",
       "soybean": "Soja",
@@ -380,7 +373,7 @@
       "clear_filter": "Mostrar todas as classes"
     },
     "opacity": {
-      "label": "Opacidade do Mapa"
+      "label": "Opacidade do mapa"
     },
     "municipalities": {
       "visible": "Municípios Visíveis"
@@ -492,7 +485,10 @@
         "urban": "Urbano",
         "aquaculture": "Aquicultura",
         "forest": "Silvicultura"
-      }
+      },
+      "step_sector": "1. Escolha o setor",
+      "step_product": "2. Escolha o produto",
+      "step_time": "3. Veja no tempo"
     },
     "profilePanel": {
       "detail_aria": "Detalhes do município de {name}",
@@ -680,7 +676,9 @@
       "cvd_palette_aria": "Paleta para daltonismo",
       "mg_beta": "Minas Gerais — piloto beta",
       "title": "Legenda",
-      "on_map": "No mapa"
+      "on_map": "No mapa",
+      "few": "com valor",
+      "few_note": "Poucos municípios para dividir em faixas."
     },
     "potentialCategory": {
       "high": "Alto potencial",
@@ -701,8 +699,6 @@
       "references_note": "Cada resíduo possui análises e referências científicas próprias"
     },
     "stat_strip": {
-      "theoretical": "teórico",
-      "municipalities": "municípios",
       "mg_beta": "+{count} municípios de MG em beta, não somados ao total"
     },
     "basemaps": {
@@ -766,16 +762,6 @@
       "empty": "O servidor retornou uma camada vazia.",
       "error": "A camada não pôde ser carregada. Tente novamente mais tarde."
     },
-    "scope": {
-      "toggle_title": "Alternar entre São Paulo e o piloto beta de Minas Gerais",
-      "sp_option": "São Paulo (canônico)",
-      "mg_option": "Minas Gerais (piloto beta)",
-      "shown": "{count} municípios exibidos",
-      "toggle_title_br": "Escolher entre o Brasil, São Paulo e o piloto beta de Minas Gerais",
-      "br_option": "Brasil (biomassa agrícola)",
-      "br_name": "Brasil",
-      "label": "Escopo"
-    },
     "magnitude": {
       "aria_dots": "Legenda do mapa de pontos",
       "aria_symbols": "Legenda dos círculos por origem",
@@ -820,28 +806,18 @@
       "title": "Biomassa · {state}",
       "expand": "Expandir painel",
       "collapse": "Recolher painel",
-      "layers_on": "{count, plural, =0 {Nenhuma camada ligada} one {# camada ligada} other {# camadas ligadas}}",
       "copy_link": "Copiar link",
       "copied": "Copiado",
       "sections_aria": "Seções do painel",
-      "brazil_by": {
-        "municipality": "Brasil, por município",
-        "rgint": "Brasil, por região intermediária",
-        "uf": "Brasil, por estado"
-      },
-      "analyses_hint": "Escolha uma",
-      "place_by_municipality": "{state}, por município",
+      "brazil_by": {},
       "show": "Mostrar",
       "origin": "Origem",
       "all_origins": "Todas",
-      "residue": "Resíduo",
-      "all_residues": "Todos",
-      "residues_picked": "{count} escolhidos",
-      "residue_note": "O mapa conta só os resíduos marcados.",
+      "residue": "Resíduos",
+      "residues_picked": "{count, plural, one {# resíduo escolhido} other {# resíduos escolhidos}}",
       "no_data_in": "sem dado em {uf}",
       "drawing": "Desenho",
       "viz_colors": "Cores",
-      "scale": "Escala",
       "painting": "O mapa mostra agora: {what}.",
       "back_to_potential": "Voltar ao potencial",
       "potential_brazil": "O potencial está calculado para São Paulo e Minas Gerais. Para o país todo, use o Monitor.",
@@ -849,9 +825,7 @@
       "no_data": "sem dado",
       "only_sp": "só SP",
       "only_sp_mg": "SP e MG",
-      "on_of": "{on} de {total}",
       "about": "Sobre: {name}",
-      "layers_title": "Mapa base e camadas",
       "divide_by": "Dividir por",
       "levels": {
         "municipality": "Município",
@@ -869,25 +843,80 @@
       "empty_view": "Sem valor em {place} neste ano.",
       "analysis_groups": {
         "click": "Clique num município",
-        "ready": "Perguntas prontas",
-        "more": "Mais ferramentas"
+        "ready": "Perguntas prontas"
       },
-      "analysis": {
-        "land": "Uso do solo no entorno",
-        "compare": "Comparar dois municípios",
-        "similar": "Municípios parecidos",
-        "truck": "Alcance do caminhão",
-        "gather": "Reunir biomassa",
-        "cross": "Cruzar dois dados",
-        "mix": "Mistura C/N"
-      },
-      "analyses_brazil": "No Brasil, só algumas funcionam.",
+      "analysis": {},
       "mix_none": "Não mostrar",
       "on_map_now": "No mapa agora",
       "year_on_map": "no mapa: {year}",
       "sources_failed": "A lista de fontes não carregou.",
       "data_page": "Página de dados",
-      "sources_hint": "De onde vêm os dados do mapa"
+      "pending_state": "Cálculo em desenvolvimento para este estado.",
+      "pending_region": "Cálculo em desenvolvimento para os estados desta região.",
+      "pending_region_some": "Calculado para {states}. Cálculo em desenvolvimento para os outros estados desta região.",
+      "see_monitor": "Abrir o Monitor",
+      "analyses_elsewhere": "As análises funcionam em São Paulo e Minas Gerais.",
+      "none_in_region": "não há na região",
+      "lines": {
+        "potential": "Quanto cada município pode dar",
+        "monitor": "O que cada lugar produz, ano a ano",
+        "municipalities": "Do maior para o menor, em biometano",
+        "project": "Monte uma usina em quatro passos",
+        "layers": "O que aparece em cima do mapa",
+        "analyses": "Escolha uma ferramenta e use no mapa",
+        "sources": "De onde vem cada dado do mapa"
+      },
+      "pick_residues": "Escolher resíduos",
+      "close_residues": "Fechar a lista",
+      "residues_none": "Nenhum marcado: o mapa conta todos.",
+      "no_metric": "sem dado de {metric}",
+      "biomass_same": "Biomassa é igual nos dois cenários",
+      "total": {
+        "biomass_tons": "toneladas de biomassa por ano",
+        "biogas_m3": "m³ de biogás por ano",
+        "methane_m3": "m³ de metano por ano",
+        "biomethane_m3": "m³ de biometano por ano",
+        "bioenergy_mwh": "MWh de bioenergia por ano"
+      },
+      "total_none": "Sem dado de {metric} em {state}",
+      "total_from": "{count} de {total} municípios com valor",
+      "scale_metric": "{metric} (padrão)",
+      "basemap": "Fundo do mapa",
+      "put_on_map": "Pôr no mapa",
+      "on_count": "{on, plural, one {# ligada} other {# ligadas}}",
+      "mix": "Mistura C/N",
+      "analysis_about": {
+        "land": "O que cresce perto de um ponto",
+        "compare": "Dois municípios lado a lado",
+        "similar": "Os 12 mais parecidos com ele",
+        "truck": "Até onde ele vai em 30, 60 ou 90 min",
+        "gather": "Quanto uma usina ali juntaria",
+        "mix": "Equilíbrio do resíduo de cada lugar",
+        "cross": "Escolha as duas perguntas",
+        "lacuna": "Muito metano, nenhuma usina",
+        "siting": "Muito metano perto de gasoduto",
+        "codigestao": "Lavoura e gado no mesmo lugar",
+        "coleta": "O que some na coleta"
+      },
+      "in_potential": "No Potencial",
+      "in_monitor": "No Monitor",
+      "in_layers": "Nas camadas",
+      "source_names": {
+        "cp2b_v51": "Potencial de biogás",
+        "ibge_malha_municipal": "Limites dos municípios",
+        "ibge_pam": "Lavouras",
+        "ibge_ppm": "Rebanhos",
+        "snis": "Lixo e esgoto",
+        "ibge_censo_2022": "População",
+        "ibge_regioes_intermediarias": "Regiões intermediárias",
+        "mapbiomas_uso": "Uso do solo",
+        "mapbiomas_infraestrutura": "Usinas, gás e energia",
+        "mapbiomas_territorios": "Áreas protegidas e assentamentos",
+        "sp_etes": "Tratamento de esgoto",
+        "sp_rodovias_estaduais": "Rodovias de São Paulo",
+        "land_cover": "Lavouras vistas por satélite",
+        "truck": "Rotas de caminhão"
+      }
     },
     "mobile": {
       "close_layers": "Fechar camadas",
@@ -1007,7 +1036,7 @@
         },
         "search": {
           "title": "Ache sua cidade",
-          "body": "Digite o nome ou o código IBGE e escolha na lista: o mapa voa até o município, contorna e abre o resumo dele."
+          "body": "Digite uma cidade, um estado ou uma região e tecle Enter: o mapa vai até lá e abre o resumo. Vale a sigla ou o código IBGE."
         },
         "metric": {
           "title": "O que o mapa mede",
@@ -1015,7 +1044,7 @@
         },
         "viz": {
           "title": "Jeito de desenhar",
-          "body": "Coroplético pinta cada município. Pontos espalha o potencial em pontos de mesmo valor, na cor da origem, e Símbolos desenha um círculo com a área do tamanho do potencial."
+          "body": "Cores pinta cada município. Pontos espalha o potencial em pontos de mesmo valor, na cor da origem, e Símbolos desenha um círculo com a área do tamanho do potencial."
         },
         "tabs": {
           "title": "Sete abas",
@@ -1023,14 +1052,14 @@
         },
         "scenario": {
           "title": "Real ou Ideal",
-          "body": "Real é o potencial acessível, já descontadas as perdas e a logística (CP2b N4). Ideal é o mobilizável antes delas (N3). Daltônico troca as cores por uma paleta segura para daltonismo."
+          "body": "Real é o potencial acessível, já descontadas as perdas e a logística (CP2b N4). Ideal é o mobilizável antes delas (N3). Biomassa é igual nos dois."
         },
         "scope": {
-          "title": "Escopo",
-          "body": "Escolha onde olhar: o Brasil inteiro, São Paulo ou o piloto de Minas Gerais, ainda em validação (beta)."
+          "title": "Lugar",
+          "body": "Escolha onde olhar: o Brasil, uma região, um estado ou um município. O ponto verde marca os estados com o potencial de biogás calculado; nos outros, o Monitor mostra a biomassa."
         },
         "basemap": {
-          "title": "Mapa base",
+          "title": "Fundo do mapa",
           "body": "Troque o fundo entre ruas, satélite e terreno, conforme o que quiser enxergar."
         },
         "legend": {
@@ -1051,7 +1080,7 @@
         },
         "tools": {
           "title": "Análises",
-          "body": "Seis ferramentas que respondem a um clique no mapa: a terra em volta, comparar dois municípios, cruzar dados, reunir biometano, achar parecidos e o alcance do caminhão."
+          "body": "Ferramentas que respondem a um clique no mapa, como Solo em volta, Comparar dois e Achar parecidos, e perguntas prontas, como Falta usina onde?"
         },
         "ranking": {
           "title": "Quem tem mais",
@@ -1085,7 +1114,7 @@
         "loss": "Perda até o Real"
       },
       "lacuna": {
-        "title": "Potencial sem usina",
+        "title": "Falta usina onde?",
         "axes": "metano × usinas",
         "question": "Onde há metano e nenhuma usina de biogás?",
         "answer": "muito metano e nenhuma usina."
@@ -1097,13 +1126,13 @@
         "answer": "muito metano e gasoduto mais perto."
       },
       "codigestao": {
-        "title": "Com quem codigerir",
+        "title": "Misturar resíduos",
         "axes": "agrícola × pecuária",
         "question": "Onde resíduo agrícola e pecuário se encontram?",
         "answer": "muito resíduo agrícola e muito pecuário."
       },
       "coleta": {
-        "title": "Onde a coleta perde",
+        "title": "Onde se perde",
         "axes": "Ideal × perda",
         "question": "Onde o potencial Ideal mais se perde até o Real?",
         "answer": "muito potencial Ideal e a maior perda até o Real."
@@ -1115,9 +1144,9 @@
       "registry_unavailable": "Esta análise não está disponível para esta conta."
     },
     "landAround": {
-      "toggle": "Uso do solo no entorno",
-      "window_aria": "Uso do solo no entorno",
-      "close": "Fechar Uso do solo no entorno",
+      "toggle": "Solo em volta",
+      "window_aria": "Solo em volta",
+      "close": "Fechar Solo em volta",
       "title": "Num raio de {radius} km de {place}",
       "title_point": "Num raio de {radius} km deste ponto",
       "meta": "{count, plural, =0 {{area} km²} one {# município, {area} km²} other {# municípios, {area} km²}}",
@@ -1145,7 +1174,7 @@
       "move_hint": "Clique em outro ponto do mapa para mover o círculo.",
       "source": "MapBiomas Coleção 10, 2024. O uso do solo está mapeado só para São Paulo.",
       "empty": "Nenhuma área agropecuária num raio de {radius} km. O uso do solo está mapeado só para São Paulo, então pontos em Minas Gerais não mostram nada aqui.",
-      "signed_out_title": "Entre para usar o Uso do solo no entorno",
+      "signed_out_title": "Entre para usar o Solo em volta",
       "signed_out_body": "A ferramenta mede lavouras, pastagem e silvicultura em volta de qualquer ponto de São Paulo.",
       "sign_in": "Entrar",
       "retry": "Tentar de novo",
@@ -1163,11 +1192,11 @@
       "menu_aria": "Ferramentas do mapa",
       "items": {
         "land": {
-          "name": "Uso do solo no entorno",
+          "name": "Solo em volta",
           "description": "Como é usada a terra num raio de 10, 20 ou 50 km de um ponto"
         },
         "compare": {
-          "name": "Comparar",
+          "name": "Comparar dois",
           "description": "Dois municípios lado a lado, sem sair do mapa"
         },
         "cross": {
@@ -1175,11 +1204,11 @@
           "description": "Quatro mapas que cruzam dois dados, como metano e usinas"
         },
         "gather": {
-          "name": "Reunir",
+          "name": "Reunir biomassa",
           "description": "Quanto biometano uma usina num ponto juntaria num raio de 25, 50 ou 100 km"
         },
         "similar": {
-          "name": "Parecidos",
+          "name": "Achar parecidos",
           "description": "Os doze municípios mais parecidos com o que você clicar"
         },
         "truck": {
@@ -1194,8 +1223,8 @@
     },
     "compare": {
       "window_aria": "Comparar dois municípios",
-      "title": "Comparar",
-      "close": "Fechar Comparar",
+      "title": "Comparar dois",
+      "close": "Fechar Comparar dois",
       "idle": "Clique num município no mapa, ou ache-o na busca. O primeiro que você escolher é o A, o segundo o B.",
       "pick_b": "Clique num segundo município",
       "one_hint": "Clique de novo no A no mapa para tirá-lo. Uma terceira escolha troca o B.",
@@ -1304,9 +1333,9 @@
       "sign_in": "Entrar"
     },
     "gather": {
-      "name": "Reunir",
+      "name": "Reunir biomassa",
       "window_aria": "Reunir resíduos num raio",
-      "close": "Fechar Reunir",
+      "close": "Fechar Reunir biomassa",
       "title": "Uma usina em {place}",
       "title_point": "Uma usina neste ponto",
       "meta": "{count, plural, =0 {Nenhum município} one {# município} other {# municípios}} a até {radius} km",
@@ -1326,14 +1355,14 @@
       "without_data": "{count, plural, one {# município} other {# municípios}} no círculo sem biometano neste cenário.",
       "straight_line": "Conta cada município cujo centro está a até o raio, em linha reta. O transporte por estrada vem com o Alcance de caminhão.",
       "move_hint": "Clique em outro ponto do mapa para mover a usina.",
-      "signed_out_title": "Entre para usar o Reunir",
-      "signed_out_body": "Reunir usa dados liberados para contas aprovadas. Entre, ou peça acesso.",
+      "signed_out_title": "Entre para usar Reunir biomassa",
+      "signed_out_body": "Reunir biomassa usa dados liberados para contas aprovadas. Entre, ou peça acesso.",
       "sign_in": "Entrar"
     },
     "similar": {
-      "name": "Parecidos",
+      "name": "Achar parecidos",
       "window_aria": "Municípios mais parecidos com o escolhido",
-      "close": "Fechar Parecidos",
+      "close": "Fechar Achar parecidos",
       "title": "Mais parecidos com {name}",
       "subtitle": "pela mistura de resíduos, uso do solo e porte",
       "within_group": "Onde procurar",
@@ -1351,8 +1380,8 @@
       "method": "Ordenados pela proximidade da mistura de resíduos, do uso do solo em 2025 e do porte em biometano com os de {name}. A barra é relativa ao décimo segundo.",
       "skipped": "{count, plural, one {# município ficou} other {# municípios ficaram}} de fora por falta de dados.",
       "open_hint": "Clique num nome para abrir o perfil, ou em outro município do mapa para recomeçar.",
-      "signed_out_title": "Entre para usar o Parecidos",
-      "signed_out_body": "Parecidos usa dados liberados para contas aprovadas. Entre, ou peça acesso.",
+      "signed_out_title": "Entre para usar Achar parecidos",
+      "signed_out_body": "Achar parecidos usa dados liberados para contas aprovadas. Entre, ou peça acesso.",
       "sign_in": "Entrar"
     },
     "info": {
@@ -1362,7 +1391,8 @@
     "brazil": {
       "map_aria": "Mapa interativo da biomassa agrícola dos municípios do Brasil",
       "layer_cp2b": "O mapa base do CP2B (SP e MG): veja-o em São Paulo ou Minas Gerais.",
-      "layer_sp_only": "Carregada só para São Paulo: veja-a no escopo SP."
+      "layer_sp_only": "Carregada só para São Paulo: veja-a no escopo SP.",
+      "map_aria_place": "Mapa interativo da biomassa agrícola por município: {place}"
     },
     "card": {
       "close": "Fechar",
@@ -1375,7 +1405,8 @@
       "series_aria": "{metric}, de {from} a {to}",
       "loading": "carregando",
       "rank_short": "{rank}º de {n}",
-      "rank_short_methane": "{rank}º de {n} em metano"
+      "rank_short_methane": "{rank}º de {n} em metano",
+      "see_state": "Ver este estado"
     },
     "layerAbout": {
       "municipalities": "Os municípios e as cores do mapa.",
@@ -1449,7 +1480,9 @@
       "fell": "Mais caiu",
       "place_since": "Desde {year}",
       "place_none": "sem valor em {year}",
-      "reported": "{count, plural, one {# município informou} other {# municípios informaram}} em {year}"
+      "reported": "{count, plural, one {# município informou} other {# municípios informaram}} em {year}",
+      "total_of": "{unit} de {name} em {year}",
+      "total_of_residue": "{unit} de resíduo de {name} em {year}"
     },
     "ranking": {
       "subtitle": "Biometano, cenário {scenario}",
@@ -1460,9 +1493,9 @@
       "count": "{count, plural, one {# município} other {# municípios}}",
       "unit": "mi m³/ano",
       "unit_aria": "milhões de m³ por ano",
-      "range": "{from} a {to}",
-      "prev": "Municípios anteriores",
-      "next": "Próximos municípios",
+      "range": "{from} a {to} de {total}",
+      "prev": "Anteriores",
+      "next": "{count, plural, one {Próximo} other {Próximos #}}",
       "brazil": "O ranking funciona em São Paulo.",
       "none": "{state} ainda não tem biometano calculado nos cenários Real e Ideal. O ranking funciona em São Paulo.",
       "loading": "Carregando os municípios",
@@ -1487,11 +1520,14 @@
         "rank": "Posição",
         "pipeline": "Gasoduto"
       },
-      "legend": "Biometano (m³/ano)"
+      "legend": "Biometano (m³/ano)",
+      "what": "Contar o quê?",
+      "top": "{count, plural, one {O maior} other {Os # maiores}}",
+      "slice": "Do {from}º ao {to}º"
     },
     "project": {
       "subtitle": "Uma usina neste lugar",
-      "place": "Lugar",
+      "place": "Escolha o lugar",
       "click": "Clique no mapa para pôr a usina",
       "move": "Clique no mapa para mudar",
       "reach": "Até onde buscar",
@@ -1519,7 +1555,64 @@
       "empty": "Nenhum biometano a até {radius} km com estas escolhas.",
       "close": "Tirar a usina do mapa",
       "counted": "{count, plural, =0 {Nenhum entra na conta: {without} sem dado} one {# entra na conta; {without} sem dado} other {# entram na conta; {without} sem dado}}",
-      "within_none": "Nenhum município a até {radius} km"
+      "within_none": "Nenhum município a até {radius} km",
+      "any": "um ou mais",
+      "steps": {
+        "place": "Um clique no mapa",
+        "reach": "25, 50 ou 100 km em volta",
+        "use": "Lavoura, gado ou cidade",
+        "result_title": "Veja o resultado",
+        "result": "Biometano por ano e energia"
+      },
+      "sign_in_line": "Entre com uma conta aprovada para montar a sua.",
+      "ask_access": "Pedir acesso"
+    },
+    "place": {
+      "open": "Escolher o lugar no mapa: {place}",
+      "title": "Lugar do mapa",
+      "menu": "Escolher o lugar",
+      "country": "Brasil",
+      "regions": {
+        "norte": "Norte",
+        "nordeste": "Nordeste",
+        "centro-oeste": "Centro-Oeste",
+        "sudeste": "Sudeste",
+        "sul": "Sul"
+      },
+      "region": "Região",
+      "state": "Estado",
+      "municipality": "Município",
+      "kinds": {
+        "country": "País",
+        "region": "Região",
+        "state": "Estado"
+      },
+      "whole_country": "Brasil inteiro",
+      "whole_region": "Toda a região",
+      "whole_region_of": "Toda a região {region}",
+      "whole_state": "Estado inteiro",
+      "pick_state": "Escolha um estado para ver os municípios.",
+      "with_biogas": "com potencial de biogás calculado",
+      "key": "Com potencial de biogás calculado. Os números contam municípios.",
+      "key_short": "Com potencial de biogás. Números: municípios.",
+      "see": "Ver no mapa",
+      "see_place": "Ver {place} no mapa",
+      "close": "Fechar",
+      "label": "Buscar região, estado ou município",
+      "placeholder": "Região, estado, município ou código",
+      "placeholder_short": "Região, estado ou município",
+      "clear": "Limpar busca",
+      "results": "Resultados",
+      "places": "Brasil, regiões e estados",
+      "municipalities": "Municípios",
+      "municipalities_of": "Municípios, {shown} de {total}",
+      "none": "Nenhum lugar com esse nome ou código",
+      "loading": "Carregando os municípios…",
+      "failed": "A lista de municípios não carregou.",
+      "found": "{count, plural, =0 {Nenhum resultado} one {# resultado} other {# resultados}}",
+      "see_place_o": "Ver o {place} no mapa",
+      "see_place_a": "Ver a {place} no mapa",
+      "see_region": "Ver o {place} no mapa"
     }
   },
   "metadata": {

@@ -842,4 +842,17 @@ describe('InfrastructureLayer', () => {
       expect(getByTestId('infrastructure-geojson')).toBeInTheDocument();
     });
   });
+
+  it('draws only what the place holds, and says so when that is nothing', () => {
+    mockUseInfrastructureLayer.mockReturnValue({
+      data: { features: [{ type: 'Feature', properties: { uf: 'PR' }, geometry: { type: 'Point', coordinates: [0, 0] } }, { type: 'Feature', properties: { uf: 'SP' }, geometry: { type: 'Point', coordinates: [0, 0] } }] },
+      loading: false, error: null, isFetching: false,
+    });
+    const onStatus = jest.fn();
+    const { getByTestId, queryByTestId, rerender } = render(<InfrastructureLayer layerType="biogas_plant" within={{ ufs: ['PR'], outlines: [] }} onStatus={onStatus} />);
+    expect(getByTestId('infrastructure-geojson')).toHaveAttribute('data-feature-count', '1');
+    rerender(<InfrastructureLayer layerType="biogas_plant" within={{ ufs: ['DF'], outlines: [] }} onStatus={onStatus} />);
+    expect(queryByTestId('infrastructure-geojson')).not.toBeInTheDocument();
+    expect(onStatus).toHaveBeenLastCalledWith(expect.objectContaining({ state: 'empty' }));
+  });
 });

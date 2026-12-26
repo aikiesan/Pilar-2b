@@ -1,8 +1,10 @@
-/** The Análises tab: one-line rows in three groups. */
+/** The Análises tab: one large row per tool, in two groups. */
 import React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { axe } from 'jest-axe';
 import AnalysesPanel from './AnalysesPanel';
+import pt from '../../../messages/pt-BR.json';
+import en from '../../../messages/en.json';
 
 jest.mock('next-intl', () => jest.requireActual('@/test/mocks/next-intl-real'));
 let mockBeta = false;
@@ -28,21 +30,31 @@ const setup = (props: Partial<React.ComponentProps<typeof AnalysesPanel>> = {}) 
   );
   return { ...view, ...on };
 };
-const names = (group: string) => within(screen.getByRole('list', { name: group })).getAllByRole('listitem').map((li) => li.textContent);
+const rows = (group: string) => within(screen.getByRole('list', { name: group })).getAllByRole('button');
+const names = (group: string) =>
+  rows(group).map((b) => b.getAttribute('aria-label') ?? document.getElementById(b.getAttribute('aria-labelledby')!)?.textContent);
 
 beforeEach(() => { mockBeta = false; });
 
 describe('AnalysesPanel', () => {
-  it('lists the analyses in three groups, one line each, without the report', async () => {
+  it('gives each tool a row with its picture, its name and one short sentence', async () => {
     const { container } = setup();
     expect(names('Clique num município')).toEqual([
-      'Uso do solo no entorno', 'Comparar dois municípios', 'Municípios parecidos', 'Alcance do caminhão', 'Reunir biomassa',
+      'Solo em volta', 'Comparar dois', 'Achar parecidos', 'Alcance do caminhão', 'Reunir biomassa', 'Mistura C/N',
     ]);
     expect(names('Perguntas prontas')).toEqual([
-      'Potencial sem usina', 'Onde instalar', 'Com quem codigerir', 'Onde a coleta perde', 'Cruzar dois dados',
+      'Falta usina onde?', 'Onde instalar', 'Misturar resíduos', 'Onde se perde', 'Cruzar dados',
     ]);
-    expect(names('Mais ferramentas').map((n) => n!.replace('entre para ver', ''))).toEqual(['Mistura C/N']);
+    expect(screen.getByRole('button', { name: 'Achar parecidos' })).toHaveAccessibleDescription('Os 12 mais parecidos com ele');
+    expect(screen.getByRole('button', { name: 'Falta usina onde?' })).toHaveAccessibleDescription('Muito metano, nenhuma usina');
+    for (const row of [...rows('Clique num município'), ...rows('Perguntas prontas')]) expect(row.firstElementChild).toHaveAttribute('aria-hidden', 'true');
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it.each([['pt-BR', pt], ['en', en]])('uses the same names as the windows the tools open (%s)', (_locale, { Map: m }) => {
+    const items = m.mapTools.items;
+    expect([items.land.name, items.compare.name, items.similar.name, items.truck.name, items.gather.name, items.cross.name])
+      .toEqual([m.landAround.toggle, m.compare.title, m.similar.name, m.truck.name, m.gather.name, m.cross.title]);
   });
 
   it('opens a tool, and closes the open one', () => {
@@ -59,17 +71,18 @@ describe('AnalysesPanel', () => {
 
   it('opens a ready question in the cross window, with that question chosen', () => {
     const { onQuestion, onTool } = setup({ activeTool: 'cross', activeQuestion: 'siting' });
-    fireEvent.click(screen.getByRole('button', { name: 'Potencial sem usina' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Falta usina onde?' }));
     expect(onQuestion).toHaveBeenCalledWith('lacuna');
     expect(screen.getByRole('button', { name: 'Onde instalar' })).toHaveAttribute('aria-pressed', 'true');
     // The general row is the window without a question.
-    expect(screen.getByRole('button', { name: 'Cruzar dois dados' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'Cruzar dados' })).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(screen.getByRole('button', { name: 'Onde instalar' }));
     expect(onTool).toHaveBeenCalledWith(null);
   });
 
   it('lists the registry analyses an account may see after the ready questions', () => {
     const { onQuestion } = setup({ registry });
+    expect(screen.getByRole('button', { name: 'Abate e energia' })).toHaveAccessibleDescription('Onde?');
     fireEvent.click(screen.getByRole('button', { name: 'Abate e energia' }));
     expect(onQuestion).toHaveBeenCalledWith('r:abate');
   });
@@ -77,6 +90,7 @@ describe('AnalysesPanel', () => {
   it('keeps the residue mix for signed-in readers, with the modes the state has', () => {
     const { unmount } = setup();
     expect(screen.getByRole('button', { name: /Mistura C\/N/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Mistura C\/N/ })).toHaveTextContent('entre para ver');
     unmount();
     mockBeta = true;
     const { onColorMode } = setup();
@@ -90,8 +104,10 @@ describe('AnalysesPanel', () => {
   it('in Brasil turns off what needs a state, one click from São Paulo', () => {
     const onJump = jest.fn();
     setup({ uf: undefined, onJump });
-    expect(screen.getByRole('button', { name: 'Uso do solo no entorno' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Potencial sem usina' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Solo em volta' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Falta usina onde?' })).toBeDisabled();
+    // Brasil and the other states read the same: every row is off there.
+    expect(screen.getByText(/As análises funcionam em São Paulo e Minas Gerais\./)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Ver São Paulo' }));
     expect(onJump).toHaveBeenCalled();
   });

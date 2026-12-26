@@ -16,13 +16,15 @@ import { MAP_PALETTES } from '@/lib/mapMetrics';
 import { useMapPalette } from '@/hooks/useMapPalette';
 import { FEEDSTOCK_GROUPS, feedstockSource, feedstockUnit, isFeedstock, type FeedstockGroup, type FeedstockVariable } from '@/lib/feedstock';
 import MonitorTotal from './MonitorTotal';
-import { CheckRow } from './panelParts';
+import { SwitchRow } from './panelParts';
 import type { CropPick } from './useCropMap';
 import type { FeedstockOff, FeedstockPick } from './useFeedstockView';
 import type { MonitorYears } from './useMonitorYears';
 
 export interface MonitorBinding {
   crops: Array<{ code: string; has_residue: boolean }>;
+  /** Crops without a value in the place, off in the list with this reason. */
+  missingCrops?: { codes: ReadonlySet<string>; why: string };
   pick: CropPick;
   years: number[];
   preliminaryYears: number[];
@@ -107,7 +109,7 @@ export function PaletteRadios() {
 }
 
 export default function MonitorControls({
-  crops, pick, years, preliminaryYears, allowNone, hasSatellite = false, loading = false, onChange, onClear, feed, time,
+  crops, missingCrops, pick, years, preliminaryYears, allowNone, hasSatellite = false, loading = false, onChange, onClear, feed, time,
 }: Omit<MonitorBinding, 'onOpen'>) {
   const t = useTranslations('Map.monitor_bar');
   const tm = useTranslations('monitor');
@@ -124,8 +126,8 @@ export default function MonitorControls({
     else onClear();
   };
   const cropOptions = crops.map((c) => (
-    <option key={c.code} value={c.code}>
-      {cropLabel(c.code)}
+    <option key={c.code} value={c.code} disabled={missingCrops?.codes.has(c.code)}>
+      {missingCrops?.codes.has(c.code) ? `${cropLabel(c.code)} (${missingCrops.why})` : cropLabel(c.code)}
     </option>
   ));
 
@@ -207,7 +209,7 @@ export default function MonitorControls({
       )}
       {time?.info.partial && painted && <p className="text-[0.8125rem] text-ink-muted">{ty('snis_note')}</p>}
       {hasSatellite && !feedVar && (
-        <CheckRow label={tPanel('satellite')} on={pick.satellite} onToggle={() => onChange({ satellite: !pick.satellite })} />
+        <SwitchRow label={tPanel('satellite')} on={pick.satellite} onToggle={() => onChange({ satellite: !pick.satellite })} />
       )}
       <p className="text-[0.8125rem] text-ink-muted">
         {t('source_label')}:{' '}

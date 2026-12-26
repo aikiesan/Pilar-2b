@@ -1,14 +1,16 @@
 'use client';
 
 /**
- * The Camadas tab: the basemap as three small pictures, then four groups of
- * layers, two open at most so the page never scrolls. A row is a box, the
- * symbol the map draws, the name, the count in the scope and an (i): what the
- * layer is and where it comes from, in the small note beside the panel.
+ * The Camadas tab: the basemap as three pictures, then four groups of layers as
+ * large rows, each saying how many it has or how many are on. The open group's
+ * layers come under them: the symbol the map draws, the name, the count in the
+ * scope, a switch and an (i), what the layer is and where it comes from, in the
+ * small note beside the panel. The opacity closes the tab.
  */
 import { useId, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { ChevronRight, Factory, MapPinned, Signpost, UtilityPole, type LucideIcon } from 'lucide-react';
+import { Cylinder, Factory, MapPinned, UtilityPole, type LucideIcon } from 'lucide-react';
+import { MIN_MAP_OPACITY } from '@/lib/mapOpacity';
 import { BASEMAP_ORDER, type BasemapId } from '@/data/basemaps';
 import { useDataSources } from '@/hooks/useDataSources';
 import { useFormat } from '@/hooks/useFormat';
@@ -18,22 +20,24 @@ import { MG_BETA_LAYER_ID } from '@/lib/mapScope';
 import type { Messages } from '@/types/i18n';
 import LayerSymbol from './LayerSymbol';
 import SourceNote from './SourceNote';
-import { CheckRow, HAIRLINE, InfoNote } from './panelParts';
+import { InfoNote, RowButton, Section, SwitchRow, choiceLook, type Hue } from './panelParts';
 
 type LayerId = keyof Messages['Map']['layerNames'];
 type GroupKey = keyof Messages['Map']['layerGroups'];
 
-export const LAYER_GROUPS: readonly { key: GroupKey; icon: LucideIcon; ids: readonly LayerId[] }[] = [
-  { key: 'plants', icon: Factory, ids: ['biogas_plant', 'ethanol_plant', 'biomass_thermal_plant', 'biodiesel_plant', 'slaughterhouse'] },
+export const LAYER_GROUPS: readonly { key: GroupKey; icon: LucideIcon; hue: Hue; ids: readonly LayerId[] }[] = [
+  { key: 'plants', icon: Factory, hue: 'green', ids: ['biogas_plant', 'ethanol_plant', 'biomass_thermal_plant', 'biodiesel_plant', 'slaughterhouse'] },
   {
     key: 'gas',
-    icon: Signpost,
+    icon: Cylinder,
+    hue: 'orange',
     ids: ['gas_pipeline_transport', 'gas_pipeline_distribution', 'gas_pipeline_outflow', 'gas_delivery_point', 'compression_station', 'gas_processing_unit'],
   },
-  { key: 'energy', icon: UtilityPole, ids: ['substation', 'transmission_line', 'etes', 'highway_federal', 'highway_state', 'railways'] },
+  { key: 'energy', icon: UtilityPole, hue: 'yellow', ids: ['substation', 'transmission_line', 'etes', 'highway_federal', 'highway_state', 'railways'] },
   {
     key: 'territory',
     icon: MapPinned,
+    hue: 'blue',
     ids: ['municipalities', MG_BETA_LAYER_ID, 'intermediate-regions', 'mapbiomas', 'protected_area_state', 'indigenous_territory', 'settlement'],
   },
 ];
@@ -67,22 +71,20 @@ export interface LayersPanelProps {
   inView?: boolean;
 }
 
-function BasemapPictures({ value, onChange }: { value: BasemapId; onChange: (id: BasemapId) => void }) {
+function BasemapPictures({ label, value, onChange }: { label: string; value: BasemapId; onChange: (id: BasemapId) => void }) {
   const t = useTranslations('Map.basemaps');
   const name = useId();
   return (
-    <div data-tour="map-basemap" role="radiogroup" aria-label={t('heading')} className="grid grid-cols-3 gap-2">
+    <div data-tour="map-basemap" role="radiogroup" aria-label={label} className="grid grid-cols-3 gap-2">
       {BASEMAP_ORDER.map((id) => (
-        <label key={id} className={`cursor-pointer text-center ${id === value ? 'font-semibold text-terra-800' : 'text-ink'}`}>
-          <input type="radio" name={name} checked={id === value} onChange={() => onChange(id)} className="peer sr-only" />
+        <label key={id} className={`cursor-pointer overflow-hidden rounded-[10px] border text-center focus-within:outline focus-within:outline-2 focus-within:outline-offset-1 focus-within:outline-terra-600 ${choiceLook(id === value)}`}>
+          <input type="radio" name={name} checked={id === value} onChange={() => onChange(id)} className="sr-only" />
           <span
             aria-hidden="true"
             style={{ backgroundImage: THUMB[id] }}
-            className={`mb-0.5 block h-[26px] rounded-[5px] peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-terra-600 [@media(pointer:coarse)]:h-7 ${
-              id === value ? 'ring-2 ring-terra-800' : 'ring-1 ring-line'
-            }`}
+            className="block h-[46px]"
           />
-          {t(id)}
+          <span className="block pb-[5px] pt-1">{t(id)}</span>
         </label>
       ))}
     </div>
@@ -94,11 +96,8 @@ export default function LayersPanel({ layers, onLayerToggle, scope, basemap, onB
   const format = useFormat();
   const catalog = useDataSources();
   const id = useId();
-  // In the order they were opened: the third closes the first.
-  const [opened, setOpened] = useState<readonly GroupKey[]>(['plants', 'gas']);
-  const toggle = (key: GroupKey) =>
-    setOpened((open) => (open.includes(key) ? open.filter((k) => k !== key) : [...open, key].slice(-2)));
-  const inSight = LAYER_GROUPS.filter((g) => opened.includes(g.key)).flatMap((g) => g.ids);
+  const [opened, setOpened] = useState<GroupKey | null>('plants');
+  const inSight = LAYER_GROUPS.find((g) => g.key === opened)?.ids ?? [];
   const { counts, missing } = useLayerCounts(scope, inSight, inView);
 
   const why = (layer: PanelLayer): string | undefined => {
@@ -107,64 +106,66 @@ export default function LayersPanel({ layers, onLayerToggle, scope, basemap, onB
     return missing.has(layer.id) && !layer.visible ? t('panel.no_data') : undefined;
   };
 
-  const opacityPct = (((opacity - 0.3) / 0.7) * 100).toFixed(1);
+  const opacityPct = (((opacity - MIN_MAP_OPACITY) / (1 - MIN_MAP_OPACITY)) * 100).toFixed(1);
+
+  const groups = LAYER_GROUPS.map((g) => ({ ...g, items: g.ids.flatMap((layerId) => layers.find((l) => l.id === layerId) ?? []) }))
+    .filter((g) => g.items.length > 0);
+  const open = groups.find((g) => g.key === opened);
 
   return (
     <>
-      <BasemapPictures value={basemap} onChange={onBasemapChange} />
-      <hr className={HAIRLINE} />
-      {LAYER_GROUPS.map(({ key, icon: Icon, ids }) => {
-        const items = ids.map((layerId) => layers.find((l) => l.id === layerId)).filter((l): l is PanelLayer => l !== undefined);
-        if (items.length === 0) return null;
-        const open = opened.includes(key);
-        const on = items.filter((l) => l.visible).length;
-        return (
-          <div key={key}>
-            <button
-              type="button"
-              aria-expanded={open}
-              aria-controls={`${id}-${key}`}
-              onClick={() => toggle(key)}
-              className="flex min-h-[30px] w-full items-center gap-2 text-left text-[0.8125rem] font-semibold text-ink hover:text-terra-800 focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-terra-600 [@media(pointer:coarse)]:min-h-11"
-            >
-              <Icon className="h-4 w-4 shrink-0 text-ink-muted" strokeWidth={1.7} aria-hidden="true" />
-              <span className="flex-1">{t(`layerGroups.${key}`)}</span>
-              {on > 0 && <span className="text-xs font-normal text-ink-muted">{t('panel.on_of', { on, total: items.length })}</span>}
-              <ChevronRight className={`h-3 w-3 shrink-0 text-ink-muted transition-transform ${open ? 'rotate-90' : ''}`} aria-hidden="true" />
-            </button>
-            <div id={`${id}-${key}`} hidden={!open} className="pb-1">
-              {open && items.map((layer) => {
-                const layerId = layer.id as LayerId;
-                const count = counts[layer.id];
-                return (
-                  <CheckRow
-                    key={layer.id}
-                    label={layer.name}
-                    symbol={<LayerSymbol id={layer.id} />}
-                    on={layer.visible}
-                    off={why(layer)}
-                    count={count === undefined ? undefined : format.number(count)}
-                    onToggle={() => onLayerToggle(layer.id, !layer.visible)}
-                  >
-                    <InfoNote title={layer.name} label={t('panel.about', { name: layer.name })}>
-                      <p>{t(`layerAbout.${layerId}`)}</p>
-                      {layer.disabledReason && <p>{layer.disabledReason}</p>}
-                      <SourceNote sources={layerSources(catalog, layer.id)} />
-                    </InfoNote>
-                  </CheckRow>
-                );
-              })}
-            </div>
+      <Section title={t('panel.basemap')}>
+        <BasemapPictures label={t('panel.basemap')} value={basemap} onChange={onBasemapChange} />
+      </Section>
+      <Section title={t('panel.put_on_map')}>
+        <div className="space-y-1.5">
+          {groups.map(({ key, icon, hue, items }) => {
+            const on = items.filter((l) => l.visible).length;
+            return (
+              <RowButton
+                key={key}
+                icon={icon}
+                hue={hue}
+                label={t(`layerGroups.${key}`)}
+                aside={on > 0 ? t('panel.on_count', { on }) : items.length}
+                expanded={opened === key}
+                controls={opened === key ? `${id}-layers` : undefined}
+                onClick={() => setOpened(opened === key ? null : key)}
+              />
+            );
+          })}
+        </div>
+        {open && (
+          <div id={`${id}-layers`} role="group" aria-label={t(`layerGroups.${open.key}`)} className="mt-2">
+            {open.items.map((layer) => {
+              const count = counts[layer.id];
+              return (
+                <SwitchRow
+                  key={layer.id}
+                  label={layer.name}
+                  symbol={<LayerSymbol id={layer.id} />}
+                  on={layer.visible}
+                  off={why(layer)}
+                  count={count === undefined ? undefined : format.number(count)}
+                  onToggle={() => onLayerToggle(layer.id, !layer.visible)}
+                >
+                  <InfoNote title={layer.name} label={t('panel.about', { name: layer.name })}>
+                    <p>{t(`layerAbout.${layer.id as LayerId}`)}</p>
+                    {layer.disabledReason && <p>{layer.disabledReason}</p>}
+                    <SourceNote sources={layerSources(catalog, layer.id)} />
+                  </InfoNote>
+                </SwitchRow>
+              );
+            })}
           </div>
-        );
-      })}
-      <hr className={HAIRLINE} />
-      <div className="flex min-h-7 items-center gap-2">
-        <label htmlFor={`${id}-opacity`} className="shrink-0 text-ink-muted">{t('opacity.label')}</label>
+        )}
+      </Section>
+      <div className="mt-4">
+        <label htmlFor={`${id}-opacity`} className="font-semibold">{t('opacity.label')}</label>
         <input
           id={`${id}-opacity`}
           type="range"
-          min="0.3"
+          min={MIN_MAP_OPACITY}
           max="1"
           step="0.05"
           value={opacity}

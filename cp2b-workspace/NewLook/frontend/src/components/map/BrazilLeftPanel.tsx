@@ -24,7 +24,12 @@ export function BrazilNotice({ view }: { view: BrazilView }) {
   );
 }
 
-export function BrazilControls({ view }: { view: BrazilView }) {
+/** `whole`: the country, which has levels to choose; a state or region is always seen by municipality. */
+export function BrazilControls({ view, missingCrops, whole = true }: {
+  view: BrazilView;
+  missingCrops?: { codes: ReadonlySet<string>; why: string };
+  whole?: boolean;
+}) {
   const { releases, crops } = view;
   return (
     <div className="flex flex-col gap-3">
@@ -39,7 +44,8 @@ export function BrazilControls({ view }: { view: BrazilView }) {
           preliminaryYears={view.preliminaryYears}
           onChange={view.update}
           // /map paints PAM, filled (the Biomass Monitor bar's view); the Monitor page keeps both.
-          hide={['source', 'display']}
+          hide={whole ? ['source', 'display'] : ['source', 'display', 'level']}
+          missingCrops={missingCrops}
         />
       ) : (
         <StateNote error={crops.error} loading={!crops.error} onRetry={() => crops.refetch()} />

@@ -2,14 +2,14 @@
 
 /**
  * The Municípios tab: one state's municipalities by biomethane, in the map's
- * scenario, whole or from one origin. Fifteen a page; a row opens the place, as
+ * scenario, whole or from one origin. Ten a page; a row opens the place, as
  * a click on the map does, and a place picked on the map brings its page.
  */
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { RANKING_MEASURES, RANKING_PAGE_SIZE, type RankedMunicipality, type RankingMeasure } from '@/lib/ranking';
-import { PANEL_BUTTON } from './PotentialPanel';
+import { ChoiceButtons, Section } from './panelParts';
+import { buttonIcon, ORIGIN_ICONS, PANEL_BUTTON } from './PotentialPanel';
 import { useMillions } from './useMillions';
 
 const FOCUS = 'focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-terra-600';
@@ -27,11 +27,13 @@ export interface RankingPanelProps {
   place: string;
   /** Brasil: the ranking is not here. */
   national?: boolean;
+  /** The scenario's name ("Real"). */
+  scenarioLabel?: string;
   /** To São Paulo, from a scope without a ranking. */
   onJump: () => void;
 }
 
-export default function RankingPanel({ rows, measure, onMeasure, picked, onPick, loading = false, place, national = false, onJump }: RankingPanelProps) {
+export default function RankingPanel({ rows, measure, onMeasure, picked, onPick, loading = false, place, national = false, scenarioLabel, onJump }: RankingPanelProps) {
   const t = useTranslations('Map.ranking');
   const tm = useTranslations('Map');
   const millions = useMillions();
@@ -58,57 +60,59 @@ export default function RankingPanel({ rows, measure, onMeasure, picked, onPick,
   const from = page * RANKING_PAGE_SIZE;
   const shown = rows.slice(from, from + RANKING_PAGE_SIZE);
   const top = rows[0].value;
-  const turn = 'grid h-6 w-6 place-items-center rounded text-ink-muted enabled:hover:bg-paper-sunken enabled:hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11';
+  const left = rows.length - from - shown.length;
+  const turn = `min-h-8 flex-1 rounded-[7px] border border-gray-300 px-2 font-semibold text-ink enabled:hover:bg-paper-sunken disabled:cursor-not-allowed disabled:border-line disabled:font-normal disabled:text-ink-muted ${TOUCH} ${FOCUS}`;
   return (
-    <div>
-      <div role="group" aria-label={t('measures_aria')} className="flex gap-x-3">
-        {RANKING_MEASURES.map((m) => (
-          <button
-            key={m}
-            type="button"
-            aria-pressed={m === measure}
-            onClick={() => onMeasure(m)}
-            className={`h-6 ${TOUCH} ${FOCUS} ${m === measure ? 'font-semibold text-terra-800 shadow-[0_2px_0_rgb(var(--terra))]' : 'text-ink-muted hover:text-ink'}`}
-          >
-            {m === 'total' ? t('measures.total') : tm(`categories.${m}`)}
+    <>
+      <Section title={t('what')}>
+        <ChoiceButtons<RankingMeasure>
+          label={t('measures_aria')}
+          value={measure}
+          onChange={onMeasure}
+          options={RANKING_MEASURES.map((m) => ({
+            value: m, label: m === 'total' ? t('measures.total') : tm(`categories.${m}`), icon: buttonIcon(ORIGIN_ICONS[m]),
+          }))}
+        />
+        {scenarioLabel && <p className="mt-1.5 text-xs text-ink-muted">{t('subtitle', { scenario: scenarioLabel })}</p>}
+      </Section>
+      <Section
+        title={page === 0 ? t('top', { count: shown.length }) : t('slice', { from: from + 1, to: from + shown.length })}
+        aside={<abbr title={t('unit_aria')} className="no-underline">{t('unit')}</abbr>}
+      >
+        <ol start={from + 1}>
+          {shown.map((row, i) => {
+            const on = row.code === picked;
+            return (
+              <li key={row.code}>
+                <button
+                  type="button"
+                  aria-current={on || undefined}
+                  onClick={() => onPick(row.code)}
+                  className={`flex min-h-[42px] w-full items-center gap-2.5 rounded-lg text-left hover:bg-paper-sunken ${TOUCH} ${FOCUS} ${on ? 'bg-[#E3F1E9] text-terra-800' : 'text-ink'}`}
+                >
+                  <span className={`grid h-[26px] min-w-[26px] shrink-0 place-items-center rounded-full px-1 font-semibold tabular-nums ${from + i < 3 ? 'bg-terra-600 text-white' : 'bg-[#EBEFF1] text-ink'}`}>{row.position}</span>
+                  <span className="min-w-0 flex-1 pr-1">
+                    <span className="flex gap-2">
+                      <span className="min-w-0 flex-1 truncate font-semibold" title={row.name}>{row.name}</span>
+                      <span className="shrink-0 tabular-nums">{millions(row.value)}</span>
+                    </span>
+                    <span aria-hidden="true" className="mt-[3px] block h-2 rounded bg-[#EBEFF1]">
+                      <span className="block h-full rounded bg-terra-400" style={{ width: `${top > 0 ? (row.value / top) * 100 : 0}%` }} />
+                    </span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+        <p aria-live="polite" className="mb-1.5 mt-2 tabular-nums text-ink-muted">{t('range', { from: from + 1, to: from + shown.length, total: rows.length })}</p>
+        <div className="flex gap-2">
+          <button type="button" disabled={page === 0} onClick={() => setPage(page - 1)} className={turn}>{t('prev')}</button>
+          <button type="button" disabled={left <= 0} onClick={() => setPage(page + 1)} className={turn}>
+            {t('next', { count: left > 0 ? Math.min(left, RANKING_PAGE_SIZE) : RANKING_PAGE_SIZE })}
           </button>
-        ))}
-      </div>
-      <p className="mt-2 flex justify-between text-ink-muted">
-        <span>{t('count', { count: rows.length })}</span>
-        <abbr title={t('unit_aria')} className="no-underline">{t('unit')}</abbr>
-      </p>
-      <ol start={from + 1}>
-        {shown.map((row) => {
-          const on = row.code === picked;
-          return (
-            <li key={row.code}>
-              <button
-                type="button"
-                aria-current={on || undefined}
-                onClick={() => onPick(row.code)}
-                className={`flex min-h-[27px] w-full items-center gap-2 rounded-sm text-left hover:text-terra-800 ${TOUCH} ${FOCUS} ${on ? 'bg-[rgb(var(--terra)/0.11)] font-semibold text-terra-800' : 'text-ink'}`}
-              >
-                <span className="w-6 shrink-0 text-right tabular-nums text-ink-muted">{row.position}</span>
-                <span className="min-w-0 flex-1 truncate" title={row.name}>{row.name}</span>
-                <span aria-hidden="true" className="h-[5px] w-11 shrink-0 bg-paper-sunken">
-                  <span className="block h-full bg-terra-800" style={{ width: `${top > 0 ? (row.value / top) * 100 : 0}%` }} />
-                </span>
-                <span className="w-9 shrink-0 text-right tabular-nums">{millions(row.value)}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-      <div className="mt-1 flex items-center">
-        <p aria-live="polite" className="flex-1 tabular-nums text-ink-muted">{t('range', { from: from + 1, to: from + shown.length })}</p>
-        <button type="button" aria-label={t('prev')} disabled={page === 0} onClick={() => setPage(page - 1)} className={`${turn} ${FOCUS}`}>
-          <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
-        <button type="button" aria-label={t('next')} disabled={from + RANKING_PAGE_SIZE >= rows.length} onClick={() => setPage(page + 1)} className={`${turn} ${FOCUS}`}>
-          <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
-      </div>
-    </div>
+        </div>
+      </Section>
+    </>
   );
 }
