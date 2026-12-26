@@ -645,7 +645,9 @@ def _region_rows(
 
 def get_place_crops(cur, release: str | None, ufs: list[str]) -> dict:
     """What a state or a region grows: each crop's years with a value there, of either source
-    and of each one apart, and its declared area in the last final year. A crop it never had is `null`, never 0."""
+    and of each one apart, and its declared area in the last final year.
+    A crop it never had is `null`, never 0.
+    """
     rel = resolve_release(cur, release)
     if not _published(cur, rel, "biomass_by_unit"):
         raise _not_in_release("the crops of a place")
