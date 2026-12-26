@@ -72,6 +72,7 @@ const BIOMASS_META: { value: BiomassType }[] = [
 ];
 
 
+import LayerSymbol from './LayerSymbol';
 import ColorModeSelector, { buildColorModeOptions } from './ColorModeSelector';
 import { useBottomBarHeight } from './mapWindowShell';
 
@@ -423,6 +424,7 @@ export default function MobileBottomSheet({
                           onChange={e => onLayerToggle(layer.id, e.target.checked)}
                           className="w-4 h-4 text-terra-600"
                         />
+                        <LayerSymbol id={layer.id} />
                         <span className="text-sm text-ink font-medium leading-tight">
                           {getLayerName(layer)}
                         </span>

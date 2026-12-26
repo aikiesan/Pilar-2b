@@ -1926,6 +1926,20 @@ describe('MapComponent', () => {
       });
     });
 
+    it('on phones gives the focus to the profile, not to the card that is leaving', async () => {
+      mockMonitorEnabled = true;
+      window.history.replaceState(null, '', '/map?scope=br');
+      render(<MapComponent />);
+      act(() => { jest.advanceTimersByTime(1500); });
+
+      fireEvent.click(await screen.findByRole('button', { name: 'bbp click' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Ver perfil completo' }));
+      await screen.findByRole('heading', { name: 'Ao longo do tempo' });
+      act(() => { jest.advanceTimersByTime(600); });
+      expect(screen.queryByTestId('map-result-card')).not.toBeInTheDocument();
+      expect(document.activeElement).toHaveAttribute('id', 'map-profile-title');
+    });
+
     it('opens the place panel on a click, selecting with area= (jsdom is a phone: the sheet)', async () => {
       mockMonitorEnabled = true;
       window.history.replaceState(null, '', '/map?scope=br');

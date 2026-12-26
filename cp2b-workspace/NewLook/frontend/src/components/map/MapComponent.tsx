@@ -1155,7 +1155,8 @@ export default function MapComponent({
     let tries = 0;
     let frame = 0;
     const focusHeading = () => {
-      const heading = document.getElementById(PROFILE_TITLE_ID);
+      // On phones the card and the profile share the id, and the one closing stays for its exit (MapPresence).
+      const heading = [...document.querySelectorAll<HTMLElement>(`[id="${PROFILE_TITLE_ID}"]`)].find((el) => !el.closest('[data-leaving]'));
       if (heading) heading.focus({ preventScroll: true });
       else if (tries++ < 30) frame = requestAnimationFrame(focusHeading);
     };

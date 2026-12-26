@@ -66,8 +66,6 @@ export default function RankingPanel({ rows, measure, onMeasure, picked, onPick,
     <>
       <Section title={t('what')}>
         <ChoiceButtons<RankingMeasure>
-          look="tall"
-          columns="grid-cols-4"
           label={t('measures_aria')}
           value={measure}
           onChange={onMeasure}

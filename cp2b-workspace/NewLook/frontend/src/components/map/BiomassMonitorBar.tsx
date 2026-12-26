@@ -85,7 +85,7 @@ export default function BiomassMonitorBar({
   };
 
   const pill = (
-    <div ref={rootRef} className="surface-light relative flex items-stretch">
+    <div ref={rootRef} className="surface-light relative flex items-stretch gap-1">
       <button
         ref={buttonRef}
         type="button"

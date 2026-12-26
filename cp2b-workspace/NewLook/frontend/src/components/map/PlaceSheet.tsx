@@ -9,7 +9,7 @@
  * The sheet is drawn at the page's end, over the site header: the map's own
  * area keeps everything inside it under the header.
  */
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslations } from 'next-intl';
 import { ChevronDown, Search, X } from 'lucide-react';
@@ -73,6 +73,10 @@ function Sheet({ onClose, ...props }: PlacePickerProps & { onClose: () => void }
     setSeen(scope);
     setStep(stepOf(scope));
   }
+  // The row chosen went with its list, and the focus with it: the new step's tab takes it.
+  useEffect(() => {
+    if (document.activeElement === document.body) document.getElementById(`${id}-${stepOf(scope)}`)?.focus();
+  }, [scope, id]);
 
   const take = (option: PlaceOption | undefined) => {
     if (!option) return;

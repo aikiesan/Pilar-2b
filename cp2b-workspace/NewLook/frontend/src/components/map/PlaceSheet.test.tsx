@@ -46,6 +46,21 @@ describe('PlaceSheet', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('keeps the focus in the sheet when a choice brings the next step', () => {
+    const { again } = setup();
+    open();
+    const choose = (name: RegExp, scope: string) => {
+      const option = sheet().getByRole('option', { name });
+      option.focus();
+      fireEvent.click(option);
+      again({ scope });
+    };
+    choose(/^Nordeste/, 'nordeste');
+    expect(tab('Estado')).toHaveFocus();
+    choose(/^Bahia/, '29');
+    expect(tab('Município')).toHaveFocus();
+  });
+
   it('lists every state by name in Brasil, and asks for a state before the municipalities', () => {
     setup();
     open();

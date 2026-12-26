@@ -61,10 +61,12 @@ export function useMonitorYears(view: YearsOf | null, place: string | undefined,
   const changing = changeOn && span !== null;
   const year = changing ? ends.last : (data?.year ?? null);
   const at = (points: readonly YearPoint[] | undefined, y: number | null) => points?.find((p) => p.year === y)?.value ?? null;
-  const forestSum = useMemo(
-    () => (variable === PLANTED_FOREST && data ? Object.values(data.values).reduce<number>((sum, v) => sum + (v ?? 0), 0) : null),
-    [variable, data],
-  );
+  const forestSum = useMemo(() => {
+    if (variable !== PLANTED_FOREST || !data) return null;
+    const values = Object.values(data.values).filter((v) => v !== null);
+    // No municipality with a value is "no data", not a sum of zero.
+    return values.length > 0 ? values.reduce((sum, v) => sum + v, 0) : null;
+  }, [variable, data]);
   const value = forestSum ?? at(own, year);
   const partial = served && feedOwn.data?.source === 'snis';
   const reported = partial ? (feedOwn.data?.points.find((p) => p.year === year)?.reported ?? null) : null;
