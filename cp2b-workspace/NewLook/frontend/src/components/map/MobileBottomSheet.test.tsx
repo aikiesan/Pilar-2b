@@ -8,8 +8,7 @@ jest.mock('next-intl', () => jest.requireActual('@/test/mocks/next-intl-real'));
 let mockMissing = new Set<string>();
 jest.mock('@/hooks/useLayerCounts', () => ({ useLayerCounts: () => ({ counts: {}, missing: mockMissing }) }));
 
-const sheet = (props: Partial<React.ComponentProps<typeof MobileBottomSheet>> = {}) =>
-  render(
+const view = (props: Partial<React.ComponentProps<typeof MobileBottomSheet>> = {}) => (
     <MobileBottomSheet
       selectedResidues={[]} onResiduesChange={jest.fn()}
       biomassType="total" onBiomassTypeChange={jest.fn()}
@@ -22,8 +21,9 @@ const sheet = (props: Partial<React.ComponentProps<typeof MobileBottomSheet>> = 
       scenario="real" onScenarioChange={jest.fn()}
       daltonic={false} onToggleDaltonic={jest.fn()}
       {...props}
-    />,
-  );
+    />
+);
+const sheet = (props: Partial<React.ComponentProps<typeof MobileBottomSheet>> = {}) => render(view(props));
 
 it('shows each layer with its own symbol', () => {
   sheet();
@@ -40,4 +40,43 @@ it('beyond SP and MG leaves out a layer with nothing loaded', () => {
   fireEvent.click(screen.getByRole('button', { name: /^Camadas/ }));
   expect(screen.getAllByRole('checkbox')).toHaveLength(1);
   expect(screen.getByRole('checkbox', { name: 'Usinas de biogás' })).toBeInTheDocument();
+});
+
+it('tells which tab is open, closes with Escape and gives the focus back', () => {
+  sheet();
+  const tab = screen.getByRole('button', { name: /^Camadas/ });
+  expect(tab).toHaveAttribute('type', 'button');
+  expect(tab).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(tab);
+  expect(tab).toHaveAttribute('aria-expanded', 'true');
+  expect(screen.getByRole('button', { name: 'Mapa' })).toHaveAttribute('aria-expanded', 'false');
+  const content = document.getElementById(tab.getAttribute('aria-controls') as string);
+  const slider = screen.getByRole('slider', { name: 'Opacidade do mapa' });
+  expect(content).toContainElement(slider);
+  expect(slider).toHaveAttribute('aria-valuetext', '55%');
+  slider.focus();
+  fireEvent.keyDown(slider, { key: 'Escape' });
+  expect(tab).toHaveAttribute('aria-expanded', 'false');
+  expect(tab).toHaveFocus();
+});
+
+it('gets out of the way of the card when the reader picks a place, the same one too', () => {
+  const { rerender } = render(view({ picks: 1 }));
+  const tab = screen.getByRole('button', { name: /^Camadas/ });
+  fireEvent.click(tab);
+  rerender(view({ picks: 1 }));
+  expect(tab).toHaveAttribute('aria-expanded', 'true');
+  rerender(view({ picks: 2 }));
+  expect(tab).toHaveAttribute('aria-expanded', 'false');
+});
+
+it('leaves the ranking when a place is picked on the map over it', () => {
+  const onLeaveMunicipalities = jest.fn();
+  const ranking = { municipalities: () => <p>ranking</p>, municipalitiesOn: true, onLeaveMunicipalities, initialSheet: 'municipalities' as const };
+  const { rerender } = render(view({ ...ranking, picks: 0 }));
+  expect(screen.getByText('ranking')).toBeInTheDocument();
+  expect(onLeaveMunicipalities).not.toHaveBeenCalled();
+  rerender(view({ ...ranking, picks: 1 }));
+  expect(screen.queryByText('ranking')).not.toBeInTheDocument();
+  expect(onLeaveMunicipalities).toHaveBeenCalledTimes(1);
 });

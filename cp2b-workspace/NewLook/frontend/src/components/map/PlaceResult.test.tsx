@@ -63,9 +63,9 @@ describe('CropResult', () => {
     expect(screen.getByRole('heading', { name: 'Sinop, MT' })).toBeInTheDocument();
     expect(screen.getByText('2º de 2 municípios com valor em MT')).toBeInTheDocument();
     expect(screen.getByText('Área pelo IBGE, 2024').nextSibling).toHaveTextContent('150 mil ha');
-    expect(screen.queryByText('Produção em 2024')).not.toBeInTheDocument();
+    expect(screen.queryByText('Produção pelo IBGE, 2024')).not.toBeInTheDocument();
     rerender(crop('5107909', { sheet: true }));
-    expect(screen.getByText('Produção em 2024').nextSibling).toHaveTextContent('540 mil t');
+    expect(screen.getByText('Produção pelo IBGE, 2024').nextSibling).toHaveTextContent('540 mil t');
   });
 
   it('draws the PAM series without the preliminary years, unless the view asks for them', () => {
@@ -122,6 +122,32 @@ describe('CropResult', () => {
       rerender(crop('5107909', { name: 'Sinop ' }));
       expect(screen.queryByText('Área por satélite, 2024')).not.toBeInTheDocument();
       expect(screen.getByText('Área em 2024').nextSibling).toHaveTextContent('150 mil ha');
+    });
+
+    it('keeps the ratio the map paints when the two areas did not load', () => {
+      mockSeries = {};
+      mockError = new Error('down');
+      const ratioMap = { ...map, source: 'ratio', unit: '1', values: { '5107909': 0.79 } };
+      const { rerender } = render(crop('5107909', { map: ratioMap, state: { ...state, source: 'ratio' } }));
+      expect(screen.getByText('Satélite ÷ IBGE em 2024').nextSibling).toHaveTextContent(/^0,79\s*$/);
+      rerender(crop('5107925', { map: ratioMap, state: { ...state, source: 'ratio' } }));
+      expect(screen.getByText('Satélite ÷ IBGE em 2024').nextSibling).toHaveTextContent(/^sem razão$/);
+    });
+
+    it('says the satellite has no map of a year it does not cover, not that it saw none', () => {
+      mockSeries = { area: both([{ year: 2024, value: 9 }], [{ year: 2025, value: 450000 }], []) };
+      const { rerender } = render(crop('5107909', { map: { ...map, year: 2025 }, satelliteYears: [2008, 2024] }));
+      expect(screen.getByText('Área por satélite, 2025').nextSibling).toHaveTextContent('sem mapa neste ano');
+      rerender(crop('5107909', { map: { ...map, year: 2025 }, satelliteYears: [2008, 2025] }));
+      expect(screen.getByText('Área por satélite, 2025').nextSibling).toHaveTextContent('zero ou não informado');
+    });
+
+    it('gives the declared production, and names it, beside the satellite’s area', () => {
+      mockSeries = { area: both(y(120000), y(150000), y(0.8)), production: pam('t', [[2024, 540000]]) };
+      render(crop('5107909', { sheet: true, map: { ...map, source: 'mapbiomas', values: { '5107909': 120000 } } }));
+      // 999 is the production modelled on the satellite's area.
+      expect(screen.getByText('Produção pelo IBGE, 2024').nextSibling).toHaveTextContent('540 mil t');
+      expect(screen.queryByText(/999/)).not.toBeInTheDocument();
     });
 
     it('ranks nothing by the ratio, and shows one figure for the production', () => {

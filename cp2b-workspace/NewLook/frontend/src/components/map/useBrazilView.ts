@@ -37,7 +37,7 @@ import { parseState, resolveState, serializeState, type MonitorState } from '@/f
 import { useMonitorFormat } from '@/features/monitor/components/useMonitorFormat';
 import { isSynthetic } from '@/features/monitor/components/SyntheticBanner';
 import { ufKey } from '@/features/monitor/lib/keys';
-import { onPlaceYear, satelliteArea, sourceHere, yearsIn } from '@/lib/placeYears';
+import { offersSource, onPlaceYear, sourceHere, yearsIn } from '@/lib/placeYears';
 import { STILL, useYearMaps, type YearMotion } from './useYearMaps';
 
 /** Writes the view into the current query, keeping the parameters that belong to /map. */
@@ -58,10 +58,10 @@ const mapView = (state: MonitorState): MonitorState => ({
   source: state.qty === 'area' ? state.source : 'pam',
   display: 'fill',
 });
-/** The satellite's area and the ratio, only for a crop it maps (in this place, when one is given). */
-const fitSource = (state: MonitorState, crops: Crop[], here?: PlaceCropsResponse): MonitorState => ({
+/** The satellite's area and the ratio, only for a crop that has them (in this place, when one is given). */
+const fitSource = (state: MonitorState, crops: Crop[], preliminary: number[], here?: PlaceCropsResponse): MonitorState => ({
   ...state,
-  source: sourceHere(state.source, crops.find((c) => c.code === state.crop), state.qty, here),
+  source: sourceHere(state, crops.find((c) => c.code === state.crop), preliminary, here),
 });
 function parseMapView(initialSearch: string, scope: MapScope): MonitorState {
   const search = new URLSearchParams(initialSearch);
@@ -80,7 +80,7 @@ const cutTo = (scope: MapScope, data: GeometryResponse | undefined): GeometryRes
 /** The reader's view as this place can show it. */
 function fitToPlace(state: MonitorState, crops: Crop[], preliminary: number[], here: PlaceCropsResponse | undefined): MonitorState {
   const fit = (code: string): MonitorState | null => {
-    const fitted = resolveState(fitSource({ ...state, crop: code }, crops, here), crops, preliminary);
+    const fitted = resolveState(fitSource({ ...state, crop: code }, crops, preliminary, here), crops, preliminary);
     if (!here) return fitted;
     const years = yearsIn(here, crops.find((c) => c.code === fitted.crop), fitted, preliminary);
     return years.length === 0 ? null : onPlaceYear(fitted, years);
@@ -90,7 +90,7 @@ function fitToPlace(state: MonitorState, crops: Crop[], preliminary: number[], h
     const fitted = fit(code);
     if (fitted) return fitted;
   }
-  return resolveState(fitSource(state, crops), crops, preliminary);
+  return resolveState(fitSource(state, crops, preliminary), crops, preliminary);
 }
 
 export function useBrazilView(enabled: boolean, initialSearch: string, motion: YearMotion = STILL, scope: MapScope = SCOPE_BRAZIL) {
@@ -136,7 +136,7 @@ export function useBrazilView(enabled: boolean, initialSearch: string, motion: Y
       // A pick changes nothing the reader chose: a crop this place lacks stays chosen for the next one.
       const from = Object.keys(patch).every((key) => key === 'area' || key === 'level') ? raw : state;
       const next = mapView({ ...from, level: raw.level, ...patch });
-      setRaw(crops.data ? resolveState(fitSource(next, crops.data.crops), crops.data.crops, preliminaryYears) : next);
+      setRaw(crops.data ? resolveState(fitSource(next, crops.data.crops, preliminaryYears), crops.data.crops, preliminaryYears) : next);
     },
     [state, raw, crops.data, preliminaryYears],
   );
@@ -162,7 +162,7 @@ export function useBrazilView(enabled: boolean, initialSearch: string, motion: Y
       new Set(
         here && crops.data
           ? crops.data.crops
-              .filter((c) => yearsIn(here, c, resolveState(fitSource({ ...state, crop: c.code }, crops.data!.crops, here), crops.data!.crops, preliminaryYears), preliminaryYears).length === 0)
+              .filter((c) => yearsIn(here, c, resolveState(fitSource({ ...state, crop: c.code }, crops.data!.crops, preliminaryYears, here), crops.data!.crops, preliminaryYears), preliminaryYears).length === 0)
               .map((c) => c.code)
           : [],
       ),
@@ -226,7 +226,9 @@ export function useBrazilView(enabled: boolean, initialSearch: string, motion: Y
     /** The crops the place has no value for, in any year on offer. */
     missingCrops,
     years,
-    hasSatellite: satelliteArea(crop, state.qty, here),
+    hasSatellite: offersSource('mapbiomas', state, crop, preliminaryYears, here),
+    /** The two sources share a year on offer, so there is a ratio to paint. */
+    hasRatio: offersSource('ratio', state, crop, preliminaryYears, here),
     state,
     update,
     restore,

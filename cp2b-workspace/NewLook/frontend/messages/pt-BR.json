@@ -845,6 +845,7 @@
       "satellite_normal": "Normal: o IBGE levanta quanto foi plantado em cada município.",
       "satellite_seen": "Satélite: a lavoura é contada em imagens feitas do espaço.",
       "satellite_ratio": "Razão: a área do satélite dividida pela do IBGE. Abaixo de 1, o satélite contou menos. A razão de um estado só usa os municípios que podem ser comparados.",
+      "ratio_off": "Sem razão: as duas fontes não têm um ano em comum.",
       "satellite_differ": "Os dois números podem ser diferentes. Fontes: IBGE (PAM) e MapBiomas.",
       "open_monitor": "Abrir no Monitor de Biomassa",
       "none_in": "não há em {uf}",
@@ -1419,7 +1420,10 @@
       "see_state": "Ver este estado",
       "area_mapbiomas": "Área por satélite, {year}",
       "area_pam": "Área pelo IBGE, {year}",
+      "no_map_this_year": "sem mapa neste ano",
+      "production_pam": "Produção pelo IBGE, {year}",
       "not_mapped": "não mapeada",
+      "ratio_none": "sem razão",
       "ratio": "Satélite ÷ IBGE: {value}",
       "no_ratio": {
         "no_class": "Sem razão: o satélite não mapeia esta cultura.",

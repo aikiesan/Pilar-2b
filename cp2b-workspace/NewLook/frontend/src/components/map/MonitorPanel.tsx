@@ -54,6 +54,8 @@ export interface MonitorPanelProps {
   preliminaryYears: number[];
   /** The satellite counts the picked crop's area. */
   hasSatellite: boolean;
+  /** Its two sources share a year. */
+  hasRatio?: boolean;
   /** The same view on the Monitor's own page; none for what that page does not have. */
   monitorHref?: string;
   loading?: boolean;
@@ -107,7 +109,7 @@ function YearRow({ years, value, preliminary, onChange }: { years: number[]; val
 }
 
 export default function MonitorPanel({
-  uf, place, crops, missingCrops, pick, years, preliminaryYears, hasSatellite, monitorHref, loading = false, onChange, feed,
+  uf, place, crops, missingCrops, pick, years, preliminaryYears, hasSatellite, hasRatio = true, monitorHref, loading = false, onChange, feed,
   level, prelim, empty = false, onBack, notice, time,
 }: MonitorPanelProps) {
   const t = useTranslations('Map.monitor_bar');
@@ -264,7 +266,7 @@ export default function MonitorPanel({
                   label={tp('area_from')}
                   value={pick.source}
                   onChange={(source) => onChange({ source })}
-                  options={AREA_SOURCES.map((s) => ({ value: s, label: tp(`area_sources.${s}`) }))}
+                  options={AREA_SOURCES.map((s) => ({ value: s, label: tp(`area_sources.${s}`), off: s === 'ratio' && !hasRatio ? tp('ratio_off') : undefined }))}
                 />
               </div>
             )}
