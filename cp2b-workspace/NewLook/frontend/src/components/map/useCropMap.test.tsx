@@ -54,7 +54,7 @@ describe('useCropMap', () => {
     const { result } = renderHook(() => useCropMap(true, 'scope=sp'));
     act(() => result.current.update({ crop: 'sugarcane' }));
     expect(result.current.active).toBe(true);
-    expect(result.current.pick).toEqual({ crop: 'sugarcane', qty: 'area', year: 2024, satellite: false });
+    expect(result.current.pick).toEqual({ crop: 'sugarcane', qty: 'area', year: 2024, source: 'pam' });
     expect(mockMapValues).toHaveBeenLastCalledWith(4, {
       crop: 'sugarcane', metric: 'area', source: 'pam', year: 2024, level: 'municipality',
     });
@@ -77,7 +77,7 @@ describe('useCropMap', () => {
       mockPlaceCrops.mockImplementation(() => cotton([2020, 2021]));
       const { result } = renderHook(() => useCropMap(true, link, 'SP'));
       expect(mockPlaceCrops).toHaveBeenLastCalledWith(4, 'SP');
-      expect(result.current.pick).toEqual({ crop: 'cotton', qty: 'area', year: 2021, satellite: true });
+      expect(result.current.pick).toEqual({ crop: 'cotton', qty: 'area', year: 2021, source: 'mapbiomas' });
       expect(result.current.years).toEqual([2020, 2021]);
       expect(new URLSearchParams(window.location.search).get('year')).toBe('2021');
     });
@@ -85,7 +85,7 @@ describe('useCropMap', () => {
     it('shows the declared area where the satellite never saw the crop', () => {
       mockPlaceCrops.mockImplementation(() => cotton(null));
       const { result } = renderHook(() => useCropMap(true, link, 'SP'));
-      expect(result.current.pick).toMatchObject({ satellite: false, year: 2024 });
+      expect(result.current.pick).toMatchObject({ source: 'pam', year: 2024 });
       expect(result.current.hasSatellite).toBe(false);
     });
 
@@ -103,7 +103,7 @@ describe('useCropMap', () => {
   it('reopens a shared crop link painted', () => {
     const { result } = renderHook(() => useCropMap(true, 'scope=sp&crop=coffee&qty=production&year=2023'));
     expect(result.current.active).toBe(true);
-    expect(result.current.pick).toEqual({ crop: 'coffee', qty: 'production', year: 2023, satellite: false });
+    expect(result.current.pick).toEqual({ crop: 'coffee', qty: 'production', year: 2023, source: 'pam' });
   });
 
   it('asks for the classes of the state in view', () => {
@@ -116,8 +116,8 @@ describe('useCropMap', () => {
     const { result } = renderHook(() => useCropMap(true, 'scope=sp', 'SP'));
     act(() => result.current.update({ crop: 'sugarcane' }));
     expect(result.current.hasSatellite).toBe(true);
-    act(() => result.current.update({ satellite: true }));
-    expect(result.current.pick.satellite).toBe(true);
+    act(() => result.current.update({ source: 'mapbiomas' }));
+    expect(result.current.pick.source).toBe('mapbiomas');
     expect(mockMapValues).toHaveBeenLastCalledWith(4, expect.objectContaining({ source: 'mapbiomas', metric: 'area' }));
     expect(new URLSearchParams(window.location.search).get('source')).toBe('mapbiomas');
     // The satellite counts area only: production is the declared one again.
@@ -130,13 +130,35 @@ describe('useCropMap', () => {
   it('keeps the declared area for a crop the satellite does not map', () => {
     const { result } = renderHook(() => useCropMap(true, 'scope=sp&crop=corn_1st&source=mapbiomas', 'SP'));
     expect(result.current.hasSatellite).toBe(false);
-    expect(result.current.pick.satellite).toBe(false);
+    expect(result.current.pick.source).toBe('pam');
     expect(mockMapValues).toHaveBeenLastCalledWith(4, expect.objectContaining({ crop: 'corn_1st', source: 'pam' }));
   });
 
   it('reopens a satellite link', () => {
     const { result } = renderHook(() => useCropMap(true, 'scope=sp&crop=soybean&source=mapbiomas', 'SP'));
-    expect(result.current.pick.satellite).toBe(true);
+    expect(result.current.pick.source).toBe('mapbiomas');
+  });
+
+  it('paints the ratio of the two areas, in the years both have, and says so in the link', () => {
+    mockPlaceCrops.mockImplementation(() =>
+      answer({ year: 2024, crops: [{ code: 'cotton', years: [2018, 2025], area_ha: 1, sources: { pam: [2019, 2025], mapbiomas: [2018, 2021] } }] }));
+    const { result } = renderHook(() => useCropMap(true, 'scope=sp&crop=cotton&source=ratio&year=2024', 'SP'));
+    expect(result.current.pick).toEqual({ crop: 'cotton', qty: 'area', year: 2021, source: 'ratio' });
+    expect(result.current.years).toEqual([2019, 2020, 2021]);
+    expect(mockMapValues).toHaveBeenCalledWith(4, expect.objectContaining({ source: 'ratio', metric: 'area', year: 2021 }));
+    expect(new URLSearchParams(window.location.search).get('source')).toBe('ratio');
+    // The ratio is of areas only.
+    act(() => result.current.update({ qty: 'production' }));
+    expect(result.current.pick.source).toBe('pam');
+  });
+
+  it.each([
+    ['a crop the satellite does not map', 'corn_1st', null],
+    ['two sources that share no year there', 'cotton', { pam: [2022, 2025], mapbiomas: [2018, 2020] }],
+  ])('has no ratio for %s', (_what, crop, sources) => {
+    mockPlaceCrops.mockImplementation(() => answer({ year: 2024, crops: [{ code: crop, years: [2018, 2025], area_ha: 1, ...(sources && { sources }) }] }));
+    const { result } = renderHook(() => useCropMap(true, `scope=sp&crop=${crop}&source=ratio`, 'SP'));
+    expect(result.current.pick).toMatchObject({ crop, source: 'pam' });
   });
 
   it('clears back to the biogas view and out of the URL', () => {

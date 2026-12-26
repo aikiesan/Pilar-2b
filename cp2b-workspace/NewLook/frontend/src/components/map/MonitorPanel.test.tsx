@@ -5,6 +5,7 @@ import { axe } from 'jest-axe';
 import MonitorPanel from './MonitorPanel';
 
 jest.mock('next-intl', () => jest.requireActual('@/test/mocks/next-intl-real'));
+jest.mock('@/navigation', () => ({ Link: ({ children, ...props }: React.ComponentProps<'a'>) => <a {...props}>{children}</a> }));
 const mockFeed = jest.fn();
 jest.mock('@/features/monitor/api/queries', () => ({ useEmptyFeedstocks: (vars: string[], uf?: string) => mockFeed(vars, uf) }));
 
@@ -21,7 +22,7 @@ const setup = (props: Partial<React.ComponentProps<typeof MonitorPanel>> = {}) =
       uf="SP"
       place="São Paulo"
       crops={crops}
-      pick={{ crop: null, qty: 'area', year: null, satellite: false }}
+      pick={{ crop: null, qty: 'area', year: null, source: 'pam' }}
       years={[]}
       preliminaryYears={[]}
       hasSatellite={false}
@@ -34,7 +35,7 @@ const setup = (props: Partial<React.ComponentProps<typeof MonitorPanel>> = {}) =
   return { ...view, ...on };
 };
 const sector = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}`) });
-const soy = { crop: 'soybean', qty: 'area' as const, year: 2023, satellite: false };
+const soy = { crop: 'soybean', qty: 'area' as const, year: 2023, source: 'pam' };
 
 beforeEach(() => mockFeed.mockReturnValue(new Set()));
 
@@ -105,19 +106,29 @@ describe('MonitorPanel', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it('offers the satellite as one box, off by default, only where there is satellite area', () => {
-    const { rerender, onChange } = setup({ pick: soy, years: [2023], hasSatellite: true });
-    const box = screen.getByRole('switch', { name: 'Medir por satélite' });
-    expect(box).toHaveAttribute('aria-checked', 'false');
-    fireEvent.click(box);
-    expect(onChange).toHaveBeenCalledWith({ satellite: true });
-    fireEvent.click(screen.getByRole('button', { name: 'Sobre: Medir por satélite' }));
+  it('offers the area by IBGE, by satellite or their ratio, only where there is satellite area', () => {
+    const { unmount, onChange } = setup({ pick: soy, years: [2023], hasSatellite: true });
+    const group = screen.getByRole('group', { name: 'Área segundo' });
+    expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual(['IBGE', 'Satélite', 'Razão']);
+    expect(within(group).getByRole('button', { name: 'IBGE' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(within(group).getByRole('button', { name: 'Satélite' }));
+    expect(onChange).toHaveBeenCalledWith({ source: 'mapbiomas' });
+    fireEvent.click(within(group).getByRole('button', { name: 'Razão' }));
+    expect(onChange).toHaveBeenCalledWith({ source: 'ratio' });
+    fireEvent.click(screen.getByRole('button', { name: 'Sobre: Área segundo' }));
     expect(screen.getByRole('dialog')).toHaveTextContent('Os dois números podem ser diferentes');
-    rerender(
-      <MonitorPanel uf="SP" place="São Paulo" crops={crops} pick={soy} years={[2023]} preliminaryYears={[]} hasSatellite={false}
-        onChange={onChange} feed={{ pick: { variable: null, year: null }, years: [], off: {}, onChange: jest.fn() }} />,
-    );
-    expect(screen.queryByRole('switch', { name: 'Medir por satélite' })).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toHaveTextContent('Abaixo de 1');
+    unmount();
+    setup({ pick: soy, years: [2023], hasSatellite: false });
+    expect(screen.queryByRole('group', { name: 'Área segundo' })).not.toBeInTheDocument();
+  });
+
+  it('links to the same view on the Monitor page, for a crop', () => {
+    const { unmount } = setup({ pick: soy, years: [2023], monitorHref: '/monitor?crop=soybean' });
+    expect(screen.getByRole('link', { name: 'Abrir no Monitor de Biomassa' })).toHaveAttribute('href', expect.stringContaining('/monitor?crop=soybean'));
+    unmount();
+    setup({ pick: soy, years: [2023] });
+    expect(screen.queryByRole('link', { name: 'Abrir no Monitor de Biomassa' })).not.toBeInTheDocument();
   });
 
   it('keeps a biomass the state does not have in sight, off, with the reason; only the open sector is checked', () => {
@@ -172,13 +183,13 @@ describe('MonitorPanel', () => {
   });
 
   it('says when the painted view has no value in the state', () => {
-    setup({ pick: { ...soy, crop: 'cotton', satellite: true }, years: [2023], hasSatellite: true, empty: true });
+    setup({ pick: { ...soy, crop: 'cotton', source: 'mapbiomas' }, years: [2023], hasSatellite: true, empty: true });
     expect(screen.getByText('Sem valor em São Paulo neste ano.')).toBeInTheDocument();
   });
 
   it('does not say it of the year while the change between two others is painted', () => {
     const info = { bars: [], loading: false, unit: 'ha', partial: false, year: 2023, total: null, span: [2022, 2023], changed: undefined };
-    setup({ pick: { ...soy, crop: 'cotton', satellite: true }, years: [2022, 2023, 2024], hasSatellite: true, empty: true, time: { info, change: true, onChangeMode: jest.fn(), playing: false, onPlay: jest.fn() } as never });
+    setup({ pick: { ...soy, crop: 'cotton', source: 'mapbiomas' }, years: [2022, 2023, 2024], hasSatellite: true, empty: true, time: { info, change: true, onChangeMode: jest.fn(), playing: false, onPlay: jest.fn() } as never });
     expect(screen.getByText('2022 a 2023')).toBeInTheDocument();
     expect(screen.queryByText('Sem valor em São Paulo neste ano.')).not.toBeInTheDocument();
   });

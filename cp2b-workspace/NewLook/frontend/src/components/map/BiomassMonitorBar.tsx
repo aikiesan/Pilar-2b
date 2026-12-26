@@ -34,6 +34,7 @@ export default function BiomassMonitorBar({
   preliminaryYears,
   allowNone,
   hasSatellite,
+  monitorHref,
   loading = false,
   onOpen,
   onChange,
@@ -138,6 +139,7 @@ export default function BiomassMonitorBar({
               preliminaryYears={preliminaryYears}
               allowNone={allowNone}
               hasSatellite={hasSatellite}
+              monitorHref={monitorHref}
               loading={loading}
               onChange={onChange}
               onClear={onClear}

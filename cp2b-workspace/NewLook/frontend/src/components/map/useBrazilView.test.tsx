@@ -81,12 +81,21 @@ describe('useBrazilView', () => {
     expect(corn.result.current.state.source).toBe('pam');
   });
 
-  it('paints PAM, filled, on /map even when the link asks for the ratio or dots', () => {
-    // The Monitor page keeps every source and display.
-    for (const query of ['source=ratio', 'display=dots']) {
-      const { result } = renderHook(() => useBrazilView(true, `scope=br&crop=soybean&${query}`));
-      expect(result.current.state).toMatchObject({ source: 'pam', display: 'fill' });
-    }
+  it('paints filled on /map even when the link asks for dots', () => {
+    // The Monitor page keeps every display.
+    const { result } = renderHook(() => useBrazilView(true, 'scope=br&crop=soybean&display=dots'));
+    expect(result.current.state).toMatchObject({ source: 'pam', display: 'fill' });
+  });
+
+  it('paints the ratio of the two areas, for area only and for a crop both sources have', () => {
+    const { result } = renderHook(() => useBrazilView(true, 'scope=br&crop=soybean&source=ratio'));
+    expect(result.current.state.source).toBe('ratio');
+    expect(mockMapValues).toHaveBeenCalledWith(4, expect.objectContaining({ crop: 'soybean', metric: 'area', source: 'ratio' }));
+    expect(new URLSearchParams(window.location.search).get('source')).toBe('ratio');
+    act(() => result.current.update({ qty: 'production' }));
+    expect(result.current.state.source).toBe('pam');
+    const corn = renderHook(() => useBrazilView(true, 'scope=br&crop=corn_1st&source=ratio'));
+    expect(corn.result.current.state.source).toBe('pam');
   });
 
   it('reads the view from the link it opened with', () => {

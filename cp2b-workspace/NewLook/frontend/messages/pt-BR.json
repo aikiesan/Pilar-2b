@@ -464,7 +464,8 @@
       "sources": {
         "ppm": "PPM (IBGE)",
         "snis": "SNIS",
-        "mapbiomas": "MapBiomas"
+        "mapbiomas": "MapBiomas",
+        "ratio": "MapBiomas e PAM (IBGE)"
       },
       "units": {
         "head": "cab.",
@@ -488,7 +489,8 @@
       },
       "step_sector": "1. Escolha o setor",
       "step_product": "2. Escolha o produto",
-      "step_time": "3. Veja no tempo"
+      "step_time": "3. Veja no tempo",
+      "ratio_name": "Satélite ÷ IBGE"
     },
     "profilePanel": {
       "detail_aria": "Detalhes do município de {name}",
@@ -678,7 +680,8 @@
       "title": "Legenda",
       "on_map": "No mapa",
       "few": "com valor",
-      "few_note": "Poucos municípios para dividir em faixas."
+      "few_note": "Poucos municípios para dividir em faixas.",
+      "ratio_note": "Abaixo de 1, o satélite contou menos área que o IBGE."
     },
     "potentialCategory": {
       "high": "Alto potencial",
@@ -832,11 +835,18 @@
         "rgint": "Região intermediária",
         "uf": "Estado"
       },
-      "satellite": "Medir por satélite",
+      "area_from": "Área segundo",
+      "area_sources": {
+        "pam": "IBGE",
+        "mapbiomas": "Satélite",
+        "ratio": "Razão"
+      },
       "satellite_title": "Duas formas de medir a área",
       "satellite_normal": "Normal: o IBGE levanta quanto foi plantado em cada município.",
       "satellite_seen": "Satélite: a lavoura é contada em imagens feitas do espaço.",
+      "satellite_ratio": "Razão: a área do satélite dividida pela do IBGE. Abaixo de 1, o satélite contou menos. A razão de um estado só usa os municípios que podem ser comparados.",
       "satellite_differ": "Os dois números podem ser diferentes. Fontes: IBGE (PAM) e MapBiomas.",
+      "open_monitor": "Abrir no Monitor de Biomassa",
       "none_in": "não há em {uf}",
       "sign_in_to_see": "entre para ver",
       "access_pending": "acesso em análise",
@@ -1406,7 +1416,17 @@
       "loading": "carregando",
       "rank_short": "{rank}º de {n}",
       "rank_short_methane": "{rank}º de {n} em metano",
-      "see_state": "Ver este estado"
+      "see_state": "Ver este estado",
+      "area_mapbiomas": "Área por satélite, {year}",
+      "area_pam": "Área pelo IBGE, {year}",
+      "not_mapped": "não mapeada",
+      "ratio": "Satélite ÷ IBGE: {value}",
+      "no_ratio": {
+        "no_class": "Sem razão: o satélite não mapeia esta cultura.",
+        "no_declared": "Sem razão: o IBGE não tem área declarada neste ano.",
+        "no_satellite": "Sem razão: não há valor do satélite neste ano.",
+        "not_comparable": "Sem razão: as duas áreas não são comparáveis aqui."
+      }
     },
     "layerAbout": {
       "municipalities": "Os municípios e as cores do mapa.",

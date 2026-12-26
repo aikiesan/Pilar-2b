@@ -12,11 +12,13 @@
  * (MAP_PALETTES), or the colour-vision-safe palette when daltonic is on. A ramp
  * has 8 stops and the map has 5 positive classes, so 5 stops are spread over
  * the whole ramp (0, 2, 4, 5, 7): taking the first five would lose its dark end.
+ * The ratio of the two areas is not an amount: it has the Monitor's own two-way
+ * colours, orange below 1 and blue above, whatever the palette.
  * A zero and "no value" stay off the ramp. They are apart only where the source
  * serves its zeros (servesZeros); in a crop map they are one class.
  */
 import type { MapResponse, Unit } from '@/features/monitor/api/types';
-import { classFor, classKeys } from '@/features/monitor/lib/classes';
+import { CLASS_COLOR, classFor, classKeys } from '@/features/monitor/lib/classes';
 import {
   getCvdRamp,
   getPaletteRamp,
@@ -53,6 +55,11 @@ const servesZeros = (map: PaintMap) => map.variable !== undefined;
 /** classFor only asks whether the map is a ratio; every other unit is a magnitude. */
 const classUnit = (unit: string): Unit => (unit === '1' ? '1' : 't');
 
+const isRatio = (map: PaintMap) => map.unit === '1';
+/** The five colours of this map, lowest class first. */
+const colorsOf = (map: PaintMap, colors: readonly string[]): readonly string[] =>
+  isRatio(map) ? classKeys('1').map((key) => CLASS_COLOR[key]) : colors;
+
 /** `n` stops spread over the whole ramp, first and last included. */
 export function spreadStops(ramp: readonly string[], n = CROP_CLASS_COUNT): string[] {
   if (ramp.length <= n) return [...ramp];
@@ -87,6 +94,7 @@ export function cropFillFor(
   if (!map || map.unavailable) return null;
   const keys = classKeys(classUnit(map.unit));
   const few = tooFewToClass(map);
+  const shades = colorsOf(map, colors);
   return (code: string) => {
     if (few) {
       const value = map.values[code];
@@ -95,7 +103,7 @@ export function cropFillFor(
     const cls = classFor(map.values[code], map.breaks, classUnit(map.unit));
     if (cls === 'zero') return servesZeros(map) ? ZERO_FILL : NO_DATA_FILL;
     const index = keys.indexOf(cls);
-    return index === -1 ? NO_DATA_FILL : colors[index];
+    return index === -1 ? NO_DATA_FILL : shades[index];
   };
 }
 
@@ -108,17 +116,19 @@ export interface CropLegendRow {
   to: number | null;
 }
 
-/** The legend, highest class first like the potential's: the served breaks (when there are any), then zero and no value. A map without any value has the last row only: its breaks are another year's. */
+/** The legend, highest class first like the potential's: the served breaks (when there are any), then zero and no value. A ratio goes from the lowest. A map without any value has the last row only: its breaks are another year's. */
 export function cropLegendRows(map: PaintMap, colors: readonly string[]): CropLegendRow[] {
   const none: CropLegendRow = { kind: 'novalue', color: NO_DATA_FILL, from: null, to: null };
-  if (!Object.values(map.values).some((v) => typeof v === 'number' && (v !== 0 || servesZeros(map)))) return [none];
+  if (!Object.values(map.values).some((v) => typeof v === 'number' && (v !== 0 || isRatio(map) || servesZeros(map)))) return [none];
   const rows: CropLegendRow[] = [];
   const b = map.breaks;
   if (b && b.length === 4) {
     const edges: Array<number | null> = [null, ...b, null];
+    const shades = colorsOf(map, colors);
     for (let i = CROP_CLASS_COUNT - 1; i >= 0; i--) {
-      rows.push({ kind: 'class', color: colors[i], from: edges[i], to: edges[i + 1] });
+      rows.push({ kind: 'class', color: shades[i], from: edges[i], to: edges[i + 1] });
     }
+    if (isRatio(map)) rows.reverse();
   }
   if (tooFewToClass(map)) rows.push({ kind: 'few', color: colors[FEW_COLOR], from: null, to: null });
   if (servesZeros(map)) rows.push({ kind: 'zero', color: ZERO_FILL, from: 0, to: 0 });

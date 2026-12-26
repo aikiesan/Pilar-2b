@@ -65,7 +65,7 @@ function Face({ look, name, detail, opens = false }: { look?: { icon: LucideIcon
 }
 
 /** What the Monitor paints now: its key in the registry, or its own name when the registry has none. */
-export type MonitorSource = { key: string; year: number | null } | { key: null; label: string; year: number | null };
+export type MonitorSource = { key: string; year: number | null; /** The one it is divided into, by its name. */ alongside?: string } | { key: null; label: string; year: number | null };
 
 export interface SourcesPanelProps {
   /** The layers the scope can show. */
@@ -126,7 +126,8 @@ export default function SourcesPanel({ layerIds, visibleLayerIds, potentialOn, m
   const plain = 'flex min-h-[46px] items-center gap-2.5 border-b py-1 border-line';
   // The satellite areas (bbp) and planted forest are both MapBiomas Collection 11. The registry's
   // land-use entry is Collection 10, so this one goes by its name until the registry has it.
-  const landCover = monitorOn?.key !== null && (
+  const unlistedName = monitorOn?.key === null ? monitorOn.label : monitorOn?.alongside;
+  const landCover = !unlistedName && (
     <li key="land-cover" className={plain}><Face look={LOOKS.land_cover} name={t('source_names.land_cover')} detail={LAND_COVER_SOURCE} /></li>
   );
   const truckRow = (
@@ -136,12 +137,12 @@ export default function SourcesPanel({ layerIds, visibleLayerIds, potentialOn, m
       </InfoNote>
     </li>
   );
-  const unlisted = monitorOn?.key === null && (
+  const unlisted = monitorOn && unlistedName && (
     <li key="unlisted" className={plain}>
       <Face
         look={LOOKS.land_cover}
         name={t('source_names.land_cover')}
-        detail={[monitorOn.label, monitorOn.year !== null && t('year_on_map', { year: monitorOn.year })].filter(Boolean).join(', ')}
+        detail={[unlistedName, monitorOn.year !== null && t('year_on_map', { year: monitorOn.year })].filter(Boolean).join(', ')}
       />
     </li>
   );

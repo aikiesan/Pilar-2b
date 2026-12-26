@@ -42,19 +42,25 @@ export default function CropLegend({ map, colors, title, scopeLabel, noValueLabe
   // The served unit, in words where the API code is not one (head → cab., mil_m3 → mil m³).
   const worded = WORDED_UNITS.find((u) => u === map.unit);
   const unitWord = worded ? t(`monitor_bar.units.${worded}`) : map.unit;
-  const unit = map.unit === '1' ? '' : ` ${unitWord}`;
+  const ratio = map.unit === '1';
+  const unit = ` ${unitWord}`;
+  const plain = (v: number) => format.number(v, { decimals: 2 });
 
   const label = (row: CropLegendRow): string => {
     if (row.kind === 'few') return t('legend.few');
     if (row.kind === 'zero') return t('legend.zero');
-    if (row.kind === 'novalue') return noValueLabel ?? tm('legend.novalue');
+    if (row.kind === 'novalue') return noValueLabel ?? tm(ratio ? 'legend.blank' : 'legend.novalue');
+    if (ratio) {
+      if (row.from === null) return tm('legend.under', { v: plain(row.to as number) });
+      return row.to === null ? tm('legend.over', { v: plain(row.from) }) : tm('legend.between', { a: plain(row.from), b: plain(row.to) });
+    }
     if (row.from === null && row.to !== null) return `< ${format.compact(row.to)}${unit}`;
     if (row.to === null && row.from !== null) return `≥ ${format.compact(row.from)}${unit}`;
     return `${format.compact(row.from as number)}–${format.compact(row.to as number)}${unit}`;
   };
   const rows = cropLegendRows(map, colors);
 
-  return <LegendFrame title={title} scopeLabel={scopeLabel} note={tooFewToClass(map) ? t('legend.few_note') : undefined} rows={rows.map((row) => ({ color: row.color, label: label(row), apart: row.kind === 'zero' }))} />;
+  return <LegendFrame title={title} scopeLabel={scopeLabel} note={ratio ? t('legend.ratio_note') : tooFewToClass(map) ? t('legend.few_note') : undefined} rows={rows.map((row) => ({ color: row.color, label: label(row), apart: row.kind === 'zero' }))} />;
 }
 
 /** The card, header, fold and swatch rows both of the Monitor's legends use. */

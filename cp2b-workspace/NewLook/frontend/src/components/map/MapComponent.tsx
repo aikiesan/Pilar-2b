@@ -115,7 +115,7 @@ import StateNote from '@/features/monitor/components/StateNote';
 import { BiogasResult, CropResult, FeedstockResult } from './PlaceResult';
 import { matchesMunicipality, searchMunicipalities, ufAbbreviation } from '@/lib/municipalitySearch';
 import { MONITOR_ENABLED } from '@/features/monitor/flags';
-import { MONITOR_PARAMS } from '@/features/monitor/lib/state';
+import { MONITOR_PARAMS, serializeState } from '@/features/monitor/lib/state';
 import { CLASS_COLOR } from '@/features/monitor/lib/classes';
 import { BBP_LAYER_CLASS } from '@/features/monitor/components/BbpBiomassLayer';
 import BbpLegend from '@/features/monitor/components/BbpLegend';
@@ -125,6 +125,7 @@ import { CP2B_LINK_PARAMS, scopeParamValue } from './mapScopeParam';
 import { flyMapTo } from '@/lib/mapFlight';
 import { useBrazilView } from './useBrazilView';
 import { cropState, useCropMap, type CropPick } from './useCropMap';
+import { MONITOR_SOURCE } from './MonitorControls';
 import { useFeedstockView, type FeedstockPick } from './useFeedstockView';
 import { useHeldPaint } from './useHeldPaint';
 import type { MonitorState } from '@/features/monitor/lib/state';
@@ -1038,9 +1039,9 @@ export default function MapComponent({
     pendingPick.current = toMonitor ? null : carried;
     if (toMonitor) {
       // The crop on the map goes along too; the place shows its largest one if it has none of it.
-      const { crop, qty, year, satellite } = cropPick;
+      const { crop, qty, year, source } = cropPick;
       const painted = !monitorOnly && cropOn && crop
-        ? { crop, qty, source: satellite ? ('mapbiomas' as const) : ('pam' as const), ...(year === null ? {} : { year }) }
+        ? { crop, qty, source, ...(year === null ? {} : { year }) }
         : {};
       updateBrazil({ ...painted, area: carried, ...(next === SCOPE_BRAZIL && carried ? { level: 'municipality' as const } : {}) });
     }
@@ -1742,7 +1743,7 @@ export default function MapComponent({
     pick.crop
       ? [
           tMonitor.has(`crops.${cropKey(pick.crop)}`) ? tMonitor(`crops.${cropKey(pick.crop)}`) : pick.crop,
-          tMonitor(`metrics.${pick.qty}`),
+          pick.source === 'ratio' ? tBar('ratio_name') : tMonitor(`metrics.${pick.qty}`),
           pick.year ?? '',
         ].filter(Boolean).join(' · ')
       : '';
@@ -2001,7 +2002,7 @@ export default function MapComponent({
   const paintedName = !monitorData
     ? ''
     : 'crop' in monitorData
-      ? cropTitle({ crop: monitorData.crop, qty: monitorData.metric, year: null, satellite: false })
+      ? cropTitle({ crop: monitorData.crop, qty: monitorData.metric, year: null, source: monitorData.source })
       : isFeedstock(monitorData.variable) ? tBar(`feedstock.${monitorData.variable}`) : monitorData.variable;
   const brazilTooltip = changed
     ? (code: string) => {
@@ -2237,7 +2238,8 @@ export default function MapComponent({
     ? {
         crops: bz.crops.data?.crops ?? [],
         missingCrops,
-        pick: { crop: bz.state.crop, qty: bz.state.qty, year: bz.state.year, satellite: bz.state.source === 'mapbiomas' } as CropPick,
+        pick: { crop: bz.state.crop, qty: bz.state.qty, year: bz.state.year, source: bz.state.source } as CropPick,
+        monitorHref: feed.active ? undefined : `/monitor?${serializeState(bz.state)}`,
         hasSatellite: bz.hasSatellite,
         years: bz.years,
         preliminaryYears: bz.preliminaryYears,
@@ -2251,7 +2253,7 @@ export default function MapComponent({
             ...(patch.crop ? { crop: patch.crop } : {}),
             ...(patch.qty ? { qty: patch.qty } : {}),
             ...(patch.year !== undefined && patch.year !== null ? { year: patch.year } : {}),
-            ...(patch.satellite !== undefined ? { source: patch.satellite ? 'mapbiomas' as const : 'pam' as const } : {}),
+            ...(patch.source ? { source: patch.source } : {}),
           });
         },
         onClear: () => undefined,
@@ -2260,6 +2262,7 @@ export default function MapComponent({
     : {
         crops: cropMap.crops,
         pick: cropMap.pick,
+        monitorHref: cropMap.active && !feed.active ? `/monitor?${serializeState({ ...cropState(cropMap.pick), area: pickedCode })}` : undefined,
         hasSatellite: cropMap.hasSatellite,
         years: cropMap.years,
         preliminaryYears: cropMap.preliminaryYears,
@@ -2295,7 +2298,7 @@ export default function MapComponent({
       <CropLegend
         map={paintedCrop}
         colors={cropColors}
-        title={cropTitle({ crop: paintedCrop.crop, qty: paintedCrop.metric, year: paintedCrop.year, satellite: false })}
+        title={cropTitle({ crop: paintedCrop.crop, qty: paintedCrop.metric, year: paintedCrop.year, source: paintedCrop.source })}
         scopeLabel={country ? tMonitor('levels_long.brazil') : placeName}
       />
     ) : (
@@ -2312,7 +2315,7 @@ export default function MapComponent({
     cropFill && changeLegend ? changeLegend : cropFill && paintedFeed ? (
       <CropLegend map={paintedFeed} colors={cropColors} title={feedTitle(paintedFeed)} scopeLabel={placeName} noValueLabel={tBar('no_data')} />
     ) : cropFill && paintedCrop ? (
-      <CropLegend map={paintedCrop} colors={cropColors} title={cropTitle({ crop: paintedCrop.crop, qty: paintedCrop.metric, year: paintedCrop.year, satellite: false })} scopeLabel={placeName} />
+      <CropLegend map={paintedCrop} colors={cropColors} title={cropTitle({ crop: paintedCrop.crop, qty: paintedCrop.metric, year: paintedCrop.year, source: paintedCrop.source })} scopeLabel={placeName} />
     ) : null;
 
   // A municipality from the place control. In the state on screen it goes to the open tool, as a click
@@ -2505,7 +2508,7 @@ export default function MapComponent({
   const legendSource = !measured && feedShown && feedShownPick.variable
     ? tBar(`sources.${feedstockSource(feedShownPick.variable)}`)
     : monitorOnly || spCropLegend
-      ? tBar((paintedCrop?.source ?? (monitorOnly ? bz.state.source : cropMap.pick.satellite ? 'mapbiomas' : 'pam')) === 'mapbiomas' ? 'sources.mapbiomas' : 'source')
+      ? tBar(MONITOR_SOURCE[paintedCrop?.source ?? (monitorOnly ? bz.state.source : cropMap.pick.source)])
       : undefined;
   const legendDock = desktop && hasLegend ? (
     <MapLegendDock open={legendOpen} onOpenChange={setLegendOpen} source={mainLegend ? legendSource : undefined} sourceLayer={mainLegend && !analysisLegend ? 'municipalities' : undefined}>
@@ -2524,7 +2527,7 @@ export default function MapComponent({
     ? null
     : monitorPaints.source === 'mapbiomas'
       ? { key: null, label: ('source_label' in monitorPaints && monitorPaints.source_label) || LAND_COVER_SOURCE, year: monitorPaints.year }
-      : { key: monitorPaints.source === 'snis' ? 'snis' : monitorPaints.source === 'ibge_ppm' ? 'ibge_ppm' : 'ibge_pam', year: monitorPaints.year };
+      : { key: monitorPaints.source === 'snis' ? 'snis' : monitorPaints.source === 'ibge_ppm' ? 'ibge_ppm' : 'ibge_pam', year: monitorPaints.year, alongside: monitorPaints.source === 'ratio' ? LAND_COVER_SOURCE : undefined };
   const backToPotential = () => {
     clearCrop();
     openTab('potential');
@@ -2586,7 +2589,7 @@ export default function MapComponent({
         totalMunicipalities: activeScopeTotal,
         betaMunicipalityCount: !isMgScope && showNationalBeta ? betaCount : 0,
         painting: cropFill
-          ? { what: paintedFeed ? feedTitle(paintedFeed) : cropTitle(paintedCrop ? { crop: paintedCrop.crop, qty: paintedCrop.metric, year: paintedCrop.year, satellite: false } : cropMap.pick), onBack: clearCrop }
+          ? { what: paintedFeed ? feedTitle(paintedFeed) : cropTitle(paintedCrop ? { crop: paintedCrop.crop, qty: paintedCrop.metric, year: paintedCrop.year, source: paintedCrop.source } : cropMap.pick), onBack: clearCrop }
           : undefined,
         onJump: monitorOnly ? toSaoPaulo : undefined,
       }}
@@ -2599,6 +2602,7 @@ export default function MapComponent({
         years: barBinding.years,
         preliminaryYears: barBinding.preliminaryYears,
         hasSatellite: barBinding.hasSatellite,
+        monitorHref: barBinding.monitorHref,
         loading: barBinding.loading,
         onChange: barBinding.onChange,
         feed: feedBinding,
@@ -2738,8 +2742,8 @@ export default function MapComponent({
             }}
           />
         )}
-        {/* Nothing picked and no tool open: the Monitor says who is largest, or who changed most. */}
-        {isMounted && desktop && !placeOpen && !activeTool && !analysisShown && monitorData && (monitorOnly ? bz.unitsByCode.size > 0 : cropFill) && (
+        {/* Nothing picked and no tool open: the Monitor says who is largest, or who changed most. The largest ratio is no answer to that. */}
+        {isMounted && desktop && !placeOpen && !activeTool && !analysisShown && monitorData && monitorData.unit !== '1' && (monitorOnly ? bz.unitsByCode.size > 0 : cropFill) && (
           <MonitorTopCard
             what={paintedName}
             unit={monitorData.unit}

@@ -37,7 +37,7 @@ import { parseState, resolveState, serializeState, type MonitorState } from '@/f
 import { useMonitorFormat } from '@/features/monitor/components/useMonitorFormat';
 import { isSynthetic } from '@/features/monitor/components/SyntheticBanner';
 import { ufKey } from '@/features/monitor/lib/keys';
-import { onPlaceYear, satelliteArea, yearsIn } from '@/lib/placeYears';
+import { onPlaceYear, satelliteArea, sourceHere, yearsIn } from '@/lib/placeYears';
 import { STILL, useYearMaps, type YearMotion } from './useYearMaps';
 
 /** Writes the view into the current query, keeping the parameters that belong to /map. */
@@ -50,17 +50,19 @@ export function writeBrazilUrl(next: MonitorState): void {
 
 /**
  * /map's Brasil is the Monitor tab's view: filled, the declared numbers (PAM) unless the reader asks
- * for the satellite's area, opening on cana when the link names no crop. The Monitor's own page keeps
- * every source and display.
+ * for the satellite's area or the ratio of the two, opening on cana when the link names no crop. The
+ * Monitor's own page keeps every display.
  */
 const mapView = (state: MonitorState): MonitorState => ({
   ...state,
-  source: state.source === 'mapbiomas' && state.qty === 'area' ? 'mapbiomas' : 'pam',
+  source: state.qty === 'area' ? state.source : 'pam',
   display: 'fill',
 });
-/** The satellite's area, only for a crop it maps (in this place, when one is given). */
-const fitSource = (state: MonitorState, crops: Crop[], here?: PlaceCropsResponse): MonitorState =>
-  state.source === 'mapbiomas' && !satelliteArea(crops.find((c) => c.code === state.crop), state.qty, here) ? { ...state, source: 'pam' } : state;
+/** The satellite's area and the ratio, only for a crop it maps (in this place, when one is given). */
+const fitSource = (state: MonitorState, crops: Crop[], here?: PlaceCropsResponse): MonitorState => ({
+  ...state,
+  source: sourceHere(state.source, crops.find((c) => c.code === state.crop), state.qty, here),
+});
 function parseMapView(initialSearch: string, scope: MapScope): MonitorState {
   const search = new URLSearchParams(initialSearch);
   // An old link names the municipality as São Paulo's do (?m=).

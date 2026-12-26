@@ -27,7 +27,7 @@ const props: DesktopLeftPanelProps = {
   },
   monitor: {
     uf: 'SP', place: 'São Paulo', crops: [{ code: 'sugarcane', has_residue: true }],
-    pick: { crop: null, qty: 'area', year: null, satellite: false }, years: [], preliminaryYears: [], hasSatellite: false,
+    pick: { crop: null, qty: 'area', year: null, source: 'pam' }, years: [], preliminaryYears: [], hasSatellite: false,
     onChange: noop, feed: { pick: { variable: null, year: null }, years: [], off: {}, onChange: noop },
   },
   scenarioLabel: 'Real',
