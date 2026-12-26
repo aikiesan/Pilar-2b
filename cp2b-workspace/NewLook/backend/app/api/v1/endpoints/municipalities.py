@@ -708,6 +708,7 @@ def warm_map_geojson() -> None:
         warm_cache(
             _map_geojson_key(None, "map", "map"),
             lambda: _build_municipalities_geojson(None, "map", "map"),
+            pool="map",
         )
     except Exception:
         logger.exception("could not warm the map geojson; the first visit will build it")
@@ -754,10 +755,14 @@ def get_municipalities_geojson(
     pedidos diferentes compartilharem bytes — o modo silencioso de um cache
     errar, e a razão de a chave ser montada aqui e não dentro do cache.
     """
+    # Only the payload /map asks for has the reserved pool; the other variants
+    # (thousands of possible limits) must not be able to push it out.
+    warmed = (limit, detail, fields) == (None, "map", "map")
     return cached_json_response(
         request,
         _map_geojson_key(limit, detail, fields),
         lambda: _build_municipalities_geojson(limit, detail, fields),
+        pool="map" if warmed else "shared",
         stale_ttl=_MAP_GEOJSON_STALE_S,
     )
 

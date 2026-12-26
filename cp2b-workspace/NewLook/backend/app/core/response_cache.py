@@ -71,7 +71,13 @@ MAX_ENTRIES = int(os.environ.get("RESPONSE_CACHE_MAX_ENTRIES", "8"))
 # voltariam a custar segundos. Cada pool só expulsa entradas suas.
 PLACE_MAX_ENTRIES = int(os.environ.get("RESPONSE_CACHE_PLACE_MAX_ENTRIES", "512"))
 
-POOLS = ("shared", "place", "monitor")
+# Espera, por chave, depois de uma renovação ao fundo que falhou. Sem ela, com o
+# banco fora, cada visita abriria outra renovação fadada a falhar.
+REFRESH_RETRY_S = float(os.environ.get("RESPONSE_CACHE_REFRESH_RETRY", "30"))
+
+# "map" guarda só o mapa nacional aquecido na partida. Ele vence antes das outras
+# entradas grandes, mas ainda é servido vencido: em "shared", sairia primeiro.
+POOLS = ("shared", "place", "monitor", "map")
 
 # key -> (etag, body, gzipped_body, expires_at_monotonic, pool)
 _CACHE: dict[str, tuple[str, bytes, bytes, float, str]] = {}
@@ -84,6 +90,8 @@ _STATS = {"hits": 0, "misses": 0, "not_modified": 0}
 _BUILDING: dict[str, Future] = {}
 # Chaves com renovação ao fundo em andamento.
 _REFRESHING: set[str] = set()
+# key -> instante (monotonic) antes do qual não se tenta renovar de novo.
+_RETRY_AT: dict[str, float] = {}
 
 
 def _evict_if_needed(pool: str) -> None:
@@ -94,7 +102,9 @@ def _evict_if_needed(pool: str) -> None:
         mine = [k for k, v in _CACHE.items() if v[4] == pool]
         if len(mine) < limit:
             return
-        del _CACHE[min(mine, key=lambda k: _CACHE[k][3])]
+        oldest = min(mine, key=lambda k: _CACHE[k][3])
+        del _CACHE[oldest]
+        _RETRY_AT.pop(oldest, None)
 
 
 def _build_and_store(
@@ -120,6 +130,7 @@ def _build_and_store(
         _CACHE.pop(key, None)
         _evict_if_needed(pool)
         _CACHE[key] = entry
+        _RETRY_AT.pop(key, None)
         _STATS["misses"] += 1
     logger.info(
         "response_cache MISS %s (%.1f KB, gzip %.1f KB)",
@@ -161,9 +172,12 @@ def _build_once(
 
 
 def _refresh_in_background(key: str, build: Callable[[], Any], ttl: int, pool: str) -> None:
-    """Renova a entrada numa thread; uma por chave. Se falhar, a antiga fica."""
+    """Renova a entrada numa thread; uma por chave.
+
+    Se falhar, a antiga fica, e a próxima tentativa espera `REFRESH_RETRY_S`.
+    """
     with _LOCK:
-        if key in _REFRESHING:
+        if key in _REFRESHING or time.monotonic() < _RETRY_AT.get(key, 0):
             return
         _REFRESHING.add(key)
 
@@ -171,6 +185,8 @@ def _refresh_in_background(key: str, build: Callable[[], Any], ttl: int, pool: s
         try:
             _build_once(key, build, ttl, pool)
         except Exception:
+            with _LOCK:
+                _RETRY_AT[key] = time.monotonic() + REFRESH_RETRY_S
             logger.exception("response_cache refresh failed for %s", log_safe(key))
         finally:
             with _LOCK:
@@ -213,6 +229,7 @@ def cached_json_response(
 
     `pool="place"` para entradas de um só lugar (perfil, mapa de região): têm
     teto próprio e nunca expulsam as compartilhadas (`"shared"`, o padrão).
+    `pool="map"` é só do mapa nacional aquecido na partida.
 
     `stale_ttl` > 0: por até esses segundos depois de vencida, a entrada ainda é
     servida na hora e uma thread a renova. Ninguém espera a reconstrução; em
@@ -282,4 +299,5 @@ def clear_cache() -> int:
     with _LOCK:
         n = len(_CACHE)
         _CACHE.clear()
+        _RETRY_AT.clear()
         return n

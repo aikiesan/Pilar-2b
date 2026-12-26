@@ -3,7 +3,7 @@
 import inspect
 
 from app.api.v1.endpoints import infrastructure, municipalities
-from app.core.response_cache import clear_cache
+from app.core.response_cache import cache_stats, clear_cache
 
 
 def test_slow_map_routes_run_off_the_event_loop():
@@ -27,6 +27,26 @@ def test_warming_fills_the_key_the_map_asks_for(client, monkeypatch):
         r = client.get("/api/v1/municipalities/geojson?fields=map&detail=map")
         assert r.status_code == 200
         assert calls == [(None, "map", "map")]
+    finally:
+        clear_cache()
+
+
+def test_only_the_warmed_map_uses_the_map_pool(client, monkeypatch):
+    # /geojson takes thousands of limit values. In the map's own pool they would
+    # push the warmed payload out, which is what the pool is there to prevent.
+    clear_cache()
+    monkeypatch.setattr(
+        municipalities,
+        "_build_municipalities_geojson",
+        lambda *_: {"type": "FeatureCollection", "features": []},
+    )
+    try:
+        municipalities.warm_map_geojson()
+        for query in ("limit=1", "limit=2", "detail=overview", "detail=map&fields=full"):
+            assert client.get(f"/api/v1/municipalities/geojson?{query}").status_code == 200
+        assert client.get("/api/v1/municipalities/geojson?detail=map").status_code == 200
+        by_pool = cache_stats()["by_pool"]
+        assert (by_pool["map"], by_pool["shared"]) == (1, 4)
     finally:
         clear_cache()
 
