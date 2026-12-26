@@ -464,7 +464,8 @@
       "sources": {
         "ppm": "PPM (IBGE)",
         "snis": "SNIS",
-        "mapbiomas": "MapBiomas"
+        "mapbiomas": "MapBiomas",
+        "ratio": "MapBiomas and PAM (IBGE)"
       },
       "units": {
         "head": "head",
@@ -488,7 +489,8 @@
       },
       "step_sector": "1. Choose the sector",
       "step_product": "2. Choose the product",
-      "step_time": "3. See it over time"
+      "step_time": "3. See it over time",
+      "ratio_name": "Satellite ÷ IBGE"
     },
     "profilePanel": {
       "detail_aria": "Details for the municipality of {name}",
@@ -678,7 +680,8 @@
       "title": "Legend",
       "on_map": "On the map",
       "few": "has a value",
-      "few_note": "Too few municipalities to split into ranges."
+      "few_note": "Too few municipalities to split into ranges.",
+      "ratio_note": "Below 1, the satellite counted less area than IBGE."
     },
     "potentialCategory": {
       "high": "High potential",
@@ -832,11 +835,19 @@
         "rgint": "Intermediate region",
         "uf": "State"
       },
-      "satellite": "Measure by satellite",
+      "area_from": "Area from",
+      "area_sources": {
+        "pam": "IBGE",
+        "mapbiomas": "Satellite",
+        "ratio": "Ratio"
+      },
       "satellite_title": "Two ways to measure the area",
       "satellite_normal": "Normal: IBGE surveys how much was planted in each municipality.",
       "satellite_seen": "Satellite: the crop is counted in images taken from space.",
+      "satellite_ratio": "Ratio: the satellite’s area divided by IBGE’s. Below 1, the satellite counted less. A state’s ratio only uses the municipalities that can be compared.",
+      "ratio_off": "No ratio: the two sources share no year.",
       "satellite_differ": "The two numbers can differ. Sources: IBGE (PAM) and MapBiomas.",
+      "open_monitor": "Open in the Biomass Monitor",
       "none_in": "none in {uf}",
       "sign_in_to_see": "sign in to see",
       "access_pending": "access under review",
@@ -1406,7 +1417,20 @@
       "loading": "loading",
       "rank_short": "{rank} of {n}",
       "rank_short_methane": "{rank} of {n} for methane",
-      "see_state": "See this state"
+      "see_state": "See this state",
+      "area_mapbiomas": "Area by satellite, {year}",
+      "area_pam": "Area by IBGE, {year}",
+      "no_map_this_year": "no map this year",
+      "production_pam": "Production by IBGE, {year}",
+      "not_mapped": "not mapped",
+      "ratio_none": "no ratio",
+      "ratio": "Satellite ÷ IBGE: {value}",
+      "no_ratio": {
+        "no_class": "No ratio: the satellite does not map this crop.",
+        "no_declared": "No ratio: IBGE has no declared area this year.",
+        "no_satellite": "No ratio: there is no satellite value this year.",
+        "not_comparable": "No ratio: the two areas cannot be compared here."
+      }
     },
     "layerAbout": {
       "municipalities": "The municipalities and the map’s colours.",
@@ -4128,7 +4152,7 @@
       "no_breaks": "Too few values to draw classes",
       "zero": "0",
       "novalue": "zero or not reported",
-      "blank": "no ratio (a source is missing or zero)",
+      "blank": "no ratio (source missing, zero or not comparable)",
       "quality": "{n} of {total} {units} with a value above zero",
       "preliminary": "(preliminary year)",
       "spatial_unit": "Spatial unit",
@@ -4197,7 +4221,7 @@
       "place_uf": "State",
       "place_rgint_level": "Intermediate region, {uf}",
       "place_municipality": "{uf}, intermediate region {rgint}",
-      "no_ratio": "No ratio: a source is missing or zero.",
+      "no_ratio": "No ratio: a source is missing or zero, or the two areas cannot be compared.",
       "no_value": "No value: zero or not reported.",
       "meta": "{source}, {year}, {rule}",
       "over_time": "Over time",

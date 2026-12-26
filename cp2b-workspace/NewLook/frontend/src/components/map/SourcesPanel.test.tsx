@@ -40,6 +40,14 @@ describe('SourcesPanel', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  it('has both sources of the ratio on the map', () => {
+    setup({ monitorOn: { key: 'ibge_pam', year: 2024, alongside: 'MapBiomas Collection 11' } });
+    const now = list('No mapa agora');
+    expect(now.getByRole('button', { name: /PAM/ })).toHaveTextContent('2024');
+    expect(now.getByText(/MapBiomas Collection 11/)).toBeInTheDocument();
+    expect(list('No Monitor').queryByText(/MapBiomas Collection 11/)).not.toBeInTheDocument();
+  });
+
   it('says what the data is first, then who publishes it and the date', () => {
     setup();
     const first = (name: string, row: RegExp) => list(name).getByRole('button', { name: row }).textContent;

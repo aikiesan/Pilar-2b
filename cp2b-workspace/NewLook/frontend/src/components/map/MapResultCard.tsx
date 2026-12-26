@@ -29,7 +29,11 @@ export interface MapResultCardProps {
   context?: string;
   /** The rank in a few words, for the card over the map; the full sentence stays for screen readers and on hover. */
   rank?: string;
-  figures: readonly [ResultFigure] | readonly ResultFigure[];
+  figures: readonly ResultFigure[];
+  /** Two figures to read side by side, in place of the card's one and before the sheet's. */
+  pair?: readonly [ResultFigure, ResultFigure];
+  /** One line under the pair: how the two compare, or why they cannot be. */
+  pairNote?: string;
   chart?: ReactNode;
   /** The card over the map: the place's years, under the figure. */
   years?: ReactNode;
@@ -41,8 +45,9 @@ export interface MapResultCardProps {
   sheet?: boolean;
 }
 
-export default function MapResultCard({ title, context, rank, figures, chart, years, onSeeState, onOpenProfile, onClose, sheet = false }: MapResultCardProps) {
+export default function MapResultCard({ title, context, rank, figures, pair, pairNote, chart, years, onSeeState, onOpenProfile, onClose, sheet = false }: MapResultCardProps) {
   const t = useTranslations('Map.card');
+  const shown = pair ? [...pair, ...(sheet ? figures : [])] : figures.slice(0, sheet ? 2 : 1);
   const contextLine = context && <p className={sheet ? 'text-[0.8125rem] leading-snug text-ink-muted' : 'text-ink-muted'}>{context}</p>;
   return (
     <section
@@ -71,8 +76,8 @@ export default function MapResultCard({ title, context, rank, figures, chart, ye
           <X className={sheet ? 'h-5 w-5' : 'h-4 w-4'} strokeWidth={1.5} aria-hidden="true" />
         </button>
       </div>
-      <dl className={sheet ? 'mt-3 grid grid-cols-2 gap-x-4 gap-y-2' : ''}>
-        {figures.slice(0, sheet ? 2 : 1).map(({ label, value, unit, noValue }) => (
+      <dl className={sheet ? 'mt-3 grid grid-cols-2 gap-x-4 gap-y-2' : pair ? 'grid grid-cols-2 gap-x-3' : ''}>
+        {shown.map(({ label, value, unit, noValue }) => (
           <div key={label} className="min-w-0">
             <dt className={sheet ? 'text-[0.8125rem] leading-snug text-ink-muted' : 'text-ink-muted'}>{label}</dt>
             <dd className="mt-0.5">
@@ -90,6 +95,7 @@ export default function MapResultCard({ title, context, rank, figures, chart, ye
           </div>
         ))}
       </dl>
+      {pairNote && <p className={sheet ? 'mt-2 text-[0.8125rem] leading-snug text-ink' : 'mt-1 text-ink'}>{pairNote}</p>}
       {sheet && chart && <div className="mt-3">{chart}</div>}
       {!sheet && years}
       <div className={sheet ? '' : 'flex items-center justify-between gap-2'}>
