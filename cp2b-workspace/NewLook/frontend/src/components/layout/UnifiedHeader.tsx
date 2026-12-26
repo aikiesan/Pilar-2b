@@ -5,10 +5,11 @@
  *
  * Paper bar with a hairline rule (earth identity). Four mega-menus, from the
  * redesign's navigation (siteNav.ts), then the guide:
- *   Plataforma ▾  Dados ▾  Método ▾  Sobre ▾  Guia        search  PT/EN  theme  Entrar  [Abrir o mapa]
- * The map button is the one filled control, in the brand lime, at every width
- * from 640 px (phones have it in the bottom bar). On the home page the bar is
- * clear over the hero video until the reader scrolls or opens a menu.
+ *   Mapa  Plataforma ▾  Dados ▾  Método ▾  Sobre ▾  Guia        search  EN/PT  theme  Entrar
+ * One thin line of plain links (56 px, --header-height in globals.css): nothing
+ * in it is filled, so the page below keeps the attention. "Mapa" shows from
+ * 640 px; phones have it in the bottom bar. On the home page the bar is clear
+ * over the hero video until the reader scrolls or opens a menu.
  * each opening a full-width panel with a short introduction and its pages,
  * one line of description each. From 1280 px the full bar shows; below it the
  * menu button opens the same groups as hairline lists, and phones get a
@@ -34,6 +35,7 @@ import MobileTabBar from '@/components/layout/MobileTabBar'
 import NavLink from '@/components/layout/NavLink'
 import { GUIDE_LINK, NAV_GROUPS, currentNavHref, type NavGroup, type NavGroupId, type NavLeaf } from '@/components/layout/siteNav'
 import { isFullViewport } from '@/components/layout/fullViewport'
+import { MAP_BAR_SLOT_ID } from '@/components/layout/mapBarSlot'
 import { logger } from '@/lib/logger'
 import { loginHref } from '@/lib/authRedirect'
 import { withBasePath } from '@/lib/basePath'
@@ -109,25 +111,24 @@ export default function UnifiedHeader() {
       label: t(`nav.${labelKey}`),
       description: descriptionKey ? t(`nav_descriptions.${descriptionKey}`) : undefined,
       icon: <Icon className="h-4 w-4" />,
-      active: isActive(href),
+      // The map has its own link in the bar, which is the one marked.
+      active: href !== '/map' && isActive(href),
     }))
 
   const plainLink = (active: boolean) =>
-    `relative flex h-16 items-center px-3 text-sm font-medium whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset ${
+    `flex h-header items-center px-3 text-sm whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset ${
       overHero ? 'focus-visible:ring-white' : 'focus-visible:ring-terra-600 dark:focus-visible:ring-terra-400'
     } ${
       active
-        ? `${overHero ? 'text-white' : 'text-terra-600 dark:text-terra-400'} after:absolute after:bottom-0 after:left-3 after:right-3 after:h-0.5 after:bg-current`
+        ? `font-semibold ${overHero ? 'text-white' : 'text-terra-600 dark:text-terra-400'}`
         : overHero
           ? 'text-white/85 hover:text-white'
-          : 'text-ink-muted hover:text-ink'
+          : 'text-ink hover:text-terra-600 dark:hover:text-terra-400'
     }`
 
-  // The one filled control in the bar, matching the home hero's button.
-  const mapButton = `tour-map inline-flex h-10 items-center gap-2 rounded px-4 text-sm font-bold whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 bg-cp2b-lima text-cp2b-petroleo ${
-    overHero
-      ? 'hover:bg-white focus-visible:ring-white focus-visible:ring-offset-transparent'
-      : 'hover:bg-cp2b-petroleo hover:text-cp2b-lima focus-visible:ring-terra-600 focus-visible:ring-offset-paper'
+  // The one filled control in the header, so visitors find where to sign in or ask for access.
+  const loginButton = `bg-gradient-to-b from-terra-500 to-terra-600 font-semibold text-white hover:from-terra-600 hover:to-terra-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 ${
+    overHero ? 'focus-visible:ring-white focus-visible:ring-offset-transparent' : 'focus-visible:ring-terra-600 focus-visible:ring-offset-paper dark:focus-visible:ring-terra-400'
   }`
 
   const mobileRow = (active: boolean) =>
@@ -176,11 +177,11 @@ export default function UnifiedHeader() {
             : 'border-line bg-paper-raised/95 backdrop-blur-sm'
         }`}
       >
-        <nav className="max-w-full mx-auto px-4 sm:px-6 lg:px-8" aria-label={tWay('main_nav')}>
-          <div className="flex items-center justify-between h-16 gap-2 sm:gap-4">
+        <nav className="max-w-full mx-auto px-3 sm:px-6 lg:px-8" aria-label={tWay('main_nav')}>
+          <div className="flex items-center justify-between h-header gap-2 sm:gap-4">
             {/* Logo: the CP2b mark leads to the CP2b site; the PILAR-2b name to
                 this platform's home. */}
-            <div className="flex flex-shrink-0 items-center gap-2 sm:gap-3">
+            <div className="flex flex-shrink-0 items-center gap-1.5 sm:gap-3">
               {/* Official CP2b logo: positive on the light header, negative on
                   the dark one (manual 1.7), never recoloured. */}
               <a
@@ -191,8 +192,8 @@ export default function UnifiedHeader() {
                 <Image
                   src={withBasePath('/images/cp2b-logo.svg')}
                   alt=""
-                  width={110}
-                  height={42}
+                  width={84}
+                  height={32}
                   unoptimized
                   className={overHero ? 'hidden' : 'block dark:hidden'}
                   style={{ height: 'auto' }}
@@ -201,15 +202,15 @@ export default function UnifiedHeader() {
                 <Image
                   src={withBasePath('/images/cp2b-logo-negativo.svg')}
                   alt=""
-                  width={110}
-                  height={42}
+                  width={84}
+                  height={32}
                   unoptimized
                   className={overHero ? 'block' : 'hidden dark:block'}
                   style={{ height: 'auto' }}
                   priority
                 />
               </a>
-              <span aria-hidden="true" className={`h-7 w-px ${overHero ? 'bg-white/35' : 'bg-line'}`} />
+              <span aria-hidden="true" className={`h-5 w-px ${overHero ? 'bg-white/35' : 'bg-line'}`} />
               {/* Named by what it shows, "PILAR-2b", then the full name (WCAG 2.5.3). */}
               <Link
                 href="/"
@@ -220,39 +221,49 @@ export default function UnifiedHeader() {
               </Link>
             </div>
 
-            {/* Desktop navigation (xl and up) */}
-            <div className="hidden xl:flex flex-1 items-center gap-1">
-              {NAV_GROUPS.map((group) => (
-                <NavDropdown
-                  key={group.id}
-                  label={t(`nav.${group.labelKey}`)}
-                  intro={{
-                    lede: t(`nav_intro.${group.id}.lede`),
-                    cta: group.introCtaKey ? t(`nav.${group.introCtaKey}`) : t(`nav_intro.${group.id}.cta`),
-                    href: group.introHref,
-                  }}
-                  items={toItems(group)}
-                  open={openMenu?.id === group.id && openMenu.on === pathname}
-                  onOpenChange={(open) => setGroupOpen(group.id, open)}
-                  triggerClassName={group.tourClass}
-                  onDark={overHero}
-                />
-              ))}
+            {/* The map, a plain link from 640 px; the other pages from xl. */}
+            <div className="hidden sm:flex flex-1 items-center">
               <Link
-                href={GUIDE_LINK.href}
-                className={plainLink(isActive(GUIDE_LINK.href))}
-                aria-current={isActive(GUIDE_LINK.href) ? 'page' : undefined}
+                href="/map"
+                className={`tour-map ${plainLink(isActive('/map'))}`}
+                aria-current={isActive('/map') ? 'page' : undefined}
               >
-                {t(`nav.${GUIDE_LINK.labelKey}`)}
+                {t('nav.map')}
               </Link>
-            </div>
-
-            <div className="flex items-center gap-2 xl:gap-3">
-              {/* Global Search: in the bar at every width, phones included. One
-                  instance only, since it listens for "/" on the whole window. */}
-              <div>
-                <GlobalSearch onDark={overHero} />
+              <div className="hidden xl:flex items-center">
+                {NAV_GROUPS.map((group) => (
+                  <NavDropdown
+                    key={group.id}
+                    label={t(`nav.${group.labelKey}`)}
+                    intro={{
+                      lede: t(`nav_intro.${group.id}.lede`),
+                      cta: group.introCtaKey ? t(`nav.${group.introCtaKey}`) : t(`nav_intro.${group.id}.cta`),
+                      href: group.introHref,
+                    }}
+                    items={toItems(group)}
+                    open={openMenu?.id === group.id && openMenu.on === pathname}
+                    onOpenChange={(open) => setGroupOpen(group.id, open)}
+                    triggerClassName={group.tourClass}
+                    onDark={overHero}
+                  />
+                ))}
+                <Link
+                  href={GUIDE_LINK.href}
+                  className={plainLink(isActive(GUIDE_LINK.href))}
+                  aria-current={isActive(GUIDE_LINK.href) ? 'page' : undefined}
+                >
+                  {t(`nav.${GUIDE_LINK.labelKey}`)}
+                </Link>
               </div>
+            </div>
+            {/* /map draws its scope and municipality search here (components/map/MapTopBar). */}
+            {fullViewport && <div id={MAP_BAR_SLOT_ID} className="hidden min-w-0 flex-[2] justify-center md:flex" />}
+
+            <div className="flex items-center gap-1 xl:gap-2">
+              {/* Global Search: in the bar at every width, phones included. One
+                  instance only, since it listens for "/" on the whole window.
+                  Not on /map, whose own search answers "/". */}
+              {!fullViewport && <GlobalSearch onDark={overHero} />}
 
               <div className="hidden xl:flex items-center gap-1">
                 <LanguageSwitcher variant={overHero ? 'dark' : 'light'} />
@@ -260,8 +271,8 @@ export default function UnifiedHeader() {
                 {!fullViewport && <ThemeToggle variant={overHero ? 'dark' : 'light'} />}
               </div>
 
-              <div className="hidden xl:flex items-center">
-
+              {/* Signed out, "Login" stays in the bar at every width. */}
+              <div className={`items-center ${hasRealSession && user ? 'hidden xl:flex' : 'flex'}`}>
                 {hasRealSession && user ? (
                   <div className="relative">
                     <button
@@ -304,16 +315,11 @@ export default function UnifiedHeader() {
                     )}
                   </div>
                 ) : (
-                  <Link href="/login" rel="nofollow" onClick={goToLogin} className={plainLink(false)}>
+                  <Link href="/login" rel="nofollow" onClick={goToLogin} className={`inline-flex h-8 items-center whitespace-nowrap rounded-md px-3 text-sm sm:ml-1 sm:px-4 xl:ml-2 [@media(pointer:coarse)]:h-11 ${loginButton}`}>
                     {t('auth.login')}
                   </Link>
                 )}
               </div>
-
-              <Link href="/map" className={`hidden sm:inline-flex ${mapButton}`}>
-                {t('nav.open_map')}
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
 
               {/* Menu button (below xl). Phones reach the menu through the
                   bottom bar's "Mais" instead, except on the full-viewport tools. */}
@@ -335,9 +341,8 @@ export default function UnifiedHeader() {
           {mobileMenuOpen && (
             <div
               id="mobile-menu"
-              className={`xl:hidden relative z-50 -mx-4 sm:-mx-6 lg:-mx-8 overflow-y-auto border-t border-line bg-paper-raised ${
-                hasTabBar ? 'max-h-[calc(100dvh-7.5rem)] md:max-h-[calc(100dvh-4rem)]' : 'max-h-[calc(100dvh-4rem)]'
-              }`}
+              /* Phones: it ends above the bottom bar (the site's, or the map's own). */
+              className="xl:hidden relative z-50 -mx-3 max-h-[calc(100dvh-var(--header-height)-3.5rem-env(safe-area-inset-bottom))] overflow-y-auto border-t border-line bg-paper-raised sm:-mx-6 md:max-h-[calc(100dvh-var(--header-height))] lg:-mx-8"
             >
               <div className="px-4 py-3">
                 <Link href="/map" className="btn-primary w-full min-h-[44px]" onClick={() => setMobileMenuOpen(false)}>
@@ -391,7 +396,7 @@ export default function UnifiedHeader() {
                   <Link
                     href="/login"
                     rel="nofollow"
-                    className="block w-full min-h-[44px] px-4 py-2.5 text-center text-sm font-medium rounded border border-ink/70 text-ink hover:bg-ink hover:text-paper"
+                    className={`flex min-h-[44px] w-full items-center justify-center rounded-md px-4 text-sm ${loginButton}`}
                     onClick={(event) => {
                       setMobileMenuOpen(false)
                       goToLogin(event)

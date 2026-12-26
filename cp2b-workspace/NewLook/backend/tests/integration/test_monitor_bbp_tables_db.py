@@ -11,6 +11,7 @@ from psycopg2.extras import RealDictCursor
 
 from app.services import monitor_service as svc
 from app.services.monitor_service import MonitorError
+from app.services.regions import REGIONS, region_ufs
 
 pytestmark = pytest.mark.database
 
@@ -234,3 +235,52 @@ def test_old_release_answers_every_route(cur, old, muni):
     assert _ts(cur, "soybean", "uf", "SP", "residue", old)["series"][0]["points"]
     assert _map(cur, old, metric="residue", level="rgint")["breaks_source"] == "bbp"
     assert svc.get_geometry(cur, old, "uf")["features"]
+
+
+# ---------------------------------------------------------------------------
+# Regions
+# ---------------------------------------------------------------------------
+
+
+def _by_year(out, source):
+    points = next(s["points"] for s in out["series"] if s["source"] == source)
+    return {p["year"]: p["value"] for p in points}
+
+
+@pytest.mark.parametrize("region", list(REGIONS))
+@pytest.mark.parametrize(
+    "crop,metric,source",
+    [
+        ("soybean", "area", "pam"),
+        ("soybean", "area", "mapbiomas"),
+        ("corn_2nd", "production", "pam"),
+        ("sugarcane", "residue", "pam"),
+    ],
+)
+def test_a_region_total_is_the_sum_of_its_states(cur, region, crop, metric, source):
+    total = _by_year(_ts(cur, crop, "region", region, metric), source)
+    states = [_by_year(_ts(cur, crop, "uf", uf, metric), source) for uf in region_ufs(region)]
+    assert set(total) == set().union(*states)
+    for year, value in total.items():
+        assert value == pytest.approx(sum(s.get(year, 0) for s in states))
+
+
+def test_the_five_regions_add_up_to_brazil(cur):
+    brazil = _by_year(_ts(cur, "soybean", "brazil", "BR", "area"), "pam")
+    regions = [_by_year(_ts(cur, "soybean", "region", r, "area"), "pam") for r in REGIONS]
+    for year, value in brazil.items():
+        assert value == pytest.approx(sum(r.get(year, 0) for r in regions))
+
+
+def test_the_crops_of_a_place_agree_with_its_series(cur):
+    out = svc.get_place_crops(cur, None, region_ufs("sul"))
+    for crop in out["crops"]:
+        series = _ts(cur, crop["code"], "region", "sul", "area")
+        positive = [y for s in ("pam", "mapbiomas") for y, v in _by_year(series, s).items() if v]
+        assert crop["years"] == ([min(positive), max(positive)] if positive else None)
+        for source in ("pam", "mapbiomas"):
+            own = [y for y, v in _by_year(series, source).items() if v]
+            assert crop["sources"][source] == ([min(own), max(own)] if own else None)
+        assert (crop["area_ha"] or 0) == pytest.approx(
+            _by_year(series, "pam").get(out["year"]) or 0
+        )

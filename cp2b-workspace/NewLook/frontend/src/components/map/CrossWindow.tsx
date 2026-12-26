@@ -216,7 +216,7 @@ export default function CrossWindow({
             <p className="text-sm text-ink-muted">{t('signed_out_body')}</p>
             <Link
               href={loginHref(loginNext)}
-              className={`inline-flex min-h-11 items-center bg-terra-800 px-4 text-sm font-medium text-white transition-colors hover:bg-terra-900 active:bg-terra-950 ${focusRing}`}
+              className={`inline-flex min-h-11 items-center rounded-md bg-terra-800 px-4 text-sm font-medium text-white transition-colors hover:bg-terra-900 active:bg-terra-950 ${focusRing}`}
             >
               {t('sign_in')}
             </Link>
@@ -267,7 +267,7 @@ export default function CrossWindow({
 
             {(registry.length > 0 || signedOut) && (
               <section aria-labelledby="cross-registry-h" className="space-y-1.5">
-                <h3 id="cross-registry-h" className="text-[11px] font-semibold uppercase tracking-wide text-ink-muted">
+                <h3 id="cross-registry-h" className="text-[11px] font-semibold text-ink-muted">
                   {tA('registry_section')}
                 </h3>
                 {registry.length > 0 && <div className="space-y-1">{registry.map(row)}</div>}

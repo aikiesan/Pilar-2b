@@ -11,7 +11,8 @@
  *   land     ?tool=land&lat&lng&radius
  *   compare  ?tool=compare&pair=<ibge>,<ibge>
  *   cross    ?tool=cross, the analysis in the map's own ?a=<id>
- *   gather   ?tool=gather&lat&lng&radius (25, 50 or 100 km)  or  ?tool=gather&hub=<ibge>
+ *   gather   ?tool=gather&lat&lng&radius (25, 50 or 100 km)  or  ?tool=gather&hub=<ibge>,
+ *            with &use=agricultural,urban (some origins only) and &take=25|50 (a part of them)
  *   similar  ?tool=similar&of=<ibge>&within=state|both
  *   truck    ?tool=truck&site=<site_id>&t=30|60|90
  *
@@ -28,7 +29,8 @@ import {
   type LandAroundRadius,
 } from '@/lib/landAround';
 import { isComparable } from '@/lib/compare';
-import { DEFAULT_GATHER_RADIUS, isGatherRadius, type GatherRadius } from '@/lib/gather';
+import { DEFAULT_GATHER_RADIUS, isGatherRadius, isGatherTake, type GatherRadius, type GatherTake } from '@/lib/gather';
+import { SPLIT_SECTORS, type SplitSector } from '@/lib/sectorSplit';
 import { DEFAULT_TRUCK_LIMIT, isTruckLimit, readSiteId, type TruckLimit } from '@/lib/truckReach';
 
 export type MapToolId = 'land' | 'compare' | 'cross' | 'gather' | 'similar' | 'truck';
@@ -60,13 +62,13 @@ export interface MapToolUrlState {
   tool: MapToolId | null;
   land: { point: LandAroundPoint | null; radius: LandAroundRadius };
   compare: { pair: string[] };
-  gather: { point: LandAroundPoint | null; radius: GatherRadius; hub: string | null };
+  gather: { point: LandAroundPoint | null; radius: GatherRadius; hub: string | null; sources: SplitSector[]; take: GatherTake };
   similar: { of: string | null; within: SimilarWithin };
   truck: { site: string | null; limit: TruckLimit };
 }
 
 /** Every param a tool may write; cleared together on each write. */
-const TOOL_PARAMS = ['tool', 'lat', 'lng', 'radius', 'pair', 'hub', 'of', 'within', 'site', 't'] as const;
+const TOOL_PARAMS = ['tool', 'lat', 'lng', 'radius', 'pair', 'hub', 'use', 'take', 'of', 'within', 'site', 't'] as const;
 
 const IBGE = /^\d{7}$/;
 
@@ -84,6 +86,18 @@ function readGatherRadius(params: URLSearchParams): GatherRadius {
   return isGatherRadius(raw) ? raw : DEFAULT_GATHER_RADIUS;
 }
 
+/** The origins a plant uses; all of them when the link names none it knows. */
+function readSources(params: URLSearchParams): SplitSector[] {
+  const named = (params.get('use') ?? '').split(',');
+  const known = SPLIT_SECTORS.filter((s) => named.includes(s));
+  return known.length > 0 ? known : [...SPLIT_SECTORS];
+}
+
+function readTake(params: URLSearchParams): GatherTake {
+  const raw = Number(params.get('take'));
+  return isGatherTake(raw) ? raw : 100;
+}
+
 function readRadius(params: URLSearchParams): LandAroundRadius {
   const raw = Number(params.get('radius'));
   return isLandAroundRadius(raw) ? raw : DEFAULT_LAND_AROUND_RADIUS;
@@ -99,7 +113,7 @@ export function emptyMapToolState(): MapToolUrlState {
     tool: null,
     land: { point: null, radius: DEFAULT_LAND_AROUND_RADIUS },
     compare: { pair: [] },
-    gather: { point: null, radius: DEFAULT_GATHER_RADIUS, hub: null },
+    gather: { point: null, radius: DEFAULT_GATHER_RADIUS, hub: null, sources: [...SPLIT_SECTORS], take: 100 },
     similar: { of: null, within: 'state' },
     truck: { site: null, limit: DEFAULT_TRUCK_LIMIT },
   };
@@ -126,7 +140,7 @@ export function parseMapToolParams(search: string | URLSearchParams): MapToolUrl
       break;
     }
     case 'gather':
-      state.gather = { point: readPoint(params), radius: readGatherRadius(params), hub: readIbge(params.get('hub')) };
+      state.gather = { point: readPoint(params), radius: readGatherRadius(params), hub: readIbge(params.get('hub')), sources: readSources(params), take: readTake(params) };
       break;
     case 'similar':
       state.similar = { of: readIbge(params.get('of')), within: params.get('within') === 'both' ? 'both' : 'state' };
@@ -166,7 +180,9 @@ export function initialMapSearch(route: { toString(): string } | null): string {
  */
 export function writeMapToolParams(
   search: string | URLSearchParams,
-  state: Pick<MapToolUrlState, 'tool'> & Partial<Omit<MapToolUrlState, 'tool'>>,
+  state: Pick<MapToolUrlState, 'tool'> & Partial<Omit<MapToolUrlState, 'tool' | 'gather'>> & {
+    gather?: Omit<MapToolUrlState['gather'], 'sources' | 'take'> & Partial<Pick<MapToolUrlState['gather'], 'sources' | 'take'>>;
+  },
 ): URLSearchParams {
   const params = new URLSearchParams(search);
   for (const key of TOOL_PARAMS) params.delete(key);
@@ -186,11 +202,15 @@ export function writeMapToolParams(
       if (state.compare?.pair.length) params.set('pair', state.compare.pair.join(','));
       break;
     case 'gather':
-      if (state.gather?.hub) params.set('hub', state.gather.hub);
-      else {
+      if (state.gather?.hub) {
+        params.set('hub', state.gather.hub);
+        if (state.gather.radius !== DEFAULT_GATHER_RADIUS) params.set('radius', String(state.gather.radius));
+      } else {
         point(state.gather?.point);
         params.set('radius', String(state.gather?.radius ?? DEFAULT_GATHER_RADIUS));
       }
+      if (state.gather?.sources && state.gather.sources.length < SPLIT_SECTORS.length) params.set('use', state.gather.sources.join(','));
+      if (state.gather?.take && state.gather.take !== 100) params.set('take', String(state.gather.take));
       break;
     case 'similar':
       if (state.similar?.of) params.set('of', state.similar.of);

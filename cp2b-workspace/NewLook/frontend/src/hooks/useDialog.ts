@@ -47,10 +47,13 @@ export function useDialog<T extends HTMLElement>(
       }
       const first = items[0]
       const last = items[items.length - 1]
-      if (e.shiftKey && document.activeElement === first) {
+      const active = document.activeElement
+      // What had the focus was removed or disabled: from the page itself, Tab would go on behind the dialog.
+      const lost = active === null || active === document.body || active === dialog
+      if (e.shiftKey && (lost || active === first)) {
         e.preventDefault()
         last.focus()
-      } else if (!e.shiftKey && document.activeElement === last) {
+      } else if (!e.shiftKey && (lost || active === last)) {
         e.preventDefault()
         first.focus()
       }

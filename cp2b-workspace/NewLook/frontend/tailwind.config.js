@@ -42,17 +42,19 @@ module.exports = {
         biomass: palette.sector,
         sector: palette.sector,
       },
+      spacing: { header: 'var(--header-height)' },
       fontFamily: {
-        // Neulis Sans is the CP2b typeface (manual 1.13). Its licence (Adobe
-        // Fonts) does not allow self-hosting, so the site falls back to Verdana,
-        // the system font the manual names (1.14); a visitor who has Neulis Sans
-        // installed sees it. Headings use the same family, in heavier weights.
-        sans: ['"Neulis Sans"', 'Verdana', 'Geneva', '"DejaVu Sans"', 'sans-serif'],
+        // Figtree (SIL Open Font License) is bundled from npm, so every visitor
+        // sees the same type. The CP2b typeface, Neulis Sans (manual 1.13), may
+        // not be self-hosted under its Adobe Fonts licence, and its fallback,
+        // Verdana (1.14), is wide and heavy in the interface. Verdana stays as
+        // the fallback here. Headings use the same family, in heavier weights.
+        sans: ['"Figtree Variable"', 'Figtree', 'Verdana', 'Geneva', '"DejaVu Sans"', 'sans-serif'],
         mono: ['"JetBrains Mono Variable"', '"JetBrains Mono"', 'monospace'],
-        display: ['"Neulis Sans"', 'Verdana', 'Geneva', '"DejaVu Sans"', 'sans-serif'],
+        display: ['"Figtree Variable"', 'Figtree', 'Verdana', 'Geneva', '"DejaVu Sans"', 'sans-serif'],
       },
-      // Verdana/Neulis Sans in bold run wider and heavier than the light serif
-      // the large sizes were tuned for: one step smaller, a little more leading.
+      // Bold sans headings run heavier than the light serif the large sizes were
+      // tuned for: one step smaller, a little more leading.
       fontSize: {
         '4xl': ['2rem', { lineHeight: '1.2' }],
         '5xl': ['2.5rem', { lineHeight: '1.15' }],

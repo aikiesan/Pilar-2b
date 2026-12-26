@@ -10,6 +10,7 @@
  * `variant="row"` is the same search in /map's control row (Brazil scope):
  * the label is for screen readers only and the box takes the row's ink frame
  * and 44 px height, like the map's own municipality search beside it.
+ * `variant="bar"` is that one inside the site header's bar, whose frame it shares.
  */
 import { useId, useMemo, useState } from 'react'
 import { Search } from 'lucide-react'
@@ -34,7 +35,7 @@ export default function MunicipalitySearch({
 }: {
   areas: AreaProps[]
   onPick: (code: string) => void
-  variant?: 'card' | 'row'
+  variant?: 'card' | 'row' | 'bar'
 }) {
   const t = useTranslations('monitor.controls')
   const id = useId()
@@ -52,7 +53,8 @@ export default function MunicipalitySearch({
     onPick(code)
   }
 
-  const row = variant === 'row'
+  const bar = variant === 'bar'
+  const row = variant === 'row' || bar
   const input = (
     <input
       id={`${id}-q`}
@@ -87,20 +89,22 @@ export default function MunicipalitySearch({
         }
       }}
       className={
-        row
+        bar
+          ? 'h-full w-full min-w-0 border-0 bg-transparent px-2.5 py-0 text-[0.8125rem] text-ink placeholder:text-ink-muted focus:outline-none focus:ring-0'
+          : row
           ? 'min-h-11 w-full border-0 bg-transparent px-2.5 text-sm text-ink placeholder:text-ink-muted focus:outline-none focus:ring-0'
-          : 'min-h-10 w-full border border-ink bg-paper px-3 text-[0.9375rem] text-ink placeholder:text-ink-muted focus-ring'
+          : 'min-h-10 w-full rounded-lg border border-line-strong bg-paper px-3 text-[0.9375rem] text-ink placeholder:text-ink-muted focus-ring'
       }
     />
   )
 
   return (
-    <div className={row ? 'relative w-full sm:w-64 2xl:w-80' : 'relative'} data-tour={row ? 'map-search' : undefined}>
+    <div className={bar ? 'relative min-w-0 flex-1' : row ? 'relative w-full sm:w-64 md:w-auto md:min-w-40 md:max-w-80 md:flex-1' : 'relative'} data-tour={row ? 'map-search' : undefined}>
       <label htmlFor={`${id}-q`} className={row ? 'sr-only' : 'mb-1 block text-[0.8125rem] text-ink-muted'}>
         {t('find')}
       </label>
       {row ? (
-        <div className='surface-light flex items-center border border-ink bg-paper focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-terra-600'>
+        <div className={`flex items-center focus-within:outline focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-terra-600 ${bar ? 'h-full rounded-r-md' : 'surface-light map-btn border border-line bg-paper'}`}>
           <Search className='ml-3 h-4 w-4 shrink-0 text-ink-muted' aria-hidden='true' />
           {input}
         </div>
@@ -112,7 +116,7 @@ export default function MunicipalitySearch({
           id={listId}
           role='listbox'
           aria-label={t('find')}
-          className={`absolute inset-x-0 top-full mt-1 max-h-72 overflow-auto border border-ink bg-paper p-1 ${row ? 'surface-light z-30' : 'z-10'}`}
+          className={`absolute inset-x-0 top-full mt-1 max-h-72 overflow-auto border border-line bg-paper p-1 ${row ? 'surface-light z-30' : 'z-10'}`}
         >
           {hits.length === 0 ? (
             <li role='option' aria-selected={false} aria-disabled='true' className='p-2 text-sm text-ink-muted'>
@@ -129,7 +133,7 @@ export default function MunicipalitySearch({
                   e.preventDefault()
                   pick(hit.code)
                 }}
-                className={`cursor-pointer rounded-none p-2 text-sm ${i === active ? 'bg-paper-sunken' : 'hover:bg-paper-sunken'}`}
+                className={`cursor-pointer rounded-md p-2 text-sm ${i === active ? 'bg-paper-sunken' : 'hover:bg-paper-sunken'}`}
               >
                 {hit.name} <span className='text-ink-muted'>{hit.uf}</span>
               </li>

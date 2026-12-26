@@ -11,11 +11,11 @@ import { useAreas, useCrops, useGeometry, useMapValues, useTimeseries } from '..
 
 jest.mock('../api/client', () => ({
   ...jest.requireActual('../api/client'),
-  fetchMonitor: jest.fn(async (route: string, params: { level?: string } = {}) =>
+  fetchMonitor: jest.fn(async (route: string, params: Record<string, unknown> = {}) =>
     route === 'releases'
       ? { releases: [{ release_id: 4, is_current: true }, { release_id: 3, is_current: false }] }
       : route === 'map'
-        ? { level: params.level }
+        ? { crop: params.crop, metric: params.metric, source: params.source, level: params.level, year: params.year }
         : {}
   ),
 }))
@@ -72,5 +72,24 @@ describe('query hooks', () => {
     rerender({ request: { ...base, level: 'municipality' } })
     expect(result.current.data).toBeUndefined()
     await waitFor(() => expect(result.current.data?.level).toBe('municipality'))
+  })
+
+  it.each([
+    ['crop', { crop: 'sugarcane' }],
+    ['quantity', { metric: 'production' }],
+    ['source', { source: 'mapbiomas' }],
+  ])('never shows the last map under another %s, and still keeps it from one year to the next', async (_what, patch) => {
+    type Asked = NonNullable<Parameters<typeof useMapValues>[1]>
+    const base = { crop: 'soybean', metric: 'area', source: 'pam', year: 2024, level: 'uf' } as Asked
+    const { result, rerender } = renderHook(({ request }) => useMapValues(4, request), { wrapper, initialProps: { request: base } })
+    await waitFor(() => expect(result.current.isSuccess).toBe(true))
+
+    rerender({ request: { ...base, year: 2023 } })
+    expect(result.current.data).toMatchObject({ crop: 'soybean', year: 2024 })
+    await waitFor(() => expect(result.current.isPlaceholderData).toBe(false))
+
+    rerender({ request: { ...base, ...patch } as Asked })
+    expect(result.current.data).toBeUndefined()
+    await waitFor(() => expect(result.current.data).toMatchObject(patch))
   })
 })

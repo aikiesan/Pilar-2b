@@ -1,7 +1,7 @@
 /**
- * The Biomass Monitor bar, which replaced "Mapas temáticos": one compact pill
- * in the top row (desktop) or a collapsible ribbon (phones), opening the crop,
- * year and quantity, the fixed source, and the colour scale.
+ * The Biomass Monitor on phones: a ribbon over the map that folds to its title,
+ * with a pill opening the crop, year and quantity, the fixed source, and the
+ * colour scale. The docked panel has the same controls (MonitorPanel.test).
  */
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import BiomassMonitorBar, { type BiomassMonitorBarProps } from './BiomassMonitorBar';
@@ -20,9 +20,8 @@ function renderBar(props: Partial<BiomassMonitorBarProps> = {}) {
   const handlers = { onOpen: jest.fn(), onChange: jest.fn(), onClear: jest.fn() };
   render(
     <BiomassMonitorBar
-      variant="row"
       crops={crops}
-      pick={{ crop: null, qty: 'area', year: null }}
+      pick={{ crop: null, qty: 'area', year: null, satellite: false }}
       years={[]}
       preliminaryYears={[]}
       allowNone
@@ -36,13 +35,13 @@ function renderBar(props: Partial<BiomassMonitorBarProps> = {}) {
 describe('BiomassMonitorBar', () => {
   it('is one pill named Biomass Monitor while no crop is painted', () => {
     renderBar();
-    expect(screen.getByRole('button', { name: /Biomass Monitor/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Biomass Monitor' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('opens a popover with the crop, quantity, fixed source and colour scale', () => {
     const { onOpen } = renderBar();
-    fireEvent.click(screen.getByRole('button', { name: /Biomass Monitor/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Biomass Monitor' }));
     expect(onOpen).toHaveBeenCalled();
     const dialog = screen.getByRole('dialog', { name: 'Biomass Monitor' });
     const crop = within(dialog).getByLabelText('Cultura') as HTMLSelectElement;
@@ -56,22 +55,24 @@ describe('BiomassMonitorBar', () => {
 
   it('paints a crop on pick', () => {
     const { onChange } = renderBar();
-    fireEvent.click(screen.getByRole('button', { name: /Biomass Monitor/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Biomass Monitor' }));
     fireEvent.change(screen.getByLabelText('Cultura'), { target: { value: 'sugarcane' } });
     expect(onChange).toHaveBeenCalledWith({ crop: 'sugarcane' });
   });
 
-  it('names the painted view on the pill and clears it with ×', () => {
-    const { onClear } = renderBar({ pick: { crop: 'sugarcane', qty: 'area', year: 2024 }, years: [2023, 2024] });
-    expect(screen.getByRole('button', { name: /Cana-de-açúcar · Área · 2024/ })).toBeInTheDocument();
+  it('keeps the tool\'s name on the pill, with the painted view in its title, and clears it with ×', () => {
+    const { onClear } = renderBar({ pick: { crop: 'sugarcane', qty: 'area', year: 2024, satellite: false }, years: [2023, 2024] });
+    const pill = screen.getByRole('button', { name: 'Biomass Monitor' });
+    expect(pill).toHaveTextContent(/^Biomass Monitor$/);
+    expect(pill).toHaveAttribute('title', 'Cana-de-açúcar · Área · 2024');
     fireEvent.click(screen.getByRole('button', { name: 'Voltar ao mapa de biogás' }));
     expect(onClear).toHaveBeenCalled();
   });
 
   it('offers no "nenhuma" and no × in Brasil, which always paints a crop', () => {
-    renderBar({ allowNone: false, pick: { crop: 'sugarcane', qty: 'area', year: 2024 }, years: [2024] });
+    renderBar({ allowNone: false, pick: { crop: 'sugarcane', qty: 'area', year: 2024, satellite: false }, years: [2024] });
     expect(screen.queryByRole('button', { name: 'Voltar ao mapa de biogás' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /Cana-de-açúcar/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Biomass Monitor' }));
     const crop = screen.getByLabelText('Cultura');
     expect(within(crop).queryByRole('option', { name: /Nenhuma/ })).not.toBeInTheDocument();
   });
@@ -87,40 +88,48 @@ describe('BiomassMonitorBar', () => {
     expect(screen.queryByRole('button', { name: 'Voltar ao mapa de biogás' })).not.toBeInTheDocument();
   });
 
-  it('names the crop alone below xl and the whole view from xl up', () => {
-    renderBar({ pick: { crop: 'sugarcane', qty: 'area', year: 2024 }, years: [2024] });
-    const pill = screen.getByRole('button', { name: /Cana-de-açúcar · Área · 2024/ });
-    expect(pill).toHaveAttribute('title', 'Cana-de-açúcar · Área · 2024');
-    expect(within(pill).getByText('Cana-de-açúcar')).toHaveClass('xl:hidden');
-    expect(within(pill).getByText('Cana-de-açúcar · Área · 2024')).toHaveClass('hidden xl:inline');
-  });
-
-  it('opens the popover from the pill\'s right edge on desktops, so it stays on screen', () => {
+  it('opens the popover rightwards from the pill, which sits at the screen’s edge', () => {
     renderBar();
-    fireEvent.click(screen.getByRole('button', { name: /Biomass Monitor/ }));
-    expect(screen.getByRole('dialog')).toHaveClass('md:right-0 md:left-auto max-w-[calc(100vw-1rem)]');
+    fireEvent.click(screen.getByRole('button', { name: 'Biomass Monitor' }));
+    expect(screen.getByRole('dialog')).toHaveClass('left-0 max-w-[calc(100vw-1rem)]');
+    expect(screen.getByRole('dialog')).not.toHaveClass('md:right-0');
   });
 
   it('disables Resíduo for a crop without residue', () => {
-    renderBar({ pick: { crop: 'sugarcane', qty: 'area', year: 2024 }, years: [2024] });
-    fireEvent.click(screen.getByRole('button', { name: /Cana-de-açúcar/ }));
+    renderBar({ pick: { crop: 'sugarcane', qty: 'area', year: 2024, satellite: false }, years: [2024] });
+    fireEvent.click(screen.getByRole('button', { name: 'Biomass Monitor' }));
     // The Monitor's Segmented: a pressed-button group; a disabled option is aria-disabled.
     expect(screen.getByRole('button', { name: /Resíduo/ })).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('sets the colour scale from the popover', () => {
     renderBar();
-    fireEvent.click(screen.getByRole('button', { name: /Biomass Monitor/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Biomass Monitor' }));
     fireEvent.click(screen.getByRole('radio', { name: /Verdes/ }));
     expect(mockSetPalette).toHaveBeenCalledWith('greens');
   });
 
-  it('collapses to its title on phones', () => {
-    const onToggleCollapsed = jest.fn();
-    renderBar({ variant: 'ribbon', collapsed: true, onToggleCollapsed });
-    const toggle = screen.getByRole('button', { name: /Biomass Monitor/ });
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    fireEvent.click(toggle);
-    expect(onToggleCollapsed).toHaveBeenCalled();
+  it('is the pill alone: no loose arrow beside it', () => {
+    renderBar();
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Biomass Monitor']);
+  });
+
+  it('has the total and the map of what changed, whose years are fixed', () => {
+    const onChangeMode = jest.fn();
+    const info = { total: { value: 5_400_000, since: -0.022, sinceYear: 2014, share: 0.538, reported: null }, unit: 'hectares', year: 2024, bars: [], span: [2014, 2024], loading: false };
+    const time = { info, change: false, onChangeMode } as unknown as BiomassMonitorBarProps['time'];
+    const props = { pick: { crop: 'sugarcane', qty: 'area' as const, year: 2024, satellite: false }, years: [2023, 2024] };
+    renderBar({ ...props, time });
+    fireEvent.click(screen.getByRole('button', { name: 'Biomass Monitor' }));
+    expect(screen.getByTestId('monitor-total')).toHaveTextContent('desde 2014');
+    fireEvent.click(screen.getByRole('button', { name: 'Mudança' }));
+    expect(onChangeMode).toHaveBeenCalledWith(true);
+  });
+
+  it.each([[true, 1], [false, 0]])('says when the years may only reflect who answered: %s', (partial, times) => {
+    const time = { info: { total: null, year: 2022, unit: 'mil_m3', span: null, partial }, change: false, onChangeMode: jest.fn() } as unknown as BiomassMonitorBarProps['time'];
+    renderBar({ pick: { crop: 'sugarcane', qty: 'area', year: 2024, satellite: false }, years: [2023, 2024], time });
+    fireEvent.click(screen.getByRole('button', { name: 'Biomass Monitor' }));
+    expect(screen.queryAllByText('Pode refletir só quais cidades informaram.')).toHaveLength(times as number);
   });
 });

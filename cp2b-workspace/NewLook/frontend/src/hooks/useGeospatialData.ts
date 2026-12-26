@@ -119,15 +119,10 @@ const NATIONAL_INFRA_LAYERS = new Set([
   'highway_federal',
 ]);
 
-export function useInfrastructureLayer(
-  layerType: string,
-  enabled: boolean = true,
-  uf?: string,
-  bbox?: string
-) {
+/** One infrastructure layer's request, so the panel's counts and the map share one answer. */
+export function infrastructureLayerQuery(layerType: string, uf?: string, bbox?: string) {
   const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || '';
-
-  const queryResult = useQuery({
+  return {
     queryKey: [...queryKeys.infrastructure.layer(layerType), uf ?? bbox ?? 'BR'],
     queryFn: async () => {
       const isNational = NATIONAL_INFRA_LAYERS.has(layerType);
@@ -154,11 +149,19 @@ export function useInfrastructureLayer(
 
       return response.json();
     },
-    enabled, // Only fetch when layer is visible
     staleTime: 1000 * 60 * 10, // 10 minutes - infrastructure data rarely changes
     gcTime: 1000 * 60 * 30, // 30 minutes - keep in cache longer
     retry: 2,
-  });
+  };
+}
+
+export function useInfrastructureLayer(
+  layerType: string,
+  enabled: boolean = true,
+  uf?: string,
+  bbox?: string
+) {
+  const queryResult = useQuery({ ...infrastructureLayerQuery(layerType, uf, bbox), enabled });
 
   return {
     data: queryResult.data || null,

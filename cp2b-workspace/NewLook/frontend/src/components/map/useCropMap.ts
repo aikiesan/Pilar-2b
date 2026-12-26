@@ -5,15 +5,16 @@
  *
  * SP and MG open on their biogas view ("O mapa mostra"). Picking a crop in
  * the bar paints it over that view, the way an analysis paints; clearing it
- * goes back. The values are the Monitor's national PAM values at municipality
- * level (/monitor/map), with its national breaks, so a shade means the same
- * amount here as in Brasil; the map paints only the scope's municipalities.
+ * goes back. The values are the Monitor's at municipality level (/monitor/map)
+ * for the state in view, with that state's own classes, so the map uses all
+ * its colours. The area is the declared one (PAM) unless the reader asks for
+ * the satellite's (MapBiomas), which exists for some crops and for area only.
  *
  * Nothing is asked of the Monitor until the bar is used (opened, or a crop
  * picked, or a link that names one): São Paulo's first load stays as light as
- * it was. The pick (crop, qty, year) lives in the URL with the Monitor's own
- * names, so a link reopens it; the Brazil-only parameters (source, level,
- * area, display) are not written here. Brasil keeps its own view
+ * it was. The pick (crop, qty, year, and the source when it is the satellite)
+ * lives in the URL with the Monitor's own names, so a link reopens it; the
+ * Brazil-only parameters (level, area, display) are not written here. Brasil keeps its own view
  * (useBrazilView); the bar binds to whichever scope is on.
  *
  * Nothing here computes a value: years and fitting come from the Monitor's
@@ -21,24 +22,28 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Metric } from '@/features/monitor/api/types';
-import { useCrops, useMapValues, useReleases } from '@/features/monitor/api/queries';
-import { DEFAULT_STATE, parseState, resolveState, yearsFor, type MonitorState } from '@/features/monitor/lib/state';
+import { useCrops, usePlaceCrops, useReleases } from '@/features/monitor/api/queries';
+import { DEFAULT_STATE, parseState, resolveState, type MonitorState } from '@/features/monitor/lib/state';
+import { onPlaceYear, satelliteArea, yearsIn } from '@/lib/placeYears';
+import { STILL, useYearMaps, type YearMotion } from './useYearMaps';
 
 export interface CropPick {
   crop: string | null;
   qty: Metric;
   year: number | null;
+  /** The area counted in satellite images, instead of the declared one. */
+  satellite: boolean;
 }
 
-const NONE: CropPick = { crop: null, qty: 'area', year: null };
-const PICK_PARAMS = ['crop', 'qty', 'year'] as const;
+const NONE: CropPick = { crop: null, qty: 'area', year: null, satellite: false };
+const PICK_PARAMS = ['crop', 'qty', 'year', 'source'] as const;
 
 /** The bar's crop from a link: only when the link names one. */
 function pickFromSearch(search: string): CropPick {
   const params = new URLSearchParams(search);
   if (!params.has('crop')) return NONE;
   const state = parseState(params);
-  return { crop: state.crop, qty: state.qty, year: state.year };
+  return { crop: state.crop, qty: state.qty, year: state.year, satellite: state.source === 'mapbiomas' };
 }
 
 /** Writes the pick into the current query (or removes it), keeping every other parameter. */
@@ -51,6 +56,7 @@ function writePickUrl(pick: CropPick): void {
     search.set('crop', pick.crop);
     search.set('qty', pick.qty);
     if (pick.year !== null) search.set('year', String(pick.year));
+    if (pick.satellite) search.set('source', 'mapbiomas');
   }
   const query = search.toString();
   if (query !== current) {
@@ -58,18 +64,18 @@ function writePickUrl(pick: CropPick): void {
   }
 }
 
-/** The Monitor view the pick stands for: PAM, municipality level, filled. */
+/** The Monitor view the pick stands for: municipality level, filled. */
 export const cropState = (pick: CropPick): MonitorState => ({
   ...DEFAULT_STATE,
   crop: pick.crop ?? DEFAULT_STATE.crop,
   qty: pick.qty,
   year: pick.year,
-  source: 'pam',
+  source: pick.satellite ? 'mapbiomas' : 'pam',
   level: 'municipality',
   display: 'fill',
 });
 
-export function useCropMap(enabled: boolean, initialSearch: string) {
+export function useCropMap(enabled: boolean, initialSearch: string, uf?: 'SP' | 'MG', motion: YearMotion = STILL) {
   const [raw, setRaw] = useState<CropPick>(() => (enabled ? pickFromSearch(initialSearch) : NONE));
   const [opened, setOpened] = useState(false);
   const requested = enabled && (opened || raw.crop !== null);
@@ -81,30 +87,41 @@ export function useCropMap(enabled: boolean, initialSearch: string) {
   const crops = useCrops(release);
   const cropList = useMemo(() => crops.data?.crops ?? [], [crops.data]);
 
-  // Fit the pick to the release (a year the crop has, no residue where it has none).
+  // The state's own years, asked for with the first crop.
+  const stateCrops = usePlaceCrops(release, raw.crop ? uf : undefined);
+  const here = uf && raw.crop ? stateCrops.data : undefined;
+  // Until they are known no map is asked for and no year is written that may have to change.
+  const waiting = uf !== undefined && raw.crop !== null && !stateCrops.data && !stateCrops.error;
+
+  // Fit the pick to the release (a year the crop has, no residue where it has none) and to the state.
   const pick: CropPick = useMemo(() => {
     if (!raw.crop || cropList.length === 0) return raw;
-    const fitted = resolveState(cropState(raw), cropList, preliminaryYears);
-    return { crop: fitted.crop, qty: fitted.qty, year: fitted.year };
-  }, [raw, cropList, preliminaryYears]);
+    const satellite = raw.satellite && satelliteArea(cropList.find((c) => c.code === raw.crop), raw.qty, here);
+    const inRelease = resolveState(cropState({ ...raw, satellite }), cropList, preliminaryYears);
+    const fitted = onPlaceYear(inRelease, yearsIn(here, cropList.find((c) => c.code === inRelease.crop), inRelease, preliminaryYears));
+    return { crop: fitted.crop, qty: fitted.qty, year: fitted.year, satellite };
+  }, [raw, cropList, preliminaryYears, here]);
   const active = enabled && pick.crop !== null;
 
   const cropInfo = cropList.find((c) => c.code === pick.crop);
-  const years = pick.crop ? yearsFor(cropInfo, cropState(pick), preliminaryYears) : [];
+  const years = pick.crop ? yearsIn(here, cropInfo, cropState(pick), preliminaryYears) : [];
 
-  const values = useMapValues(
+  const values = useYearMaps(
     release,
-    active && pick.year !== null
-      ? { crop: pick.crop as string, metric: pick.qty, source: 'pam', year: pick.year, level: 'municipality' }
+    active && !waiting && pick.year !== null
+      ? { crop: pick.crop as string, metric: pick.qty, source: pick.satellite ? 'mapbiomas' : 'pam', year: pick.year, level: 'municipality', uf }
       : null,
+    years,
+    preliminaryYears,
+    motion,
   );
 
   // The URL mirrors the pick once it is fitted (or cleared).
   useEffect(() => {
     if (!enabled) return;
     if (!pick.crop) writePickUrl(NONE);
-    else if (cropList.length > 0) writePickUrl(pick);
-  }, [enabled, pick, cropList.length]);
+    else if (cropList.length > 0 && !waiting) writePickUrl(pick);
+  }, [enabled, pick, cropList.length, waiting]);
 
   const open = useCallback(() => {
     if (enabled) setOpened(true);
@@ -118,6 +135,8 @@ export function useCropMap(enabled: boolean, initialSearch: string) {
     [enabled],
   );
   const clear = useCallback(() => setRaw(NONE), []);
+  /** Back and Forward: the pick as that link names it, or none. */
+  const restore = useCallback((search: string) => setRaw(pickFromSearch(search)), []);
 
   return {
     active,
@@ -125,12 +144,17 @@ export function useCropMap(enabled: boolean, initialSearch: string) {
     open,
     update,
     clear,
+    restore,
     release,
     crops: cropList,
     cropsLoading: requested && !crops.data,
     years,
     preliminaryYears,
     hasResidue: cropInfo?.has_residue ?? false,
+    hasSatellite: satelliteArea(cropInfo, pick.qty, here),
+    /** The Monitor did not answer; `retry` asks again. */
+    error: requested ? (releases.error ?? (crops.data ? null : crops.error) ?? null) : null,
+    retry: () => (releases.error ? releases.refetch() : crops.refetch()),
     values,
   };
 }

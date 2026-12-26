@@ -45,7 +45,7 @@ export default function MagnitudeLegend({
   return (
     <section
       aria-label={t(view === 'dots' ? 'aria_dots' : 'aria_symbols')}
-      className="surface-light w-60 border border-t-[5px] border-ink border-t-terra-600 bg-paper-raised/95 p-3 text-ink map-card backdrop-blur-sm"
+      className="surface-light w-60 rounded-xl border border-line bg-paper p-3 text-ink map-card"
     >
       <h3 className="font-display text-sm font-bold leading-snug">{legend}</h3>
       <p className="text-xs text-ink-muted">{selection}</p>
@@ -64,14 +64,14 @@ export default function MagnitudeLegend({
                 </svg>
                 {t('dots_value', { value: value(dotValue), unit })}
               </p>
-              <p className="text-[11px] leading-snug text-ink-muted">{t('dots_note')}</p>
+              <p className="text-xs leading-snug text-ink-muted">{t('dots_note')}</p>
             </div>
           ) : (
             <NestedCircles maxValue={maxValue} label={(v) => value(v)} unit={unit} />
           )}
 
           <div className="mt-2 border-t border-line pt-2">
-            <p className="mb-1 text-[11px] text-ink-muted">{t(view === 'dots' ? 'origin_dots' : 'origin_ring')}</p>
+            <p className="mb-1 text-xs text-ink-muted">{t(view === 'dots' ? 'origin_dots' : 'origin_ring')}</p>
             <ul className="space-y-0.5 text-xs">
               {facts.sectors.map((s) => (
                 <li key={s} className="flex items-center gap-2">
@@ -119,7 +119,7 @@ function NestedCircles({ maxValue, label, unit }: { maxValue: number; label: (v:
           );
         })}
       </svg>
-      <p className="text-[11px] leading-snug text-ink-muted">{t('symbols_area', { unit })}</p>
+      <p className="text-xs leading-snug text-ink-muted">{t('symbols_area', { unit })}</p>
     </div>
   );
 }

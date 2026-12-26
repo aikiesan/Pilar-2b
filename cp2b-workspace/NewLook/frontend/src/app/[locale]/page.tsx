@@ -149,10 +149,10 @@ export default async function LandingPage({ params }: Params) {
   return (
     <div className="bg-paper">
       {/* ── Hero: the sources of biogas, under a clear header ───────────── */}
-      {/* -mt-16 slides the hero under the sticky header, which is clear here. */}
+      {/* -mt-header slides the hero under the sticky header, which is clear here. */}
       <section
         aria-labelledby="home-title"
-        className="relative isolate -mt-16 flex min-h-[100svh] max-h-[64rem] items-end overflow-hidden bg-cp2b-petroleo text-white"
+        className="relative isolate -mt-header flex min-h-[100svh] max-h-[64rem] items-end overflow-hidden bg-cp2b-petroleo text-white"
       >
         <HeroStage
           pauseLabel={t('v2.hero.pause')}

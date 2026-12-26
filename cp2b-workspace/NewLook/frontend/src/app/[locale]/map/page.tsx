@@ -8,6 +8,7 @@
 
 import { useState } from 'react'
 import dynamic from 'next/dynamic'
+import { DEFAULT_MAP_OPACITY } from '@/lib/mapOpacity';
 import type { FilterCriteria, BiomassType } from '@/types/map'
 import MapLoadingSkeleton from '@/components/map/MapLoadingSkeleton'
 
@@ -20,7 +21,7 @@ const MapComponent = dynamic(() => import('@/components/map/MapComponent'), {
 export default function PublicMapPage() {
   // Map state
   const [biomassType, setBiomassType] = useState<BiomassType>('total')
-  const [opacity, setOpacity] = useState(0.7)
+  const [opacity, setOpacity] = useState(DEFAULT_MAP_OPACITY)
 
   // Filter state
   const [activeFilters, setActiveFilters] = useState<FilterCriteria>({
@@ -35,7 +36,7 @@ export default function PublicMapPage() {
 
   // The header is 64 px plus its 1 px bottom rule: 65 px, or the page scrolls by one pixel.
   return (
-    <div className="h-[calc(100dvh-65px)] flex flex-col bg-gray-50 dark:bg-slate-900 transition-colors overflow-hidden">
+    <div className="h-[calc(100dvh-var(--header-height)-1px)] flex flex-col bg-gray-50 dark:bg-slate-900 transition-colors overflow-hidden">
       {/* Full-Page Map */}
       {/*
         min-h-0 é obrigatório, não decorativo. Um item flex tem

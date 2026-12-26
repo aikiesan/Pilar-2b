@@ -12,41 +12,42 @@
 
 import React, { useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { Check, ChevronDown, Map as MapIcon } from 'lucide-react';
 import { BASEMAPS, BASEMAP_ORDER, type BasemapId } from '@/data/basemaps';
 
 interface BasemapControlProps {
   value: BasemapId;
   onChange: (id: BasemapId) => void;
+  /** At the map's foot (md up): the menu opens upward. */
+  opensUp?: boolean;
 }
 
-export default function BasemapControl({ value, onChange }: BasemapControlProps) {
+export default function BasemapControl({ value, onChange, opensUp = false }: BasemapControlProps) {
   const t = useTranslations('Map.basemaps');
   const [open, setOpen] = useState(false);
   const active = BASEMAPS[value];
 
   return (
-    <div className="surface-light flex flex-col items-end gap-1">
+    <div className="surface-light relative">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        title={t('heading')}
-        className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 px-3 py-1.5 border border-ink bg-paper text-xs font-semibold text-ink transition-colors duration-100 hover:bg-paper-sunken"
+        title={t('switch')}
+        className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 px-3 py-1.5 map-btn border border-line bg-paper text-sm font-semibold text-ink transition-colors duration-100 hover:bg-paper-sunken"
       >
-        <span aria-hidden="true">{active.icon}</span>
-        {/* The accessible name starts with the visible word (WCAG 2.5.3), then says what the button does. */}
-        <span className="sr-only sm:not-sr-only">{t(active.id)}</span>
-        <span className="sr-only">({t('switch')})</span>
-        <span aria-hidden="true" className={`text-[9px] text-ink-muted transition-transform ${open ? 'rotate-180' : ''}`}>
-          ▾
-        </span>
+        <MapIcon className="h-4 w-4 shrink-0 text-terra-800" aria-hidden="true" />
+        {/* The accessible name starts with the visible words (WCAG 2.5.3), then says which one is on. */}
+        <span className="sr-only lg:not-sr-only">{t('heading')}</span>
+        <span className="sr-only">: {t(active.id)}</span>
+        <ChevronDown aria-hidden="true" className={`hidden h-4 w-4 shrink-0 text-ink-muted transition-transform lg:block ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {open && (
         <div
           role="radiogroup"
           aria-label={t('heading')}
-          className="map-pop flex flex-col border border-ink bg-paper p-1"
+          className={`map-pop absolute right-0 z-20 ${opensUp ? 'bottom-full mb-1' : 'top-full mt-1'} flex min-w-[10rem] flex-col border border-line bg-paper p-1`}
         >
           {BASEMAP_ORDER.map((id) => {
             const b = BASEMAPS[id];
@@ -61,15 +62,14 @@ export default function BasemapControl({ value, onChange }: BasemapControlProps)
                   onChange(id);
                   setOpen(false);
                 }}
-                className={`flex min-h-11 items-center gap-2 px-3 py-1.5 text-left text-xs transition-colors duration-100 md:min-h-0 ${
+                className={`flex min-h-11 items-center gap-2 px-3 py-1.5 text-left text-sm transition-colors duration-100 md:min-h-9 ${
                   isActive
-                    ? 'bg-paper-sunken font-bold text-ink shadow-[inset_3px_0_0_rgb(var(--terra))]'
+                    ? 'bg-paper-sunken font-bold text-ink rounded-md'
                     : 'text-ink hover:bg-paper-sunken'
                 }`}
               >
-                <span aria-hidden="true" className="text-sm">{b.icon}</span>
                 <span className="flex-1">{t(b.id)}</span>
-                {isActive && <span aria-hidden="true" className="text-[10px]">✓</span>}
+                {isActive && <Check className="h-4 w-4 text-terra-800" aria-hidden="true" />}
               </button>
             );
           })}
