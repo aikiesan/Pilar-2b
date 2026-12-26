@@ -5,6 +5,7 @@ Sprint 4: Performance optimizations, error handling, and production deployment
 """
 
 import logging
+import threading
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
@@ -61,6 +62,12 @@ async def lifespan(_app: FastAPI):
             "set CANONICAL_PARAMETERS_PATH.",
             path,
         )
+    if settings.APP_ENV == "production":
+        # In a thread: the API answers at once and the map's payload is ready
+        # seconds later, instead of on the first visitor's time.
+        from app.api.v1.endpoints.municipalities import warm_map_geojson
+
+        threading.Thread(target=warm_map_geojson, name="warm-map", daemon=True).start()
     yield
 
 

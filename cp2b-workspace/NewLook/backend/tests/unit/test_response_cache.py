@@ -8,12 +8,13 @@ processo.
 
 import gzip
 import json
+import threading
 import time
 
 import pytest
 
 from app.core import response_cache
-from app.core.response_cache import cache_stats, cached_json_response, clear_cache
+from app.core.response_cache import cache_stats, cached_json_response, clear_cache, warm_cache
 
 
 class FakeRequest:
@@ -189,7 +190,19 @@ def test_pool_de_lugar_tem_teto_proprio(monkeypatch):
     monkeypatch.setattr(response_cache, "PLACE_MAX_ENTRIES", 3)
     for i in range(10):
         cached_json_response(FakeRequest(), f"perfil:{i}", lambda i=i: {"i": i}, pool="place")
-    assert cache_stats()["by_pool"] == {"shared": 0, "place": 3, "monitor": 0}
+    assert cache_stats()["by_pool"] == {"shared": 0, "place": 3, "monitor": 0, "map": 0}
+
+
+def test_mapa_vencido_sobrevive_as_camadas(monkeypatch):
+    # O mapa aquecido vence em 15 min mas ainda é servido por 24 h. No mesmo teto
+    # das camadas de infraestrutura, era o primeiro a vencer e o primeiro a sair.
+    monkeypatch.setattr(response_cache, "MAX_ENTRIES", 3)
+    warm_cache("mapa", lambda: {"mapa": True}, ttl=0, pool="map")
+    for i in range(10):
+        cached_json_response(FakeRequest(), f"camada:{i}", lambda i=i: {"i": i})
+
+    with response_cache._LOCK:
+        assert "mapa" in response_cache._CACHE, "as camadas expulsaram o mapa"
 
 
 def test_pool_desconhecido_e_erro():
@@ -208,7 +221,7 @@ def test_teto_zero_ou_negativo_nao_quebra(monkeypatch, teto):
         )
         assert resp.status_code == 200
         cached_json_response(FakeRequest(), f"k{i}", lambda i=i: {"i": i})
-    assert cache_stats()["by_pool"] == {"shared": 1, "place": 1, "monitor": 0}
+    assert cache_stats()["by_pool"] == {"shared": 1, "place": 1, "monitor": 0, "map": 0}
 
 
 def test_tipos_do_banco_serializam():
@@ -225,3 +238,190 @@ def test_tipos_do_banco_serializam():
     )
     assert resp.status_code == 200
     assert json.loads(resp.body) == {"v": 1.5, "d": "2026-12-08", "u": str(uid)}
+
+
+def _espera(condicao, limite=5.0):
+    fim = time.monotonic() + limite
+    while not condicao() and time.monotonic() < fim:
+        time.sleep(0.01)
+    assert condicao()
+
+
+def test_pedidos_simultaneos_constroem_uma_vez():
+    # Dois visitantes com o cache vazio pagavam a consulta cara duas vezes.
+    chamadas = []
+    respostas = []
+
+    def build():
+        chamadas.append(1)
+        time.sleep(0.1)
+        return {"a": 1}
+
+    def pede():
+        respostas.append(cached_json_response(FakeRequest(), "k", build))
+
+    threads = [threading.Thread(target=pede) for _ in range(5)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(5)
+    assert len(chamadas) == 1
+    assert [json.loads(r.body) for r in respostas] == [{"a": 1}] * 5
+
+
+def test_falha_vale_para_todos_que_esperavam():
+    # Com o banco fora, cada um da fila tentava de novo: o último esperava a soma.
+    chamadas = []
+    erros = []
+
+    def falha():
+        chamadas.append(1)
+        time.sleep(0.2)
+        raise RuntimeError("banco fora")
+
+    def pede():
+        try:
+            cached_json_response(FakeRequest(), "k", falha)
+        except RuntimeError as erro:
+            erros.append(str(erro))
+
+    threads = [threading.Thread(target=pede) for _ in range(5)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(5)
+    assert len(chamadas) == 1
+    assert erros == ["banco fora"] * 5
+    # A falha não fica guardada: o pedido seguinte tenta de novo.
+    ok = cached_json_response(FakeRequest(), "k", lambda: {"n": 1})
+    assert json.loads(ok.body) == {"n": 1}
+
+
+def test_renovacao_e_pedido_dividem_a_mesma_construcao():
+    # A entrada pode vencer de vez enquanto a renovação ainda roda.
+    solta = threading.Event()
+    chamadas = []
+    cached_json_response(FakeRequest(), "k", lambda: {"n": 1}, ttl=0, stale_ttl=60)
+
+    def nova():
+        chamadas.append(1)
+        solta.wait(5)
+        return {"n": 2}
+
+    cached_json_response(FakeRequest(), "k", nova, stale_ttl=60)
+    _espera(lambda: len(chamadas) == 1)
+    respostas = []
+    t = threading.Thread(
+        target=lambda: respostas.append(cached_json_response(FakeRequest(), "k", nova))
+    )
+    t.start()
+    time.sleep(0.05)
+    solta.set()
+    t.join(5)
+    assert [json.loads(r.body) for r in respostas] == [{"n": 2}]
+    assert len(chamadas) == 1
+
+
+def test_resposta_vencida_nao_fica_no_navegador():
+    cached_json_response(FakeRequest(), "k", lambda: {"n": 1}, ttl=0, stale_ttl=60)
+    velha = cached_json_response(FakeRequest(), "k", lambda: {"n": 2}, stale_ttl=60)
+    assert json.loads(velha.body) == {"n": 1}
+    assert velha.headers["cache-control"] == "public, max-age=0"
+
+
+def test_chaves_diferentes_nao_esperam_uma_pela_outra():
+    solta = threading.Event()
+
+    def lenta():
+        solta.wait(5)
+        return {"v": "lenta"}
+
+    t = threading.Thread(target=cached_json_response, args=(FakeRequest(), "lenta", lenta))
+    t.start()
+    try:
+        assert cached_json_response(FakeRequest(), "rapida", lambda: {"v": 1}).status_code == 200
+        assert t.is_alive()
+    finally:
+        solta.set()
+        t.join(5)
+
+
+def test_entrada_vencida_responde_ja_e_renova_ao_fundo():
+    solta = threading.Event()
+    cached_json_response(FakeRequest(), "k", lambda: {"n": 1}, ttl=0, stale_ttl=60)
+    chamadas = []
+
+    def nova():
+        chamadas.append(1)
+        solta.wait(5)
+        return {"n": 2}
+
+    velhas = [
+        cached_json_response(FakeRequest(), "k", nova, ttl=60, stale_ttl=60) for _ in range(3)
+    ]
+    assert [json.loads(r.body) for r in velhas] == [{"n": 1}] * 3
+    solta.set()
+    _espera(
+        lambda: json.loads(
+            cached_json_response(FakeRequest(), "k", nova, ttl=60, stale_ttl=60).body
+        )
+        == {"n": 2}
+    )
+    assert len(chamadas) == 1
+
+
+def _renovacao_que_falha(chamadas):
+    def falha():
+        chamadas.append(1)
+        raise RuntimeError("banco fora")
+
+    r = cached_json_response(FakeRequest(), "k", falha, stale_ttl=60)
+    assert json.loads(r.body) == {"n": 1}
+    _espera(lambda: not response_cache._REFRESHING)
+
+
+def test_renovacao_que_falha_espera_antes_de_tentar_de_novo():
+    # Com o banco fora, cada visita abria outra renovação fadada a falhar.
+    cached_json_response(FakeRequest(), "k", lambda: {"n": 1}, ttl=0, stale_ttl=60)
+    chamadas = []
+    for _ in range(5):
+        _renovacao_que_falha(chamadas)
+    assert len(chamadas) == 1
+
+
+def test_renovacao_tenta_de_novo_depois_da_espera(monkeypatch):
+    monkeypatch.setattr(response_cache, "REFRESH_RETRY_S", 0)
+    cached_json_response(FakeRequest(), "k", lambda: {"n": 1}, ttl=0, stale_ttl=60)
+    chamadas = []
+    for _ in range(2):
+        _renovacao_que_falha(chamadas)
+    assert len(chamadas) == 2
+
+
+def test_espera_de_uma_chave_nao_segura_outra():
+    cached_json_response(FakeRequest(), "k", lambda: {"n": 1}, ttl=0, stale_ttl=60)
+    cached_json_response(FakeRequest(), "outra", lambda: {"n": 1}, ttl=0, stale_ttl=60)
+    _renovacao_que_falha([])
+
+    def pede():
+        r = cached_json_response(FakeRequest(), "outra", lambda: {"n": 2}, stale_ttl=60)
+        return json.loads(r.body)
+
+    pede()
+    _espera(lambda: pede() == {"n": 2})
+
+
+def test_vencida_demais_nao_e_servida():
+    cached_json_response(FakeRequest(), "k", lambda: {"n": 1}, ttl=0)
+    time.sleep(0.05)
+    r = cached_json_response(FakeRequest(), "k", lambda: {"n": 2}, stale_ttl=0.01)
+    assert json.loads(r.body) == {"n": 2}
+
+
+def test_aquecer_deixa_a_primeira_visita_pronta():
+    warm_cache("k", lambda: {"n": 1})
+
+    def build():
+        raise AssertionError("a primeira visita reconstruiu")
+
+    assert json.loads(cached_json_response(FakeRequest(), "k", build).body) == {"n": 1}

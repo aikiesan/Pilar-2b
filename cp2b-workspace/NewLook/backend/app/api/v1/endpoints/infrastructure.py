@@ -322,7 +322,7 @@ async def list_infrastructure_layers() -> Dict[str, Any]:
     summary="Get a national infrastructure layer as GeoJSON",
     description="Serves one layer from PostGIS, optionally filtered by UF or bbox.",
 )
-async def get_infrastructure_layer_geojson(
+def get_infrastructure_layer_geojson(
     request: Request,
     layer_id: str,
     uf: Optional[str] = Query(
