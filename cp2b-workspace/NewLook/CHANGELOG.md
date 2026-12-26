@@ -9,6 +9,25 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
 
 ---
 
+## [3.9.0] - 2026-12-26
+
+The number skips 3.2 to 3.8: the news page used 3.2.0 to 3.8.5 for updates made between September and
+October 2026, before the public repository. From here the release, the citation and the news page
+share one number. Full list: `git log v3.1.0..v3.9.0`.
+
+#### Features
+- Map tools: compare two places (#42), gather around a point (#46), find similar (#47), truck reach
+  (#49) and the four combined analyses (#43)
+- Municipality page rebuilt as a place page (#64, #67), with a directory (#68) and region pages (#69)
+- Sign-up with e-mail confirmation and approval (#56)
+- Biomass Monitor page, its API and the Brazil map, off until `MONITOR_ENABLED` is set (#72, #73, #80)
+
+#### Fixes
+- Request values kept out of SQL text and logs (#66); sign-in required for the truck reach list (#90)
+- Data licence stated as CC BY-NC 4.0 (#91)
+
+---
+
 ## [3.1.0] - 2026-11-21
 
 First release from the clean public repository (2026-11-18). Grouped by type, from the

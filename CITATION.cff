@@ -1,8 +1,8 @@
 cff-version: 1.2.0
 message: "If you use this software, please cite it using the metadata below."
 title: "PILAR-2b: Plataforma Inteligente de Localização e Aproveitamento de Resíduos para Biogas e Bioprodutos"
-version: "3.1.0"
-date-released: "2026-11-21"
+version: "3.9.0"
+date-released: "2026-12-26"
 license: GPL-3.0
 repository-code: "https://github.com/aikiesan/Pilar-2b"
 url: "https://cp2b.unicamp.br/pilar2b/pt-BR"
