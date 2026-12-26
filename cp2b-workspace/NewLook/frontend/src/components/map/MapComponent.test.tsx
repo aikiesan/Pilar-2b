@@ -1741,6 +1741,23 @@ describe('MapComponent', () => {
       expect(screen.queryByRole('button', { name: /^Municípios/ })).not.toBeInTheDocument();
     });
 
+    it('has the source of the area and the way to the Monitor in the phone Mapa sheet, and the ratio’s own colours on the legend button', async () => {
+      mockMonitorEnabled = true;
+      window.history.replaceState(null, '', '/map?scope=br&crop=soybean');
+      render(<MapComponent />);
+      act(() => { jest.advanceTimersByTime(1500); });
+
+      const chip = () => screen.getByRole('button', { name: 'Legenda' }).querySelector('span')!.style.background;
+      fireEvent.click(await screen.findByRole('button', { name: /^Mapa$/ }));
+      const sources = within(await screen.findByRole('group', { name: 'Área segundo' }));
+      const amounts = chip();
+      fireEvent.click(sources.getByRole('button', { name: 'Razão' }));
+      await waitFor(() => expect(new URLSearchParams(window.location.search).get('source')).toBe('ratio'));
+      expect(screen.getByRole('link', { name: 'Abrir no Monitor de Biomassa' })).toHaveAttribute('href', expect.stringContaining('source=ratio'));
+      await waitFor(() => expect(chip()).not.toBe(amounts));
+      expect(chip()).toMatch(/rgb\(192, 97, 11\)|#C0610B/i);
+    });
+
     it.each(['br', 'pr', 'sul'])('offers the national layers and the opacity in the phone Camadas sheet (%s)', async (scope) => {
       mockMonitorEnabled = true;
       window.history.replaceState(null, '', `/map?scope=${scope}`);
@@ -2204,6 +2221,16 @@ describe('MapComponent', () => {
         expect(top()).toBeUndefined();
         const link = panel().getByRole('link', { name: 'Abrir no Monitor de Biomassa' }).getAttribute('href') as string;
         expect(Object.fromEntries(new URL(link, 'http://x').searchParams)).toMatchObject({ crop: 'sugarcane', qty: 'area', source: 'ratio', year: '2024', level: 'municipality' });
+      });
+
+      it.each(['sp', 'pr', 'br'])('leaves the change behind when the ratio is chosen in %s', async (place) => {
+        await show(`scope=${place}&${CANE}&change=1`);
+        await waitFor(() => expect(linkParams().get('change')).toBe('1'));
+        fireEvent.click(panel().getByRole('button', { name: 'Razão' }));
+        await waitFor(() => expect(linkParams().get('source')).toBe('ratio'));
+        expect(linkParams().has('change')).toBe(false);
+        fireEvent.click(panel().getByRole('button', { name: 'IBGE' }));
+        expect(linkParams().has('change')).toBe(false);
       });
 
       it('has no Monitor link for a herd, which that page does not have', async () => {

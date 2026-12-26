@@ -25,7 +25,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { MapSource, Metric } from '@/features/monitor/api/types';
 import { useCrops, usePlaceCrops, useReleases } from '@/features/monitor/api/queries';
 import { DEFAULT_STATE, parseState, resolveState, type MonitorState } from '@/features/monitor/lib/state';
-import { onPlaceYear, satelliteArea, sourceHere, yearsIn } from '@/lib/placeYears';
+import { offersSource, onPlaceYear, sourceHere, yearsIn } from '@/lib/placeYears';
 import { STILL, useYearMaps, type YearMotion } from './useYearMaps';
 
 export interface CropPick {
@@ -97,7 +97,7 @@ export function useCropMap(enabled: boolean, initialSearch: string, uf?: 'SP' | 
   // Fit the pick to the release (a year the crop has, no residue where it has none) and to the state.
   const pick: CropPick = useMemo(() => {
     if (!raw.crop || cropList.length === 0) return raw;
-    const source = sourceHere(raw.source, cropList.find((c) => c.code === raw.crop), raw.qty, here);
+    const source = sourceHere(cropState(raw), cropList.find((c) => c.code === raw.crop), preliminaryYears, here);
     const inRelease = resolveState(cropState({ ...raw, source }), cropList, preliminaryYears);
     const fitted = onPlaceYear(inRelease, yearsIn(here, cropList.find((c) => c.code === inRelease.crop), inRelease, preliminaryYears));
     return { crop: fitted.crop, qty: fitted.qty, year: fitted.year, source: fitted.source };
@@ -152,7 +152,9 @@ export function useCropMap(enabled: boolean, initialSearch: string, uf?: 'SP' | 
     years,
     preliminaryYears,
     hasResidue: cropInfo?.has_residue ?? false,
-    hasSatellite: satelliteArea(cropInfo, pick.qty, here),
+    hasSatellite: offersSource('mapbiomas', cropState(pick), cropInfo, preliminaryYears, here),
+    /** The two sources share a year on offer, so there is a ratio to paint. */
+    hasRatio: offersSource('ratio', cropState(pick), cropInfo, preliminaryYears, here),
     /** The Monitor did not answer; `retry` asks again. */
     error: requested ? (releases.error ?? (crops.data ? null : crops.error) ?? null) : null,
     retry: () => (releases.error ? releases.refetch() : crops.refetch()),

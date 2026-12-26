@@ -152,6 +152,17 @@ describe('useCropMap', () => {
     expect(result.current.pick.source).toBe('pam');
   });
 
+  it('offers the ratio only where the two sources share a year', () => {
+    const cotton = (mapbiomas: [number, number]) =>
+      answer({ year: 2024, crops: [{ code: 'cotton', years: [2018, 2025], area_ha: 1, sources: { pam: [2022, 2025], mapbiomas } }] });
+    mockPlaceCrops.mockImplementation(() => cotton([2018, 2020]));
+    const { result, rerender } = renderHook(() => useCropMap(true, 'scope=sp&crop=cotton', 'SP'));
+    expect([result.current.hasSatellite, result.current.hasRatio]).toEqual([true, false]);
+    mockPlaceCrops.mockImplementation(() => cotton([2018, 2023]));
+    rerender();
+    expect(result.current.hasRatio).toBe(true);
+  });
+
   it.each([
     ['a crop the satellite does not map', 'corn_1st', null],
     ['two sources that share no year there', 'cotton', { pam: [2022, 2025], mapbiomas: [2018, 2020] }],

@@ -231,6 +231,31 @@ describe('useBrazilView', () => {
         expect(result.current.years.at(-1)).toBe(2024);
       });
 
+      it('offers no ratio where the two share no year, and keeps the crop on its declared area', () => {
+        mockPlaceCrops.mockImplementation(() =>
+          answer(inPlace({
+            cotton: { years: [2018, 2025], area_ha: 1, sources: { pam: [2022, 2025], mapbiomas: [2018, 2020] } },
+            soybean: { years: [2018, 2025], area_ha: 9, sources: { pam: [2018, 2025], mapbiomas: [2018, 2025] } },
+          })));
+        const { result } = renderHook(() => useBrazilView(true, 'crop=cotton&source=ratio&year=2024', undefined, '41'));
+        expect(result.current.state).toMatchObject({ crop: 'cotton', source: 'pam', year: 2024 });
+        expect(result.current.hasSatellite).toBe(true);
+        expect(result.current.hasRatio).toBe(false);
+        act(() => result.current.update({ crop: 'soybean' }));
+        expect(result.current.hasRatio).toBe(true);
+      });
+
+      it('keeps the crop when the only year they share is preliminary and hidden', () => {
+        mockPlaceCrops.mockImplementation(() =>
+          answer(inPlace({
+            cotton: { years: [2018, 2025], area_ha: 1, sources: { pam: [2018, 2025], mapbiomas: [2025, 2025] } },
+            soybean: { years: [2018, 2025], area_ha: 9, sources: { pam: [2018, 2025], mapbiomas: [2018, 2025] } },
+          })));
+        const { result } = renderHook(() => useBrazilView(true, 'crop=cotton&source=ratio&year=2024', undefined, '41'));
+        expect(result.current.state).toMatchObject({ crop: 'cotton', source: 'pam', year: 2024 });
+        expect(result.current.hasRatio).toBe(false);
+      });
+
       it('shows the declared area where the satellite never saw the crop, and does not offer it', () => {
         mockPlaceCrops.mockImplementation(() => cotton(null));
         const { result } = renderHook(() => useBrazilView(true, 'crop=cotton&source=mapbiomas&year=2024', undefined, '41'));

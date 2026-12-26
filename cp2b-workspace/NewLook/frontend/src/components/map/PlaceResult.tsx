@@ -59,7 +59,7 @@ function whyNoRatio(data: TimeseriesResponse, year: number): `no_ratio.${'no_cla
   return valueIn(pointsOf(data, 'mapbiomas'), year) === null ? 'no_ratio.no_satellite' : 'no_ratio.not_comparable';
 }
 
-export function CropResult({ release, state, area, name, map, failed = false, unitsByCode, preliminaryYears, ...actions }: Actions & {
+export function CropResult({ release, state, area, name, map, failed = false, unitsByCode, preliminaryYears, satelliteYears, ...actions }: Actions & {
   release: number;
   state: MonitorState;
   area: AreaProps;
@@ -70,10 +70,13 @@ export function CropResult({ release, state, area, name, map, failed = false, un
   failed?: boolean;
   unitsByCode: Units;
   preliminaryYears: number[];
+  /** The first and the last year the satellite maps the crop in the release. */
+  satelliteYears?: readonly [number, number] | null;
   onSeeState?: () => void;
 }) {
   const t = useTranslations('Map.card');
   const tm = useTranslations('monitor');
+  const tBar = useTranslations('Map.monitor_bar');
   const format = useFormat();
   const other: Metric = state.qty === 'area' ? 'production' : 'area';
   const ratioPainted = map?.unit === '1';
@@ -106,11 +109,12 @@ export function CropResult({ release, state, area, name, map, failed = false, un
   const compared = state.qty === 'area' && year !== null && !painted.error && (map !== undefined || !failed);
   const areaFrom = (source: 'mapbiomas' | 'pam'): ResultFigure => {
     const served = painted.data && valueIn(pointsOf(painted.data, source), year as number);
+    const outside = source === 'mapbiomas' && satelliteYears && ((year as number) < satelliteYears[0] || (year as number) > satelliteYears[1]);
     const notMapped = painted.data?.series.find((s) => s.source === source)?.unavailable === 'no_class';
     return {
       ...figure('area', map?.source === source ? (map.values[area.code] ?? null) : served, painted.data?.unit ?? map?.unit ?? '', year),
       label: t(source === 'pam' ? 'area_pam' : 'area_mapbiomas', { year: String(year) }),
-      noValue: notMapped ? t('not_mapped') : tm('legend.novalue'),
+      noValue: notMapped ? t('not_mapped') : outside ? t('no_map_this_year') : tm('legend.novalue'),
     };
   };
   const ratio = compared && painted.data ? valueIn(painted.data.ratio?.points, year) : null;
@@ -122,10 +126,19 @@ export function CropResult({ release, state, area, name, map, failed = false, un
 
   const figures: ResultFigure[] = [];
   if (map) {
-    if (!compared && !ratioPainted) figures.push(figure(state.qty, map.unavailable ? null : (map.values[area.code] ?? null), map.unit, map.year));
+    if (!compared && ratioPainted) {
+      // The two areas did not load: the ratio on the map is still known.
+      const served = map.values[area.code] ?? null;
+      figures.push({
+        label: t('in_year', { metric: tBar('ratio_name'), year: map.year }),
+        value: served === null ? null : format.number(served, { decimals: 2, minDecimals: 2 }),
+        noValue: t('ratio_none'),
+      });
+    } else if (!compared) figures.push(figure(state.qty, map.unavailable ? null : (map.values[area.code] ?? null), map.unit, map.year));
     if (actions.sheet && !paired.error) {
-      const source = ratioPainted ? 'pam' : map.source;
-      figures.push(figure(other, paired.data ? valueIn(pointsOf(paired.data, source), map.year) : undefined, paired.data?.unit ?? '', map.year));
+      // Always the declared one: the satellite's production is a model, never shown on this map.
+      const declared = figure(other, paired.data ? valueIn(pointsOf(paired.data, 'pam'), map.year) : undefined, paired.data?.unit ?? '', map.year);
+      figures.push(other === 'production' ? { ...declared, label: t('production_pam', { year: String(map.year) }) } : declared);
     }
   } else if (!failed && !compared) {
     figures.push(figure(state.qty, undefined, '', state.year));

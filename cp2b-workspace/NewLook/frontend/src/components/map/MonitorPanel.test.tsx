@@ -123,6 +123,13 @@ describe('MonitorPanel', () => {
     expect(screen.queryByRole('group', { name: 'Área segundo' })).not.toBeInTheDocument();
   });
 
+  it('keeps the ratio in sight, off, with the reason where the two sources share no year', () => {
+    const { onChange } = setup({ pick: soy, years: [2023], hasSatellite: true, hasRatio: false });
+    fireEvent.click(within(screen.getByRole('group', { name: 'Área segundo' })).getByRole('button', { name: 'Razão' }));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByText('Sem razão: as duas fontes não têm um ano em comum.')).toBeInTheDocument();
+  });
+
   it('links to the same view on the Monitor page, for a crop', () => {
     const { unmount } = setup({ pick: soy, years: [2023], monitorHref: '/monitor?crop=soybean' });
     expect(screen.getByRole('link', { name: 'Abrir no Monitor de Biomassa' })).toHaveAttribute('href', expect.stringContaining('/monitor?crop=soybean'));

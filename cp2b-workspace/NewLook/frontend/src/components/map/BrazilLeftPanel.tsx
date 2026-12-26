@@ -9,6 +9,8 @@
 import ControlFields from '@/features/monitor/components/ControlFields';
 import StateNote from '@/features/monitor/components/StateNote';
 import SyntheticBanner from '@/features/monitor/components/SyntheticBanner';
+import { AreaSourceField } from './MonitorControls';
+import MonitorLink from './MonitorLink';
 import type { BrazilView } from './useBrazilView';
 
 const hasFailed = ({ releases, crops }: BrazilView) => Boolean(releases.error || (crops.error && !crops.data));
@@ -25,10 +27,12 @@ export function BrazilNotice({ view }: { view: BrazilView }) {
 }
 
 /** `whole`: the country, which has levels to choose; a state or region is always seen by municipality. */
-export function BrazilControls({ view, missingCrops, whole = true }: {
+export function BrazilControls({ view, missingCrops, whole = true, monitorHref }: {
   view: BrazilView;
   missingCrops?: { codes: ReadonlySet<string>; why: string };
   whole?: boolean;
+  /** The same view on the Monitor's own page. */
+  monitorHref?: string;
 }) {
   const { releases, crops } = view;
   return (
@@ -37,16 +41,20 @@ export function BrazilControls({ view, missingCrops, whole = true }: {
       {releases.error ? (
         <StateNote error={releases.error} onRetry={() => releases.refetch()} />
       ) : crops.data ? (
-        <ControlFields
-          state={view.state}
-          crops={crops.data.crops}
-          years={view.years}
-          preliminaryYears={view.preliminaryYears}
-          onChange={view.update}
-          // /map paints PAM, filled (the Biomass Monitor bar's view); the Monitor page keeps both.
-          hide={whole ? ['source', 'display'] : ['source', 'display', 'level']}
-          missingCrops={missingCrops}
-        />
+        <>
+          <ControlFields
+            state={view.state}
+            crops={crops.data.crops}
+            years={view.years}
+            preliminaryYears={view.preliminaryYears}
+            onChange={view.update}
+            // /map is always filled, and names the sources its own way (below, as in the Biomass Monitor bar).
+            hide={whole ? ['source', 'display'] : ['source', 'display', 'level']}
+            missingCrops={missingCrops}
+          />
+          {view.hasSatellite && <AreaSourceField value={view.state.source} hasRatio={view.hasRatio} onChange={(source) => view.update({ source })} />}
+          {monitorHref && <MonitorLink href={monitorHref} />}
+        </>
       ) : (
         <StateNote error={crops.error} loading={!crops.error} onRetry={() => crops.refetch()} />
       )}
