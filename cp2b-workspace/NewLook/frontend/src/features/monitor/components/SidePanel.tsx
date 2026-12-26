@@ -100,7 +100,7 @@ export default function SidePanel({
               <ChevronsRight size={16} strokeWidth={1.5} aria-hidden='true' />
             </button>
           )}
-          <button type='button' onClick={onClose} className='min-h-6 min-w-6 px-1 text-[0.8125rem] text-terra-600 underline underline-offset-2 focus-ring'>
+          <button type='button' onClick={onClose} className='min-h-6 min-w-6 px-1 text-[0.8125rem] text-terra-600 underline underline-offset-2 dark:text-terra-300 focus-ring'>
             {t('panel.close')}
           </button>
         </span>
@@ -175,7 +175,7 @@ export default function SidePanel({
         </>
       )}
       {!embedded && (
-        <a href='#monitor-plates' className='text-sm text-terra-600 underline underline-offset-2 focus-ring'>
+        <a href='#monitor-plates' className='text-sm text-terra-600 underline underline-offset-2 dark:text-terra-300 focus-ring'>
           {t('panel.full_view')}
         </a>
       )}

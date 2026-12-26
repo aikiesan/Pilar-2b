@@ -69,7 +69,7 @@ export default function StateNote({
       </strong>
       <span className='text-ink-muted'>{t(`${kind}_body`)}</span>
       {kind === 'error' && onRetry && (
-        <button type='button' onClick={onRetry} className='ml-2 min-h-6 text-terra-600 underline underline-offset-2 focus-ring'>
+        <button type='button' onClick={onRetry} className='ml-2 min-h-6 text-terra-600 underline underline-offset-2 dark:text-terra-300 focus-ring'>
           {t('retry')}
         </button>
       )}

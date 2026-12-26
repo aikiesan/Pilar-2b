@@ -52,7 +52,13 @@ export default async function LegendTables({
         <H id="legend-codes" className="text-2xl text-ink">
           {highlight ? t('legend.this_residue') : t('legend.codes_heading')}
         </H>
-        <div className="mt-4 overflow-x-auto border-y border-line">
+        {/* Scrolls sideways on phones, so the keyboard must be able to reach it. */}
+        <div
+          role="region"
+          aria-labelledby="legend-codes"
+          tabIndex={0}
+          className="mt-4 overflow-x-auto border-y border-line focus-ring"
+        >
           <table className="w-full min-w-[40rem] text-sm">
             <caption className="sr-only">{t('legend.codes_caption')}</caption>
             <thead>

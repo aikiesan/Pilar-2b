@@ -1,5 +1,5 @@
 /**
- * Accessibility in a real browser: axe's WCAG 2.1 A and AA rules on every page,
+ * Accessibility in a real browser: axe's WCAG 2.0, 2.1 and 2.2 A and AA rules on every page,
  * in the light and the dark theme, and no page wider than the window at common
  * laptop widths.
  *
@@ -25,7 +25,7 @@ async function open(page: Page, route: string) {
 }
 
 for (const colorScheme of ['light', 'dark'] as const) {
-  test.describe(`WCAG 2.1 AA — ${colorScheme} theme`, () => {
+  test.describe(`WCAG 2.2 AA — ${colorScheme} theme`, () => {
     test.use({ colorScheme });
     // Light is the standard whatever the system says: dark is the visitor's
     // own choice, stored by the theme toggle, so pick it the same way.
@@ -41,6 +41,17 @@ for (const colorScheme of ['light', 'dark'] as const) {
     }
   });
 }
+
+test.describe('WCAG 2.2 AA on a phone', () => {
+  // The footer and the tab bar are the same on every page, so a few pages stand for all.
+  test.use({ viewport: { width: 375, height: 812 } });
+  for (const route of ['/en', '/en/data/legend', '/en/guide', '/en/register']) {
+    test(`${route} has no axe violations`, async ({ page }) => {
+      await open(page, route);
+      expect(await axeViolations(page), `${route} on a phone`).toEqual([]);
+    });
+  }
+});
 
 test.describe('No page is wider than the window', () => {
   for (const width of [1280, 1366, 1440]) {

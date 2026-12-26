@@ -1,4 +1,5 @@
 import { MAP_ANALYSES_ENABLED, METHOD_PAGES_ENABLED } from '../src/lib/featureFlags';
+import { MONITOR_ENABLED } from '../src/features/monitor/flags';
 
 /** The Método pages behind METHOD_PAGES_ENABLED. */
 export const METHOD_PAGES = ['/method', '/method/fde', '/method/scenarios', '/method/validation'];
@@ -61,4 +62,9 @@ export const routesToCheck = (): string[] =>
  * Every route a public spec opens. global-setup.ts requests each of these one at
  * a time before any worker starts — see the comment there for why that matters.
  */
-export const WARMUP_ROUTES = ['/pt-BR/map', ...routesToCheck()];
+export const WARMUP_ROUTES = [
+  '/pt-BR/map',
+  // monitor.public.spec.ts, for a server that has the Monitor on.
+  ...(MONITOR_ENABLED ? ['/en/monitor'] : []),
+  ...routesToCheck(),
+];

@@ -158,7 +158,7 @@ export default function LegendCard({
               ))}
             </ul>
             {hidden.size > 0 && (
-              <button type='button' onClick={onShowAll} className='mt-1 min-h-6 text-[0.8125rem] text-terra-600 underline underline-offset-2 focus-ring'>
+              <button type='button' onClick={onShowAll} className='mt-1 min-h-6 text-[0.8125rem] text-terra-600 underline underline-offset-2 dark:text-terra-300 focus-ring'>
                 {t('legend.show_all')}
               </button>
             )}
@@ -228,7 +228,7 @@ export default function LegendCard({
         aria-expanded={about}
         aria-controls='monitor-about'
         onClick={() => setAbout(a => !a)}
-        className='min-h-8 self-start text-[0.8125rem] text-terra-600 underline underline-offset-2 hover:text-terra-700 focus-ring'
+        className='min-h-8 self-start text-[0.8125rem] text-terra-600 underline underline-offset-2 dark:text-terra-300 hover:text-terra-700 dark:hover:text-terra-200 focus-ring'
       >
         {t('legend.about')}
       </button>
