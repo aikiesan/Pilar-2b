@@ -27,8 +27,8 @@ from app.services.monitor_service import (
 )
 
 DEFAULT_LIMIT = 100
-# One year of one crop (5,571 municipalities) fits in a page.
-MAX_LIMIT = 10_000
+# About 1 MB with the outlines. A larger page would hold a worker and a connection the Monitor needs.
+MAX_LIMIT = 1_000
 # Past any row there is; larger numbers would only overflow in Postgres.
 MAX_OFFSET = 100_000_000
 ITEM_PARAMS = ("bbox", "datetime", "limit", "offset", "year", "uf")
@@ -163,14 +163,16 @@ def summary(cur, rel: dict) -> dict:
         f"SELECT crop, MIN(year)::int AS first, MAX(year)::int AS last {frm} GROUP BY crop", params
     )
     years = {r["crop"]: [r["first"], r["last"]] for r in cur.fetchall()}
+    outlines = _outlines(cur)[0]
     cur.execute(
         "SELECT ST_XMin(e) AS w, ST_YMin(e) AS s, ST_XMax(e) AS e, ST_YMax(e) AS n "
-        "FROM (SELECT ST_Extent(geom) AS e FROM bbp.municipality_geom) x"
+        f"FROM (SELECT ST_Extent(geom) AS e FROM ({outlines}) o) x"
     )
     box = cur.fetchone()
     out = {
         "crops": {crop: years[crop] for crop in CROPS if crop in years},
-        "bbox": [box["w"], box["s"], box["e"], box["n"]],
+        # None where no outlines are loaded: the values are served without them.
+        "bbox": None if box["w"] is None else [box["w"], box["s"], box["e"], box["n"]],
     }
     with _lock:
         _summaries[rel["release_id"]] = (now + SUMMARY_TTL, out)
@@ -186,8 +188,15 @@ def _outlines(cur) -> tuple[str, str, list]:
             "g.geom",
             [BUILT_DECIMALS],
         )
+    # A release loaded without its geometry may not have the table.
+    cur.execute("SELECT to_regclass('bbp.municipality_geom') AS t")
+    loaded = cur.fetchone()["t"] is not None
     return (
-        "SELECT geocode, geom FROM bbp.municipality_geom",
+        (
+            "SELECT geocode, geom FROM bbp.municipality_geom"
+            if loaded
+            else "SELECT NULL::int AS geocode, NULL::geometry(Geometry, 4674) AS geom WHERE FALSE"
+        ),
         "ST_SimplifyPreserveTopology(g.geom, %s)",
         [MUNICIPALITY_SIMPLIFY, GEOJSON_DECIMALS],
     )
@@ -242,6 +251,8 @@ def _rows(cur, rel: dict, crop: str, page: str, page_params: list) -> list[dict]
         page_params + shape_params + place_params,
     )
     rows = [dict(r) for r in cur.fetchall()]
+    if not rows:
+        return []
     # Apart from the page: joined to it, Postgres can choose to scan the ratios once per row.
     years = {r["year"] for r in rows}
     ratios, params = _from(cur, rel, "unit_ratios")

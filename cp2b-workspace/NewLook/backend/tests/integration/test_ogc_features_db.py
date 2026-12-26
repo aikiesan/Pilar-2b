@@ -121,3 +121,50 @@ def test_geometry_is_lon_lat_and_counterclockwise(cur):
     ring = geometry["coordinates"][0]
     assert all(-50 <= x <= -45 and -20 <= y <= -17 for x, y in ring)
     assert sum((b[0] - a[0]) * (b[1] + a[1]) for a, b in zip(ring, ring[1:])) < 0
+
+
+# The seed's views read the table too, and follow it to its new name.
+NO_TABLE = "ALTER TABLE bbp.municipality_geom RENAME TO kept_for_the_views"
+NO_ROWS = f"{NO_TABLE}; CREATE TABLE bbp.municipality_geom (geocode int, geom geometry)"
+BUILT = """
+    CREATE TABLE public.monitor_unit_geometry
+        (level text, code text, geom geometry(MultiPolygon, 4674), interval_m int);
+    INSERT INTO public.monitor_unit_geometry
+        SELECT 'municipality', geocode::text, ST_Multi(geom), 0 FROM bbp.municipality_geom;
+"""
+
+
+@pytest.mark.parametrize("gone", [NO_TABLE, NO_ROWS])
+def test_a_release_loaded_without_geometry_uses_the_built_outlines(cur, gone):
+    cur.execute("SELECT to_regclass('public.monitor_unit_geometry') AS t")
+    if cur.fetchone()["t"]:
+        cur.execute("DROP TABLE public.monitor_unit_geometry CASCADE")
+    cur.execute(BUILT)
+    cur.execute(gone)
+    assert ogc.summary(cur, resolve_release(cur, None))["bbox"] == [-50.0, -20.0, -45.0, -17.0]
+    assert _items(cur, limit=1)[0][0]["geometry"]
+    assert _items(cur, bbox="-49.9,-19.9,-49.8,-19.8")[1] == 3
+
+
+@pytest.mark.parametrize("gone", [NO_TABLE, NO_ROWS])
+def test_without_any_outline_the_values_are_still_served(cur, gone):
+    cur.execute("DROP TABLE IF EXISTS public.monitor_unit_geometry CASCADE")
+    cur.execute(gone)
+    assert ogc.summary(cur, resolve_release(cur, None))["bbox"] is None
+    feature = _items(cur, year=2023, limit=1)[0][0]
+    assert feature["geometry"] is None and feature["properties"]["area_ibge_ha"] is not None
+
+
+def test_no_rows_ask_for_no_ratios(cur):
+    class Seen:
+        ran: list = []
+
+        def execute(self, sql, params=None):
+            self.ran.append(sql)
+            cur.execute(sql, params)
+
+        def __getattr__(self, name):
+            return getattr(cur, name)
+
+    assert ogc.get_item(Seen(), resolve_release(cur, None), "soybean", "1234567-2024") is None
+    assert not any("ratio " in sql for sql in Seen.ran)

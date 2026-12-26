@@ -48,9 +48,14 @@ curl "$BASE/collections/soybean/items?year=2024&uf=MT&limit=1000"
 curl "$BASE/collections/soybean/items?bbox=-48,-23,-47,-22&datetime=2020-01-01T00:00:00Z/.."
 ```
 
-`limit` is 100 by default and at most 10,000, so one year of Brazil fits in a page. Follow the `next` links for more.
+`limit` is 100 by default and at most 1,000: one year of Brazil is six pages. Follow the `next` links for more.
 `year` and `uf` are this service's own filters, declared in `/api`; an unknown parameter answers 400, as the standard
 asks. In QGIS: Layer > Add Layer > Add WFS / OGC API - Features Layer, with the address above.
+
+## Address
+
+The links in the answers carry the address in `OGC_PUBLIC_URL` (in `ecosystem.config.js`), because Apache drops
+`/pilar2b` before the request reaches the API. Without it they follow the request, which is right on localhost.
 
 ## Tests
 

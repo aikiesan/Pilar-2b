@@ -66,6 +66,9 @@ class Settings(BaseSettings):
     # falls back to DATABASE_URL; the pool forces read-only transactions either way.
     MONITOR_ENABLED: bool = False
     MONITOR_DATABASE_URL: Optional[str] = None
+    # Public address of /api/v1/ogc, for the links in its answers. Needed behind a proxy that changes
+    # the path (Apache serves /pilar2b/api/ from /api/); empty takes it from the request.
+    OGC_PUBLIC_URL: str = ""
 
     # PostgreSQL connection details (parsed from DATABASE_URL or set individually)
     POSTGRES_HOST: str = "localhost"

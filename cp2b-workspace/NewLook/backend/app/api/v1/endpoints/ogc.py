@@ -77,7 +77,9 @@ def _error(status: int, code: str, description: str) -> Response:
 
 
 def _root(request: Request) -> str:
-    """The service's public address: Apache keeps the host and says https (pilar2b.conf)."""
+    """The service's public address: the configured one, or as the request has it."""
+    if settings.OGC_PUBLIC_URL:
+        return settings.OGC_PUBLIC_URL.rstrip("/")
     path = request.url.path
     return f"{request.url.scheme}://{request.url.netloc}{path[: path.index('/ogc') + 4]}"
 
@@ -112,11 +114,17 @@ def _answer(build: Callable[[], Response]) -> Response:
 
 
 def _with_data(build: Callable) -> Response:
-    """`build(cur, rel, summary)` on the current release."""
+    """The reply `build(cur, rel, summary)` describes, (body, media type), on the current release.
+
+    One snapshot for all its queries, so a release loaded meanwhile is never mixed in. The JSON is
+    written once the connection is back in the pool, which the Monitor shares.
+    """
     with monitor_connection() as conn:
         with conn.cursor() as cur:
+            cur.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ")
             rel = resolve_release(cur, None)
-            return build(cur, rel, ogc.summary(cur, rel))
+            body, media_type = build(cur, rel, ogc.summary(cur, rel))
+    return _reply(body, media_type)
 
 
 def _require(crop: str, summary: dict) -> None:
@@ -126,6 +134,7 @@ def _require(crop: str, summary: dict) -> None:
 
 def _collection(root: str, crop: str, rel: dict, summary: dict) -> dict:
     first, last = summary["crops"][crop]
+    spatial = {"spatial": {"bbox": [summary["bbox"]], "crs": CRS84}} if summary["bbox"] else {}
     href = f"{root}/collections/{crop}"
     return {
         "id": crop,
@@ -138,7 +147,7 @@ def _collection(root: str, crop: str, rel: dict, summary: dict) -> dict:
         "attribution": "PILAR-2b (UNICAMP), from MapBiomas and IBGE (PAM)",
         "itemType": "feature",
         "extent": {
-            "spatial": {"bbox": [summary["bbox"]], "crs": CRS84},
+            **spatial,
             "temporal": {
                 "interval": [[f"{first:04d}-01-01T00:00:00Z", f"{last:04d}-12-31T23:59:59Z"]],
                 "trs": GREGORIAN,
@@ -190,11 +199,12 @@ def collections(request: Request):
         _params(request)
         root = _root(request)
         return _with_data(
-            lambda cur, rel, summary: _reply(
+            lambda cur, rel, summary: (
                 {
                     "links": [_link(f"{root}/collections", "self", JSON, "This document")],
                     "collections": [_collection(root, c, rel, summary) for c in summary["crops"]],
-                }
+                },
+                JSON,
             )
         )
 
@@ -208,7 +218,7 @@ def collection(request: Request, crop: str):
 
         def reply(cur, rel, summary):
             _require(crop, summary)
-            return _reply(_collection(_root(request), crop, rel, summary))
+            return _collection(_root(request), crop, rel, summary), JSON
 
         return _with_data(reply)
 
@@ -238,10 +248,11 @@ def items(request: Request, crop: str):
             ]
             if q.offset + len(features) < matched and features:
                 links.append(_link(page(q.offset + len(features)), "next", GEOJSON, "Next page"))
-            if q.offset:
-                back = max(0, q.offset - q.limit)
+            if q.offset and matched:
+                # From past the end, back to the last features there are.
+                back = max(0, min(q.offset, matched) - q.limit)
                 links.append(_link(page(back), "prev", GEOJSON, "Previous page"))
-            return _reply(
+            return (
                 {
                     "type": "FeatureCollection",
                     "numberMatched": matched,
@@ -273,7 +284,7 @@ def item(request: Request, crop: str, feature_id: str):
                 _link(f"{up}/items/{feature['id']}", "self", GEOJSON, "This feature"),
                 _link(up, "collection", JSON, "The collection"),
             ]
-            return _reply({**feature, "links": links}, GEOJSON)
+            return {**feature, "links": links}, GEOJSON
 
         return _with_data(reply)
 
@@ -285,8 +296,9 @@ def api_definition(request: Request):
     def build():
         _params(request)
         return _with_data(
-            lambda cur, rel, summary: _reply(
-                _openapi(_root(request), list(summary["crops"])), OPENAPI
+            lambda cur, rel, summary: (
+                _openapi(_root(request), list(summary["crops"])),
+                OPENAPI,
             )
         )
 

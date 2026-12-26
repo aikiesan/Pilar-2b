@@ -23,15 +23,26 @@ def seen():
 
 
 @pytest.fixture
-def client(monkeypatch, seen):
+def sql():
+    """What the endpoint itself runs, and when the connection goes back."""
+    return []
+
+
+@pytest.fixture
+def client(monkeypatch, seen, sql):
+    class Cursor:
+        def execute(self, statement, params=None):
+            sql.append(statement)
+
     class Conn:
         @contextmanager
         def cursor(self):
-            yield object()
+            yield Cursor()
 
     @contextmanager
     def connection():
         yield Conn()
+        sql.append("given back")
 
     def items(cur, rel, crop, q):
         seen.append(q)
@@ -172,6 +183,54 @@ def test_api_definition_declares_every_parameter_the_service_takes(client):
 def test_api_definition_has_no_empty_required_list(client):
     # OpenAPI 3.0 forbids one, and the official suite does not notice.
     assert '"required":[]' not in client.get(f"{ROOT}/api").text
+
+
+def test_prev_from_past_the_end_goes_to_the_last_page_with_features(client):
+    body = client.get(ITEMS, params={"limit": 10, "offset": 90000}).json()
+    assert body["features"] == [] and "next" not in _links(body)
+    last = client.get(_links(body)["prev"]["href"]).json()
+    assert last["numberReturned"] == 10
+
+
+def test_no_prev_where_nothing_matches(client, monkeypatch):
+    monkeypatch.setattr(ep.ogc, "get_items", lambda cur, rel, crop, q: ([], 0))
+    assert "prev" not in _links(client.get(ITEMS, params={"offset": 10}).json())
+
+
+def test_a_page_reads_one_snapshot_and_is_written_after_the_connection_goes_back(
+    client, sql, monkeypatch
+):
+    dumps = ep.json.dumps
+
+    def spy(*args, **kwargs):
+        sql.append("written")
+        return dumps(*args, **kwargs)
+
+    monkeypatch.setattr(ep.json, "dumps", spy)
+    assert client.get(ITEMS).status_code == 200
+    assert sql == [
+        "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ",
+        "given back",
+        "written",
+    ]
+
+
+def test_a_collection_without_outlines_gives_no_spatial_extent(client, monkeypatch):
+    monkeypatch.setattr(
+        ep.ogc, "summary", lambda cur, rel: {"crops": {"soybean": [1985, 2024]}, "bbox": None}
+    )
+    extent = client.get(f"{ROOT}/collections/soybean").json()["extent"]
+    assert "spatial" not in extent and "temporal" in extent
+
+
+def test_links_use_the_configured_public_address(client, monkeypatch):
+    # Apache drops /pilar2b before the API sees the path, so the request alone cannot tell it.
+    base = "https://example.org/pilar2b/api/v1/ogc"
+    monkeypatch.setattr(settings, "OGC_PUBLIC_URL", base + "/")
+    assert _links(client.get(ROOT).json())["self"]["href"] == base
+    page = _links(client.get(ITEMS, params={"limit": 10}).json())
+    assert page["next"]["href"].startswith(f"{base}/collections/soybean/items?")
+    assert client.get(f"{ROOT}/api").json()["servers"] == [{"url": base}]
 
 
 def test_links_follow_the_public_address(client):

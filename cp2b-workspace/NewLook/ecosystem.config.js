@@ -23,6 +23,9 @@ module.exports = {
       env: {
         APP_ENV: 'production',
         DEBUG: 'false',
+        // Apache drops /pilar2b before the API sees the path (apache/cp2b.unicamp.br.conf),
+        // so the links of the OGC API need the whole address.
+        OGC_PUBLIC_URL: 'https://cp2b.unicamp.br/pilar2b/api/v1/ogc',
       },
     },
     {
