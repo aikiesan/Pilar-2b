@@ -62,7 +62,7 @@ describe('BbpLegend', () => {
     expect(screen.getByRole('heading', { name: /área observada ÷ declarada, 2024/ })).toBeInTheDocument()
     expect(screen.queryByText('0')).not.toBeInTheDocument()
     expect(screen.getAllByRole('checkbox')[0]).toHaveAccessibleName(/abaixo de/)
-    expect(screen.getByText('sem razão (uma fonte falta ou é zero)')).toBeInTheDocument()
+    expect(screen.getByText('sem razão (fonte ausente, zero ou não comparável)')).toBeInTheDocument()
     expect(screen.getByText(/municípios com razão$/)).toBeInTheDocument()
   })
 

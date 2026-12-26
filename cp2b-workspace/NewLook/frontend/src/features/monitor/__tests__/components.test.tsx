@@ -135,7 +135,7 @@ describe('LegendCard', () => {
 
   it('names a missing ratio for what it is', () => {
     render(<LegendCard state={{ ...STATE, source: 'ratio' }} map={RATIO} loading={false} error={null} {...legendProps} />)
-    expect(screen.getByText('sem razão (uma fonte falta ou é zero)')).toBeInTheDocument()
+    expect(screen.getByText('sem razão (fonte ausente, zero ou não comparável)')).toBeInTheDocument()
     expect(screen.queryByText('0')).not.toBeInTheDocument()
     expect(screen.getByText(/classes fixas/)).toBeInTheDocument()
   })
@@ -213,7 +213,7 @@ describe('SidePanel', () => {
   it('says "no ratio" for a blank unit instead of showing a figure', () => {
     const blank = Object.keys(RATIO.values).find(code => RATIO.values[code] === null) as string
     wrap(<SidePanel {...base} state={{ ...STATE, source: 'ratio', area: blank }} area={{ level: 'municipality', code: blank, name: 'Vazio', uf: 'RO' }} map={RATIO} />)
-    expect(screen.getByText('Sem razão: uma fonte falta ou é zero.')).toBeInTheDocument()
+    expect(screen.getByText('Sem razão: uma fonte falta ou é zero, ou as duas áreas não são comparáveis.')).toBeInTheDocument()
   })
 
   it('uses the captured series unchanged', () => {
