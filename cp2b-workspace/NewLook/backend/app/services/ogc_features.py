@@ -27,7 +27,7 @@ from app.services.monitor_service import (
 )
 
 DEFAULT_LIMIT = 100
-# About 1 MB with the outlines. A larger page would hold a worker and a connection the Monitor needs.
+# About 1 MB with the outlines. A larger page would hold a connection the Monitor needs.
 MAX_LIMIT = 1_000
 # Past any row there is; larger numbers would only overflow in Postgres.
 MAX_OFFSET = 100_000_000
