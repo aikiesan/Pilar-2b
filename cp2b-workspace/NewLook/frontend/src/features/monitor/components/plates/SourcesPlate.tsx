@@ -56,7 +56,7 @@ export default function SourcesPlate({ release, crops, current }: { release: num
                 files.length ? (
                   <span className='flex flex-wrap gap-x-3'>
                     {files.map(file => (
-                      <a key={file.kind} href={file.url} className='text-terra-600 underline underline-offset-2 focus-ring'>
+                      <a key={file.kind} href={file.url} className='text-terra-600 underline underline-offset-2 dark:text-terra-300 focus-ring'>
                         {file.kind.toUpperCase()}
                       </a>
                     ))}
@@ -69,7 +69,7 @@ export default function SourcesPlate({ release, crops, current }: { release: num
               [t('plates.sources.ogc'), <code key='ogc' className='font-sans'>/api/v1/ogc</code>],
             ]}
           />
-          <a href='#monitor-colophon' className='text-sm text-terra-600 underline underline-offset-2 focus-ring'>
+          <a href='#monitor-colophon' className='text-sm text-terra-600 underline underline-offset-2 dark:text-terra-300 focus-ring'>
             {t('plates.sources.checks_link')}
           </a>
         </div>

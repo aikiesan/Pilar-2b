@@ -119,6 +119,17 @@ jobs:
           PLAYWRIGHT_BASE_URL: http://localhost:3000
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL != '' && secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co' }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY != '' && secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder-anon-key-for-build' }}
+      # Blocking: axe's WCAG 2.0, 2.1 and 2.2 A and AA rules on every public page
+      # and on the Monitor, which answers from its captured samples here. A pass
+      # is not conformance: axe cannot judge keyboard use or text alternatives.
+      - name: Accessibility in the browser (WCAG 2.2 A and AA rules)
+        run: npx playwright test --project=public e2e/a11y.public.spec.ts e2e/monitor.public.spec.ts
+        env:
+          PLAYWRIGHT_BASE_URL: http://localhost:3000
+          NEXT_PUBLIC_MONITOR_ENABLED: '1'
+          NEXT_PUBLIC_MONITOR_FIXTURES: '1'
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL != '' && secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co' }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY != '' && secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder-anon-key-for-build' }}
       # Soft gate (continue-on-error): the suite is not reliably green in CI
       # because NEXT_PUBLIC_API_URL below points the localhost:3000 frontend
       # at the live production backend, whose CORS policy rejects localhost —

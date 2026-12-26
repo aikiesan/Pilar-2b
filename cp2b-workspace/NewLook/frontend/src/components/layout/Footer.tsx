@@ -319,7 +319,7 @@ export default function Footer() {
                 <li>
                   <Link
                     href="/privacy"
-                    className="hover:text-gray-200 transition-colors focus:outline-none focus:ring-2 focus:ring-white/40 rounded px-1"
+                    className="inline-flex min-h-6 items-center hover:text-gray-200 transition-colors focus:outline-none focus:ring-2 focus:ring-white/40 rounded px-1"
                   >
                     {t('footer.privacy')}
                   </Link>
@@ -328,7 +328,7 @@ export default function Footer() {
                 <li>
                   <Link
                     href="/terms"
-                    className="hover:text-gray-200 transition-colors focus:outline-none focus:ring-2 focus:ring-white/40 rounded px-1"
+                    className="inline-flex min-h-6 items-center hover:text-gray-200 transition-colors focus:outline-none focus:ring-2 focus:ring-white/40 rounded px-1"
                   >
                     {t('footer.terms')}
                   </Link>
@@ -337,7 +337,7 @@ export default function Footer() {
                 <li>
                   <Link
                     href="/accessibility"
-                    className="hover:text-gray-200 transition-colors focus:outline-none focus:ring-2 focus:ring-white/40 rounded px-1"
+                    className="inline-flex min-h-6 items-center hover:text-gray-200 transition-colors focus:outline-none focus:ring-2 focus:ring-white/40 rounded px-1"
                   >
                     {t('footer.accessibility')}
                   </Link>
@@ -347,7 +347,7 @@ export default function Footer() {
                   <button
                     type="button"
                     onClick={openConsentPreferences}
-                    className="hover:text-gray-200 transition-colors focus:outline-none focus:ring-2 focus:ring-white/40 rounded px-1"
+                    className="inline-flex min-h-6 items-center hover:text-gray-200 transition-colors focus:outline-none focus:ring-2 focus:ring-white/40 rounded px-1"
                   >
                     {t('footer.cookie_preferences')}
                   </button>
@@ -359,9 +359,10 @@ export default function Footer() {
             <div className="flex items-center gap-4">
               <span>{t('footer.copyright', { year: new Date().getFullYear() })}</span>
               <button
+                type="button"
                 onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
                 aria-label={t('footer.back_to_top')}
-                className="flex items-center gap-1 hover:text-white transition-colors focus:outline-none focus:ring-2 focus:ring-white/40 rounded px-1"
+                className="flex min-h-6 items-center gap-1 hover:text-white transition-colors focus:outline-none focus:ring-2 focus:ring-white/40 rounded px-1"
               >
                 <ArrowUp className="w-3 h-3" aria-hidden="true" />
                 {t('footer.back_to_top')}
