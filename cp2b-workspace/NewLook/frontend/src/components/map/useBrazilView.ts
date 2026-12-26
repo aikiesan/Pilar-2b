@@ -1,7 +1,15 @@
 'use client';
 
 /**
- * /map's Brazil scope: the national bbp biomass view, from the Monitor API.
+ * The Monitor's own map on /map: Brazil, or one region or state of it, with the
+ * national bbp biomass data from the Monitor API.
+ *
+ * A place narrower than the country is the same view cut to it: its values and
+ * classes come from the API's own filter, its municipalities are the national
+ * outlines with its code, and it is always seen by municipality. What the reader
+ * chose (crop, year, Brazil's division) is kept as it was chosen and fitted to
+ * each place: a crop the place never had gives way to the one with the largest
+ * area there, and comes back with the next place that has it.
  *
  * The same order of requests as the Monitor's own page (MonitorClient), copied
  * here rather than imported so /map keeps its own shell: /releases first, so
@@ -21,13 +29,16 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import type { AreaProps } from '@/features/monitor/api/types';
+import { inScope, placeOfScope, placeParams, SCOPE_BRAZIL, type MapScope } from '@/data/brazilStates';
+import type { AreaProps, Crop, GeometryResponse, MapResponse, PlaceCropsResponse } from '@/features/monitor/api/types';
 import { useHiddenClasses } from '@/features/monitor/components/useHiddenClasses';
-import { useAreas, useCrops, useGeometry, useMapValues, useReleases } from '@/features/monitor/api/queries';
-import { parseState, resolveState, serializeState, yearsFor, type MonitorState } from '@/features/monitor/lib/state';
+import { useAreas, useCrops, useGeometry, usePlaceCrops, useReleases } from '@/features/monitor/api/queries';
+import { parseState, resolveState, serializeState, type MonitorState } from '@/features/monitor/lib/state';
 import { useMonitorFormat } from '@/features/monitor/components/useMonitorFormat';
 import { isSynthetic } from '@/features/monitor/components/SyntheticBanner';
 import { ufKey } from '@/features/monitor/lib/keys';
+import { onPlaceYear, satelliteArea, yearsIn } from '@/lib/placeYears';
+import { STILL, useYearMaps, type YearMotion } from './useYearMaps';
 
 /** Writes the view into the current query, keeping the parameters that belong to /map. */
 export function writeBrazilUrl(next: MonitorState): void {
@@ -38,17 +49,52 @@ export function writeBrazilUrl(next: MonitorState): void {
 }
 
 /**
- * /map's Brasil is the Biomass Monitor bar's view: PAM, filled, opening on cana when the link names
- * no crop (spec 2026-12-10). The Monitor's own page keeps every source and display.
+ * /map's Brasil is the Monitor tab's view: filled, the declared numbers (PAM) unless the reader asks
+ * for the satellite's area, opening on cana when the link names no crop. The Monitor's own page keeps
+ * every source and display.
  */
-const MAP_VIEW = { source: 'pam', display: 'fill' } as const;
-function parseMapView(initialSearch: string): MonitorState {
+const mapView = (state: MonitorState): MonitorState => ({
+  ...state,
+  source: state.source === 'mapbiomas' && state.qty === 'area' ? 'mapbiomas' : 'pam',
+  display: 'fill',
+});
+/** The satellite's area, only for a crop it maps (in this place, when one is given). */
+const fitSource = (state: MonitorState, crops: Crop[], here?: PlaceCropsResponse): MonitorState =>
+  state.source === 'mapbiomas' && !satelliteArea(crops.find((c) => c.code === state.crop), state.qty, here) ? { ...state, source: 'pam' } : state;
+function parseMapView(initialSearch: string, scope: MapScope): MonitorState {
   const search = new URLSearchParams(initialSearch);
+  // An old link names the municipality as São Paulo's do (?m=).
+  if (scope !== SCOPE_BRAZIL && !search.has('area') && search.has('m')) search.set('area', search.get('m') as string);
   const state = parseState(search);
-  return { ...state, crop: search.has('crop') ? state.crop : 'sugarcane', ...MAP_VIEW };
+  return mapView({ ...state, crop: search.has('crop') ? state.crop : 'sugarcane' });
 }
 
-export function useBrazilView(enabled: boolean, initialSearch: string) {
+/** The features of the place, all of them for the country. */
+const cutTo = (scope: MapScope, data: GeometryResponse | undefined): GeometryResponse | undefined =>
+  !data || scope === SCOPE_BRAZIL
+    ? data
+    : { ...data, features: data.features.filter(({ properties: p }) => inScope(scope, p.level === 'uf' ? p.cd_uf ?? '' : p.code)) };
+
+/** The reader's view as this place can show it. */
+function fitToPlace(state: MonitorState, crops: Crop[], preliminary: number[], here: PlaceCropsResponse | undefined): MonitorState {
+  const fit = (code: string): MonitorState | null => {
+    const fitted = resolveState(fitSource({ ...state, crop: code }, crops, here), crops, preliminary);
+    if (!here) return fitted;
+    const years = yearsIn(here, crops.find((c) => c.code === fitted.crop), fitted, preliminary);
+    return years.length === 0 ? null : onPlaceYear(fitted, years);
+  };
+  const largest = [...(here?.crops ?? [])].sort((a, b) => (b.area_ha ?? -1) - (a.area_ha ?? -1)).map((c) => c.code);
+  for (const code of [state.crop, ...largest]) {
+    const fitted = fit(code);
+    if (fitted) return fitted;
+  }
+  return resolveState(fitSource(state, crops), crops, preliminary);
+}
+
+export function useBrazilView(enabled: boolean, initialSearch: string, motion: YearMotion = STILL, scope: MapScope = SCOPE_BRAZIL) {
+  // SP and MG have their own view: while it is on, this one stands as the country's.
+  const within = enabled ? scope : SCOPE_BRAZIL;
+  const place = placeOfScope(within);
   const t = useTranslations('monitor');
   const f = useMonitorFormat();
   const [hovered, setHovered] = useState<string | null>(null);
@@ -59,12 +105,18 @@ export function useBrazilView(enabled: boolean, initialSearch: string) {
   const release = current?.release_id ?? null;
   const preliminaryYears = useMemo(() => current?.preliminary_years ?? [], [current]);
   const crops = useCrops(release);
+  const placeCrops = usePlaceCrops(release, place);
+  const here = place ? placeCrops.data : undefined;
+  // Until what the place grows is known, nothing is asked or written that may have to change.
+  const waiting = place !== undefined && !placeCrops.data && !placeCrops.error;
 
-  const [raw, setRaw] = useState<MonitorState>(() => parseMapView(initialSearch));
-  const state: MonitorState = useMemo(
-    () => (crops.data ? resolveState(raw, crops.data.crops, preliminaryYears) : raw),
-    [raw, crops.data, preliminaryYears],
-  );
+  const [raw, setRaw] = useState<MonitorState>(() => parseMapView(initialSearch, scope));
+  const state: MonitorState = useMemo(() => {
+    const own: MonitorState = place
+      ? { ...raw, level: 'municipality', area: raw.area && inScope(within, raw.area) ? raw.area : null }
+      : raw;
+    return crops.data ? fitToPlace(own, crops.data.crops, preliminaryYears, here) : own;
+  }, [raw, crops.data, preliminaryYears, here, place, within]);
 
   // Hidden classes belong to one ramp: a switch between magnitude and ratio starts with all shown (PR #79).
   const { hidden, toggle: toggleClass, showAll: showAllClasses } = useHiddenClasses(
@@ -73,26 +125,55 @@ export function useBrazilView(enabled: boolean, initialSearch: string) {
 
   // Put the resolved view (default year, fitted options) in the URL, so it can be shared as is.
   useEffect(() => {
-    if (enabled && crops.data) writeBrazilUrl(state);
-  }, [enabled, crops.data, state]);
+    if (enabled && crops.data && !waiting) writeBrazilUrl(state);
+  }, [enabled, crops.data, waiting, state]);
 
   const update = useCallback(
     (patch: Partial<MonitorState>) => {
-      const next = { ...state, ...patch, ...MAP_VIEW };
-      setRaw(crops.data ? resolveState(next, crops.data.crops, preliminaryYears) : next);
+      // A place is seen by municipality; the country keeps the division it had.
+      // A pick changes nothing the reader chose: a crop this place lacks stays chosen for the next one.
+      const from = Object.keys(patch).every((key) => key === 'area' || key === 'level') ? raw : state;
+      const next = mapView({ ...from, level: raw.level, ...patch });
+      setRaw(crops.data ? resolveState(fitSource(next, crops.data.crops), crops.data.crops, preliminaryYears) : next);
     },
-    [state, crops.data, preliminaryYears],
+    [state, raw, crops.data, preliminaryYears],
   );
 
-  const geometry = useGeometry(release, state.level);
-  const municipalities = useGeometry(release, 'municipality');
-  const states = useGeometry(release, 'uf');
+  /** Back and Forward: the view as that link describes it. */
+  const restore = useCallback((search: string, there: MapScope) => {
+    const linked = parseMapView(search, there);
+    // The link of a place that had not loaded yet names only the place and its municipality.
+    const named = new URLSearchParams(search).has('crop');
+    // A place is always seen by municipality; the country's own division waits for it.
+    setRaw((prev) => (named ? { ...linked, level: there === SCOPE_BRAZIL ? linked.level : prev.level } : { ...prev, area: linked.area }));
+  }, []);
+
+  const national = useGeometry(release, state.level);
+  const nationalStates = useGeometry(release, 'uf');
+  const geometry = { ...national, data: useMemo(() => cutTo(within, national.data), [within, national.data]) };
+  const states = { ...nationalStates, data: useMemo(() => cutTo(within, nationalStates.data), [within, nationalStates.data]) };
   const rgints = useAreas(release, 'rgint');
-  const values = useMapValues(
+  const crop = crops.data?.crops.find((c) => c.code === state.crop);
+  const years = useMemo(() => yearsIn(here, crop, state, preliminaryYears), [here, crop, state, preliminaryYears]);
+  const missingCrops: ReadonlySet<string> = useMemo(
+    () =>
+      new Set(
+        here && crops.data
+          ? crops.data.crops
+              .filter((c) => yearsIn(here, c, resolveState(fitSource({ ...state, crop: c.code }, crops.data!.crops, here), crops.data!.crops, preliminaryYears), preliminaryYears).length === 0)
+              .map((c) => c.code)
+          : [],
+      ),
+    [here, crops.data, state, preliminaryYears],
+  );
+  const values = useYearMaps(
     release,
-    state.year === null
+    state.year === null || waiting
       ? null
-      : { crop: state.crop, metric: state.qty, source: state.source, year: state.year, level: state.level },
+      : { crop: state.crop, metric: state.qty, source: state.source, year: state.year, level: state.level, ...placeParams(place) },
+    years,
+    preliminaryYears,
+    motion,
   );
 
   const unitsByCode = useMemo(() => {
@@ -100,10 +181,6 @@ export function useBrazilView(enabled: boolean, initialSearch: string) {
     geometry.data?.features.forEach((feature) => byCode.set(feature.properties.code, feature.properties));
     return byCode;
   }, [geometry.data]);
-  const searchAreas = useMemo(
-    () => municipalities.data?.features.map((feature) => feature.properties) ?? [],
-    [municipalities.data],
-  );
   const rgintName = useMemo(() => {
     const names = new Map<string, string>();
     rgints.data?.areas.forEach((a) => a.name && names.set(a.code, a.name));
@@ -116,16 +193,15 @@ export function useBrazilView(enabled: boolean, initialSearch: string) {
     [t],
   );
   const tooltip = useCallback(
-    (code: string) => {
+    (code: string, map: MapResponse | undefined) => {
       const unit = unitsByCode.get(code);
       const name = areaName(unit, code) + (unit?.uf && state.level !== 'uf' ? ` (${unit.uf})` : '');
-      const map = values.data;
       if (!map || map.unavailable) return name;
       const v = map.values[code];
       if (v === null || v === undefined) return `${name}: ${map.unit === '1' ? t('legend.blank') : t('legend.novalue')}`;
       return `${name}: ${f.value(v, map.unit)}${map.unit === '1' ? '' : ` ${map.unit}`}`;
     },
-    [unitsByCode, areaName, state.level, values.data, t, f],
+    [unitsByCode, areaName, state.level, t, f],
   );
   const gridLabel = useCallback(
     (value: number, axis: 'lat' | 'lon') =>
@@ -136,8 +212,6 @@ export function useBrazilView(enabled: boolean, initialSearch: string) {
   );
 
   const selectedCode = enabled && state.area && unitsByCode.has(state.area) ? state.area : null;
-  const crop = crops.data?.crops.find((c) => c.code === state.crop);
-  const years = yearsFor(crop, state, preliminaryYears);
   const label = current?.label;
 
   return {
@@ -147,14 +221,17 @@ export function useBrazilView(enabled: boolean, initialSearch: string) {
     synthetic: isSynthetic(label),
     preliminaryYears,
     crops,
+    /** The crops the place has no value for, in any year on offer. */
+    missingCrops,
     years,
+    hasSatellite: satelliteArea(crop, state.qty, here),
     state,
     update,
+    restore,
     geometry,
     states,
     values,
     unitsByCode,
-    searchAreas,
     rgintName,
     areaName,
     tooltip,

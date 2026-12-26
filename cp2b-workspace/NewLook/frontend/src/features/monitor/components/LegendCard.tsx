@@ -127,7 +127,7 @@ export default function LegendCard({
           : i === 4
             ? t('legend.over', { v: f.short(b[3], map.unit) })
             : t('legend.between', { a: f.short(b[i - 1], map.unit), b: f.short(b[i], map.unit) })
-    const classing = map.classing === 'fixed' ? 'fixed' : map.breaks_source === 'api_interim' ? 'interim' : 'quantile'
+    const classing = map.classing === 'fixed' ? 'fixed' : map.breaks_source === 'api_interim' || map.breaks_source === 'api_state' ? 'interim' : 'quantile'
     body = (
       <>
         <ul className='m-0 grid list-none grid-cols-2 gap-x-3 gap-y-0.5 p-0 font-mono text-[0.75rem] text-ink' aria-label={t('legend.layers')}>

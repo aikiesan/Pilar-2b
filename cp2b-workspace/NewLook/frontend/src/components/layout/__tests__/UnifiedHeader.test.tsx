@@ -31,7 +31,7 @@ jest.mock('@/navigation', () => ({
 jest.mock('@/contexts/AuthContext', () => ({ useAuth: jest.fn() }))
 jest.mock('@/lib/betaAccess', () => ({ useRealSession: jest.fn() }))
 // Each pulls in data hooks or browser APIs that are beside the point here.
-jest.mock('@/components/ui/GlobalSearch', () => ({ __esModule: true, default: () => null }))
+jest.mock('@/components/ui/GlobalSearch', () => ({ __esModule: true, default: () => <span data-testid="site-search" /> }))
 jest.mock('@/components/ui/LanguageSwitcher', () => ({ __esModule: true, default: () => null }))
 jest.mock('@/components/ui/ThemeToggle', () => ({ ThemeToggle: () => <button type="button">theme</button> }))
 
@@ -59,6 +59,16 @@ beforeEach(() => {
 })
 
 describe('UnifiedHeader navigation', () => {
+  it('leaves the search to the map\'s own on /map, at every width, and shows the site\'s everywhere else', () => {
+    mockPathname = '/pt-BR/map'
+    const { unmount } = render(<UnifiedHeader />)
+    expect(screen.queryByTestId('site-search')).not.toBeInTheDocument()
+    unmount()
+    mockPathname = '/pt-BR/data'
+    render(<UnifiedHeader />)
+    expect(screen.getByTestId('site-search')).toBeInTheDocument()
+  })
+
   it.each([
     ['open mode (synthetic test user, no real session)', TEST_USER, false],
     ['an anonymous visitor with auth enabled', null, false],

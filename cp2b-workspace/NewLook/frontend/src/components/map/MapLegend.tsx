@@ -36,6 +36,8 @@ export default function MapLegend({
   scaleBreaks = null,
   scopeLabel = 'São Paulo', // i18n-exempt: proper noun, the same in both languages
   betaScope = false,
+  perYear = false,
+  empty = false,
 }: {
   displayMetric?: DisplayMetric;
   daltonic?: boolean;
@@ -53,6 +55,10 @@ export default function MapLegend({
   scopeLabel?: string;
   /** True while MG is the selected pilot and is painted by the active ramp. */
   betaScope?: boolean;
+  /** Biomethane beside yearly figures (Municípios, Projeto): the same limits, written per year. */
+  perYear?: boolean;
+  /** Nothing in the place has a value: no class is on the map, only "no data". */
+  empty?: boolean;
 }) {
   const t = useTranslations('Map');
   const tCommon = useTranslations('common');
@@ -62,11 +68,11 @@ export default function MapLegend({
   const [mapPalette] = useMapPalette();
   const spec = getMetricSpec(displayMetric);
   const rowLabels = { zero: t('legend.zero'), noData: tCommon('states.no_data') };
-  const legendItems = buildLegendItems(spec, daltonic, cvdPalette, scaleBreaks, mapPalette).map((row) => ({
+  const legendItems = buildLegendItems(spec, daltonic, cvdPalette, scaleBreaks, mapPalette).filter((row) => !empty || row.kind === 'noData').map((row) => ({
     color: row.color,
-    label: describeLegendRow(row, (value) => format.compact(value), rowLabels),
+    label: describeLegendRow(row, (value) => format.compact(perYear ? value / spec.toDisplay(1) : value), rowLabels),
   }));
-  const title = metricText(displayMetric).legend;
+  const title = perYear ? t('ranking.legend') : metricText(displayMetric).legend;
   const [isCollapsed, setIsCollapsed] = useState(false);
 
   // Biomassa is the resource itself and does not move with the scenario, so
@@ -91,12 +97,12 @@ export default function MapLegend({
               already looking here to decode the colours. */}
           <span key={`${title}|${scenarioApplies ? scenario : ''}`} className={`text-xs font-semibold text-ink leading-tight ${swap}`}>
             {title}
-            <span className="block text-[9px] font-bold text-terra-700 normal-case tracking-normal">
+            <span className="block text-xs font-bold text-terra-700 normal-case tracking-normal">
               {scopeLabel}{betaScope ? ' · BETA' : ''}
             </span>
             {scenarioApplies && (
               <span
-                className="mt-0.5 block text-[9px] font-bold normal-case tracking-normal"
+                className="mt-0.5 block text-xs font-bold normal-case tracking-normal"
                 style={{ color: SCENARIO_COLOR[scenario] }}
               >
                 {t(`scenario_${scenario}`)}
@@ -104,8 +110,9 @@ export default function MapLegend({
             )}
           </span>
           <button
+            data-legend-fold=""
             onClick={() => setIsCollapsed(!isCollapsed)}
-            className="text-ink-muted hover:text-ink-muted focus:outline-none transition-colors hover:bg-paper-sunken p-0.5"
+            className="-my-2 -mr-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-paper-sunken hover:text-ink focus-ring"
             aria-label={isCollapsed ? t('legend.expand') : t('legend.collapse')}
             aria-expanded={!isCollapsed}
           >
@@ -121,7 +128,7 @@ export default function MapLegend({
             CVD-safe palette instead of being locked to one blue ramp. */}
         {!isCollapsed && daltonic && (
           <div className="px-3 pt-2.5">
-            <span className="mb-1 block text-[9px] font-bold text-ink-muted">
+            <span className="mb-1 block text-xs font-bold text-ink-muted">
               {t('legend.cvd_palette')}
             </span>
             <div className="flex gap-1" role="radiogroup" aria-label={t('legend.cvd_palette_aria')}>
@@ -146,7 +153,7 @@ export default function MapLegend({
                         <span key={c} className="flex-1" style={{ backgroundColor: c }} />
                       ))}
                     </span>
-                    <span className="mt-0.5 block text-[8px] font-semibold text-ink-muted">{name}</span>
+                    <span className="mt-0.5 block text-xs font-semibold text-ink-muted">{name}</span>
                   </button>
                 );
               })}
@@ -172,7 +179,7 @@ export default function MapLegend({
                 />
 
                 {/* Label */}
-                <span key={item.label} className={`text-[10px] text-ink font-medium flex-1 ${swap}`}>
+                <span key={item.label} className={`text-xs text-ink font-medium flex-1 ${swap}`}>
                   {item.label}
                 </span>
               </div>
@@ -189,7 +196,7 @@ export default function MapLegend({
                     style={{ backgroundColor: BETA_FILL }}
                     aria-hidden="true"
                   />
-                  <span className="text-[10px] text-ink-muted font-medium flex-1 leading-tight">
+                  <span className="text-xs text-ink-muted font-medium flex-1 leading-tight">
                     {t('legend.mg_beta')}
                   </span>
                 </div>
@@ -198,10 +205,11 @@ export default function MapLegend({
 
             {/* Real and Ideal (CP2b) are loaded for São Paulo only (migration 034), so
                 outside SP every municipality reads no-data under them. Saying so
-                here stops that being mistaken for "measured, and it is zero". */}
-            {scenarioApplies && served && (
+                here stops that being mistaken for "measured, and it is zero". With only
+                São Paulo painted there is nothing to explain. */}
+            {scenarioApplies && served && (betaScope || showNationalBeta) && (
               <div className="pt-1.5 mt-1 border-t border-line">
-                <p className="px-1.5 text-[9px] leading-snug text-ink-muted">
+                <p className="px-1.5 text-xs leading-snug text-ink-muted">
                   {t('scenario_served_note')}
                 </p>
               </div>

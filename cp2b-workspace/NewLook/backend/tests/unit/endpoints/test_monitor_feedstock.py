@@ -144,3 +144,46 @@ def test_read_only_cursor_opens_a_read_only_transaction_and_rolls_it_back(monkey
         "rollback autocommit=False",
     ]
     assert conn.autocommit is autocommit
+
+
+SERIES_URL = "/api/v1/monitor/feedstock-timeseries"
+
+
+def test_series_params_reach_the_service_and_scopes_have_their_own_cache(monkeypatch, _monitor):
+    seen = []
+
+    def build(cur, variable, level, code):
+        seen.append((variable, level, code))
+        return {"code": code}
+
+    monkeypatch.setattr(ep.svc, "get_feedstock_series", build)
+    with TestClient(app) as c:
+        sp = c.get(SERIES_URL, params={"variable": "bovino", "level": "uf", "code": "SP"})
+        c.get(SERIES_URL, params={"variable": "bovino", "level": "uf", "code": "SP"})
+        br = c.get(SERIES_URL, params={"variable": "bovino", "level": "brazil", "code": "BR"})
+    assert (sp.json(), br.json()) == ({"code": "SP"}, {"code": "BR"})
+    assert seen == [("bovino", "uf", "SP"), ("bovino", "brazil", "BR")]
+    assert len(_monitor) == 2
+
+
+def test_a_series_code_is_cached_once_whatever_its_case(monkeypatch, _monitor):
+    monkeypatch.setattr(ep.svc, "get_feedstock_series", lambda cur, v, level, code: {"code": code})
+    with TestClient(app) as c:
+        for code in ("sp", "SP"):
+            r = c.get(SERIES_URL, params={"variable": "bovino", "level": "uf", "code": code})
+            assert r.json() == {"code": "SP"}
+    assert len(_monitor) == 1
+
+
+def test_series_errors_and_the_flag(monkeypatch):
+    with TestClient(app) as c:
+        bad = c.get(SERIES_URL, params={"variable": "leite", "level": "uf", "code": "SP"})
+        csv = c.get(
+            SERIES_URL,
+            params={"variable": "bovino", "level": "uf", "code": "SP", "format": "csv"},
+        )
+        monkeypatch.setattr(settings, "MONITOR_ENABLED", False)
+        off = c.get(SERIES_URL, params={"variable": "bovino", "level": "uf", "code": "SP"})
+    assert (bad.status_code, bad.json()["code"]) == (400, "bad_param")
+    assert (csv.status_code, csv.json()["code"]) == (400, "bad_param")
+    assert off.status_code == 404

@@ -96,8 +96,8 @@ describe('writeMapToolParams', () => {
   it.each<MapToolUrlState>([
     { ...emptyMapToolState(), tool: 'land', land: { point: { lat: -22.9056, lng: -47.0608 }, radius: 50 } },
     { ...emptyMapToolState(), tool: 'compare', compare: { pair: ['3509502', '3550308'] } },
-    { ...emptyMapToolState(), tool: 'gather', gather: { point: { lat: -22.9056, lng: -47.0608 }, radius: 100, hub: null } },
-    { ...emptyMapToolState(), tool: 'gather', gather: { point: null, radius: 50, hub: '3509502' } },
+    { ...emptyMapToolState(), tool: 'gather', gather: { point: { lat: -22.9056, lng: -47.0608 }, radius: 100, hub: null, sources: ['agricultural', 'livestock', 'urban'], take: 100 } },
+    { ...emptyMapToolState(), tool: 'gather', gather: { point: null, radius: 50, hub: '3509502', sources: ['agricultural', 'livestock', 'urban'], take: 100 } },
     { ...emptyMapToolState(), tool: 'similar', similar: { of: '3509502', within: 'both' } },
     { ...emptyMapToolState(), tool: 'truck', truck: { site: 'ITB_SP_0005', limit: 90 } },
   ])('round-trips $tool', (state) => {

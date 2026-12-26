@@ -16,7 +16,7 @@ import { GeoJSON, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { prefersReducedMotion, replayPaneFade } from '@/lib/mapMotion';
 import { flyMapToBounds } from '@/lib/mapFlight';
-import { readPx } from '@/lib/mapFraming';
+import { clampRight, readPx } from '@/lib/mapFraming';
 import type { MunicipalityFeature } from '@/types/geospatial';
 
 export const HIGHLIGHT_PANE = 'municipality-highlight';
@@ -42,16 +42,17 @@ export function fitPadding(
   map: Pick<L.Map, 'getSize'> & Partial<Pick<L.Map, 'getContainer'>>,
 ): { paddingTopLeft: [number, number]; paddingBottomRight: [number, number] } {
   const { x, y } = map.getSize();
-  if (x >= 768) {
-    // Clear of the windows that float over the map (`--map-left-clear`, `--map-right-clear` on its container).
-    const container = typeof map.getContainer === 'function' ? map.getContainer() : null;
-    const style = container ? getComputedStyle(container) : null;
-    const leftClear = style ? readPx(style.getPropertyValue('--map-left-clear')) ?? 0 : 0;
-    // The information window on the right (`--map-right-clear`); 400 for a 360 px panel when unknown.
+  const container = typeof map.getContainer === 'function' ? map.getContainer() : null;
+  const style = container ? getComputedStyle(container) : null;
+  // The page sets `--map-left-clear` from md up only: beside the docked panel a desktop's map can be under 768 px wide.
+  const leftClear = style ? readPx(style.getPropertyValue('--map-left-clear')) : null;
+  if (leftClear !== null || x >= 768) {
+    // Clear of the result slot on the right (`--map-right-clear`); 400 for a 360 px panel when unknown.
     const rightClear = style ? readPx(style.getPropertyValue('--map-right-clear')) : null;
+    const left = Math.round(leftClear ?? 0) + 48;
     return {
-      paddingTopLeft: [Math.round(leftClear) + 48, 120],
-      paddingBottomRight: [rightClear !== null ? Math.round(rightClear) + 24 : 400, 48],
+      paddingTopLeft: [left, 120],
+      paddingBottomRight: [clampRight(rightClear !== null ? Math.round(rightClear) + 24 : 400, left, x), 48],
     };
   }
   if (x > y) return { paddingTopLeft: [24, 120], paddingBottomRight: [380, 24] };

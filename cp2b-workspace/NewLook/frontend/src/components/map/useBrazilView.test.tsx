@@ -12,6 +12,7 @@ const mockReleases = jest.fn();
 const mockCrops = jest.fn();
 const mockGeometry = jest.fn();
 const mockMapValues = jest.fn();
+const mockPlaceCrops = jest.fn();
 const answer = (data: unknown) => ({ data, isLoading: false, error: null, refetch: jest.fn() });
 
 jest.mock('@/features/monitor/api/queries', () => ({
@@ -20,6 +21,8 @@ jest.mock('@/features/monitor/api/queries', () => ({
   useGeometry: (release: number | null, level: string) => mockGeometry(release, level),
   useAreas: (release: number | null) => answer(release === null ? undefined : { areas: [] }),
   useMapValues: (release: number | null, request: unknown) => mockMapValues(release, request),
+  usePlaceCrops: (release: number | null, place: string | undefined) => mockPlaceCrops(release, place),
+  useTimeseries: () => ({ data: undefined, isLoading: false }),
 }));
 
 const releases = jest.requireActual('@/features/monitor/__fixtures__/releases.json');
@@ -34,6 +37,7 @@ beforeEach(() => {
     answer(release === null ? undefined : level === 'uf' ? ufGeometry : { features: [] }),
   );
   mockMapValues.mockImplementation(() => answer(undefined));
+  mockPlaceCrops.mockImplementation(() => answer(undefined));
   window.history.replaceState(null, '', '/map?scope=br&mode=choropleth');
 });
 
@@ -68,9 +72,18 @@ describe('useBrazilView', () => {
     expect(result.current.synthetic).toBe(true);
   });
 
-  it('paints PAM, filled, on /map even when the link asks for MapBiomas, the ratio or dots', () => {
-    // The Biomass Monitor bar shows PAM only for now; the Monitor page keeps every source.
-    for (const query of ['source=mapbiomas', 'source=ratio', 'display=dots']) {
+  it('paints the satellite’s area when the link asks for it, for area only', () => {
+    const { result } = renderHook(() => useBrazilView(true, 'scope=br&crop=soybean&source=mapbiomas'));
+    expect(result.current.state).toMatchObject({ source: 'mapbiomas', display: 'fill' });
+    act(() => result.current.update({ qty: 'production' }));
+    expect(result.current.state.source).toBe('pam');
+    const corn = renderHook(() => useBrazilView(true, 'scope=br&crop=corn_1st&source=mapbiomas'));
+    expect(corn.result.current.state.source).toBe('pam');
+  });
+
+  it('paints PAM, filled, on /map even when the link asks for the ratio or dots', () => {
+    // The Monitor page keeps every source and display.
+    for (const query of ['source=ratio', 'display=dots']) {
       const { result } = renderHook(() => useBrazilView(true, `scope=br&crop=soybean&${query}`));
       expect(result.current.state).toMatchObject({ source: 'pam', display: 'fill' });
     }
@@ -116,5 +129,129 @@ describe('useBrazilView', () => {
     act(() => result.current.toggleClass('q1'));
     act(() => result.current.showAllClasses());
     expect(result.current.hidden.size).toBe(0);
+  });
+
+  describe('narrowed to a state or a region', () => {
+    const unit = (level: string, code: string, cd_uf: string, uf: string) => ({ type: 'Feature', geometry: null, properties: { level, code, cd_uf, uf, name: code } });
+    const CITIES = { level: 'municipality', features: [unit('municipality', '4113700', '41', 'PR'), unit('municipality', '4205407', '42', 'SC'), unit('municipality', '3550308', '35', 'SP')] };
+    const inPlace = (over: Record<string, { years: [number, number] | null; area_ha: number | null; sources?: unknown }> = {}) => ({
+      year: 2024,
+      crops: crops.crops.map((c: { code: string }) => ({ code: c.code, ...(over[c.code] ?? { years: [2018, 2025], area_ha: 1 }) })),
+    });
+    const lastRequest = () => mockMapValues.mock.calls[mockMapValues.mock.calls.length - 1][1];
+
+    beforeEach(() => {
+      mockGeometry.mockImplementation((release: number | null, level: string) => answer(release === null ? undefined : level === 'uf' ? ufGeometry : CITIES));
+      mockPlaceCrops.mockImplementation((release: number | null, place?: string) => answer(release === null || !place ? undefined : inPlace()));
+    });
+
+    it('asks for the state alone, by municipality, and draws only its municipalities', () => {
+      const { result } = renderHook(() => useBrazilView(true, 'scope=pr&crop=soybean&level=uf', undefined, '41'));
+      expect(mockPlaceCrops).toHaveBeenLastCalledWith(4, 'PR');
+      expect(lastRequest()).toEqual({ crop: 'soybean', metric: 'area', source: 'pam', year: 2024, level: 'municipality', uf: 'PR' });
+      expect(result.current.geometry.data?.features.map((f) => f.properties.code)).toEqual(['4113700']);
+      expect(result.current.states.data?.features.map((f) => f.properties.code)).toEqual(['PR']);
+    });
+
+    it('asks for a region by its name', () => {
+      const { result } = renderHook(() => useBrazilView(true, 'scope=sul&crop=soybean', undefined, 'sul'));
+      expect(lastRequest()).toMatchObject({ region: 'sul', level: 'municipality' });
+      expect(result.current.geometry.data?.features.map((f) => f.properties.code)).toEqual(['4113700', '4205407']);
+      expect(result.current.states.data?.features.map((f) => f.properties.code).sort()).toEqual(['PR', 'RS', 'SC']);
+    });
+
+    it('keeps the division Brasil had for the way back', () => {
+      const { result, rerender } = renderHook(({ scope }) => useBrazilView(true, 'scope=br&crop=soybean&level=uf', undefined, scope), { initialProps: { scope: 'BR' } });
+      expect(result.current.state.level).toBe('uf');
+      rerender({ scope: '41' });
+      expect(result.current.state.level).toBe('municipality');
+      act(() => result.current.update({ year: 2020 }));
+      rerender({ scope: 'BR' });
+      expect(result.current.state).toMatchObject({ level: 'uf', year: 2020 });
+    });
+
+    it('waits to know what the place grows before asking for a map or writing the link', () => {
+      mockPlaceCrops.mockImplementation(() => ({ ...answer(undefined), isLoading: true }));
+      const { rerender } = renderHook(() => useBrazilView(true, 'scope=ap&crop=cotton', undefined, '16'));
+      expect(lastRequest()).toBeNull();
+      expect(window.location.search).toBe('?scope=br&mode=choropleth');
+      mockPlaceCrops.mockImplementation(() => answer(inPlace({ cotton: { years: null, area_ha: null }, soybean: { years: [2018, 2025], area_ha: 90 } })));
+      rerender();
+      expect(lastRequest()).toMatchObject({ crop: 'soybean', uf: 'AP' });
+      expect(new URLSearchParams(window.location.search).get('crop')).toBe('soybean');
+    });
+
+    it('opens the crop with the largest area where the place has none of the reader’s, greys what it lacks, and gives the reader’s back', () => {
+      mockPlaceCrops.mockImplementation((_r, place) => answer(!place ? undefined : place === 'AP' ? inPlace({ cotton: { years: null, area_ha: null }, rice: { years: [2018, 2025], area_ha: 500 } }) : inPlace()));
+      const { result, rerender } = renderHook(({ scope }) => useBrazilView(true, 'crop=cotton', undefined, scope), { initialProps: { scope: 'BR' } });
+      rerender({ scope: '16' });
+      expect(result.current.state.crop).toBe('rice');
+      expect([...result.current.missingCrops]).toEqual(['cotton']);
+      rerender({ scope: '41' });
+      expect(result.current.state.crop).toBe('cotton');
+      expect(result.current.missingCrops.size).toBe(0);
+    });
+
+    it('keeps the reader’s crop chosen through a pick made while another stood in for it', () => {
+      mockPlaceCrops.mockImplementation((_r, place) => answer(!place ? undefined : place === 'AP' ? inPlace({ cotton: { years: null, area_ha: null } }) : inPlace()));
+      const { result, rerender } = renderHook(({ scope }) => useBrazilView(true, 'crop=cotton', undefined, scope), { initialProps: { scope: '16' } });
+      expect(result.current.state.crop).not.toBe('cotton');
+      act(() => result.current.update({ area: '4113700' }));
+      rerender({ scope: '41' });
+      expect(result.current.state).toMatchObject({ crop: 'cotton', area: '4113700' });
+    });
+
+    it('offers the years the place has the crop in, and opens on the last of them', () => {
+      mockPlaceCrops.mockImplementation(() => answer(inPlace({ cotton: { years: [2018, 2019], area_ha: null } })));
+      const { result } = renderHook(() => useBrazilView(true, 'crop=cotton&year=2024', undefined, '28'));
+      expect(result.current.state).toMatchObject({ crop: 'cotton', year: 2019 });
+      expect(result.current.years).toEqual([2018, 2019]);
+    });
+
+    describe('with the years of each source', () => {
+      const cotton = (mapbiomas: [number, number] | null) =>
+        answer(inPlace({ cotton: { years: [2018, 2025], area_ha: 1, sources: { pam: [2018, 2025], mapbiomas } } }));
+
+      it('opens the satellite on its own last year there, and gives the declared years back', () => {
+        mockPlaceCrops.mockImplementation(() => cotton([2020, 2021]));
+        const { result } = renderHook(() => useBrazilView(true, 'crop=cotton&source=mapbiomas&year=2024', undefined, '41'));
+        expect(result.current.state).toMatchObject({ crop: 'cotton', source: 'mapbiomas', year: 2021 });
+        expect(result.current.years).toEqual([2020, 2021]);
+        expect(lastRequest()).toMatchObject({ source: 'mapbiomas', year: 2021 });
+        act(() => result.current.update({ source: 'pam' }));
+        expect(result.current.years.at(-1)).toBe(2024);
+      });
+
+      it('shows the declared area where the satellite never saw the crop, and does not offer it', () => {
+        mockPlaceCrops.mockImplementation(() => cotton(null));
+        const { result } = renderHook(() => useBrazilView(true, 'crop=cotton&source=mapbiomas&year=2024', undefined, '41'));
+        expect(result.current.state).toMatchObject({ crop: 'cotton', source: 'pam', year: 2024 });
+        expect(result.current.hasSatellite).toBe(false);
+      });
+    });
+
+    it('counts a crop with only preliminary years as missing until those are shown', () => {
+      mockPlaceCrops.mockImplementation(() => answer(inPlace({ coffee: { years: [2025, 2025], area_ha: null } })));
+      const { result } = renderHook(() => useBrazilView(true, 'crop=soybean', undefined, '14'));
+      expect(result.current.missingCrops.has('coffee')).toBe(true);
+      act(() => result.current.update({ prelim: true }));
+      expect(result.current.missingCrops.has('coffee')).toBe(false);
+    });
+
+    it('keeps the reader’s crop when the list of the place’s crops fails', () => {
+      mockPlaceCrops.mockImplementation(() => ({ ...answer(undefined), error: new Error('down') }));
+      const { result } = renderHook(() => useBrazilView(true, 'crop=cotton', undefined, '16'));
+      expect(lastRequest()).toMatchObject({ crop: 'cotton', uf: 'AP' });
+      expect(result.current.missingCrops.size).toBe(0);
+    });
+
+    it('picks the municipality an old ?m= link names, and never one of another place', () => {
+      const { result } = renderHook(() => useBrazilView(true, 'm=4113700', undefined, '41'));
+      expect(result.current.selectedCode).toBe('4113700');
+      expect(new URLSearchParams(window.location.search).get('area')).toBe('4113700');
+      const other = renderHook(() => useBrazilView(true, 'scope=pr&area=4205407', undefined, '41'));
+      expect(other.result.current.selectedCode).toBeNull();
+      expect(new URLSearchParams(window.location.search).has('area')).toBe(false);
+    });
   });
 });

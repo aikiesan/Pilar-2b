@@ -204,7 +204,7 @@ export function LandAroundWindow({
             <p className="text-sm text-ink-muted">{t('signed_out_body')}</p>
             <Link
               href={loginHref(loginNext)}
-              className={`inline-flex min-h-11 items-center bg-terra-800 px-4 text-sm font-medium text-white transition-colors hover:bg-terra-900 active:bg-terra-950 ${focusRing}`}
+              className={`inline-flex min-h-11 items-center rounded-md bg-terra-800 px-4 text-sm font-medium text-white transition-colors hover:bg-terra-900 active:bg-terra-950 ${focusRing}`}
             >
               {t('sign_in')}
             </Link>
@@ -303,17 +303,17 @@ function Extras({
   biogas: number | null;
   number: (value: number, digits?: number) => string;
 }) {
-  const t = useTranslations('Map.landAround.extras');
+  const tExtras = useTranslations('Map.landAround.extras');
   const rows: { label: string; value: string }[] = [];
-  if (biogas != null) rows.push({ label: t('biogas'), value: t('biogas_value', { value: number(biogas / 1e6, 1) }) });
+  if (biogas != null) rows.push({ label: tExtras('biogas'), value: tExtras('biogas_value', { value: number(biogas / 1e6, 1) }) });
   for (const type of ['gas_pipeline', 'substation'] as const) {
     const near = nearestInfrastructure(result, type);
     if (!near) continue;
     rows.push({
-      label: t(type),
+      label: tExtras(type),
       value: near.distanceKm != null
-        ? t('distance', { distance: number(near.distanceKm, near.distanceKm < 10 ? 1 : 0) })
-        : t('none_within', { radius: near.maxKm ?? 0 }),
+        ? tExtras('distance', { distance: number(near.distanceKm, near.distanceKm < 10 ? 1 : 0) })
+        : tExtras('none_within', { radius: near.maxKm ?? 0 }),
     });
   }
   if (!rows.length) return null;

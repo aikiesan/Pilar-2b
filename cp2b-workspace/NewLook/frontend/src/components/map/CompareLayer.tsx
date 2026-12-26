@@ -41,6 +41,8 @@ interface CompareLayerProps {
   /** Whether a click picks (approved sign-in); otherwise the outlines are inert. */
   interactive: boolean;
   onPick: (code: string) => void;
+  /** The map keeps its own colours (Municípios): only A and B are drawn, as outlines, and the map's shapes take the clicks. */
+  outlined?: boolean;
   /** "{n} km apart in a straight line", for the label. */
   distanceLabel: (km: number) => string;
   distanceKm: number | null;
@@ -95,6 +97,7 @@ export default function CompareLayer({
   pair,
   interactive,
   onPick,
+  outlined = false,
   distanceLabel,
   distanceKm,
   openedFromLink = false,
@@ -164,18 +167,23 @@ export default function CompareLayer({
       const code = String(feature?.properties?.ibge_code ?? '');
       const slot: CompareSlot | null = code === codeA ? 'a' : code === codeB ? 'b' : null;
       return slot
-        ? { color: INK, weight: 2, opacity: 1, fillColor: COMPARE_COLORS[slot], fillOpacity: 0.6 }
+        ? outlined
+          ? { color: COMPARE_COLORS[slot], weight: 3, opacity: 1, fillOpacity: 0 }
+          : { color: INK, weight: 2, opacity: 1, fillColor: COMPARE_COLORS[slot], fillOpacity: 0.6 }
         : { color: OUTLINE, weight: 0.6, opacity: 0.9, fillColor: '#ffffff', fillOpacity: 0.01 };
     },
-    [codeA, codeB],
+    [codeA, codeB, outlined],
   );
   useEffect(() => {
     geoRef.current?.setStyle(styleFor as L.StyleFunction);
   }, [styleFor]);
 
   const collection = useMemo(
-    () => ({ type: 'FeatureCollection' as const, features: features as unknown as Feature[] }),
-    [features],
+    () => ({
+      type: 'FeatureCollection' as const,
+      features: (outlined ? pair.map((code) => byCode.get(code)).filter(Boolean) : features) as unknown as Feature[],
+    }),
+    [features, outlined, pair, byCode],
   );
 
   // ── The line, drawn from A to B on one clock ──
@@ -208,7 +216,8 @@ export default function CompareLayer({
   return (
     <>
       <GeoJSON
-        key={featureSetId(features)}
+        key={featureSetId(outlined ? collection : features)}
+        interactive={!outlined}
         ref={geoRef}
         data={collection}
         style={styleFor as L.StyleFunction}

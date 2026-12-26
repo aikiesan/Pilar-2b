@@ -5,8 +5,9 @@
  * like the map's other legends (square corners, ink frame). The title says
  * what is drawn; the source and the rule follow in one line; then the five
  * classes from the API's breaks, each with its range in words and a check that
- * hides or shows it on the map; then 0 and "no value"; then how many units
- * have a value. Nothing here is computed: breaks, counts and labels come from
+ * hides or shows it on the map; then one row for zero or not reported; then how
+ * many units have a value. Amounts go from the highest, as in /map's CropLegend;
+ * a ratio keeps its own order. Nothing here is computed: breaks, counts and labels come from
  * /map as served.
  */
 import { useTranslations } from 'next-intl'
@@ -68,10 +69,11 @@ export default function BbpLegend({
           : i === 4
             ? t('legend.over', { v: f.short(b[3], map.unit) })
             : t('legend.between', { a: f.short(b[i - 1], map.unit), b: f.short(b[i], map.unit) })
-    const classing = map.classing === 'fixed' ? 'fixed' : map.breaks_source === 'api_interim' ? 'interim' : 'quantile'
+    const classes = classKeys(map.unit).map((key, i) => ({ key, i }))
+    const classing = map.classing === 'fixed' ? 'fixed' : map.breaks_source === 'api_interim' || map.breaks_source === 'api_state' ? 'interim' : 'quantile'
     body = (
       <>
-        <p className='text-[11px] leading-snug text-ink-muted'>
+        <p className='text-xs leading-snug text-ink-muted'>
           {ratio ? t('source_long.ratio') : t(`source_long.${map.source}`)}, {t(`units.${map.unit}`)}
           {map.residue_basis ? ` (${t(`residue_basis.${map.residue_basis}`)})` : ''},{' '}
           {t(`legend.classing_short.${classing}`)}
@@ -80,7 +82,7 @@ export default function BbpLegend({
           <fieldset className='m-0 border-0 p-0'>
             <legend className='sr-only'>{t('legend.filter')}</legend>
             <ul className='m-0 flex list-none flex-col p-0 text-xs'>
-              {classKeys(map.unit).map((key, i) => (
+              {(ratio ? classes : classes.reverse()).map(({ key, i }) => (
                 <li key={key}>
                   <label className='flex min-h-6 cursor-pointer items-center gap-2'>
                     <input
@@ -96,7 +98,7 @@ export default function BbpLegend({
               ))}
             </ul>
             {hidden.size > 0 && (
-              <button type='button' onClick={onShowAll} className='min-h-6 text-[11px] text-terra-600 underline underline-offset-2 focus-ring'>
+              <button type='button' onClick={onShowAll} className='min-h-6 text-xs text-terra-600 underline underline-offset-2 focus-ring'>
                 {t('legend.show_all')}
               </button>
             )}
@@ -105,18 +107,12 @@ export default function BbpLegend({
           <p className='text-xs text-ink-muted'>{t('legend.no_breaks')}</p>
         )}
         <ul className='m-0 flex list-none flex-col gap-1 border-t border-line p-0 pt-1.5 text-xs'>
-          {!ratio && (
-            <li className='flex items-center gap-2'>
-              <Swatch color={CLASS_COLOR.zero} />
-              {t('legend.zero')}
-            </li>
-          )}
           <li className='flex items-center gap-2'>
             <Swatch color={ratio ? CLASS_COLOR.blank : CLASS_COLOR.novalue} dashed={ratio} />
             {ratio ? t('legend.blank') : t('legend.novalue')}
           </li>
         </ul>
-        <p className='border-t border-line pt-1.5 text-[11px] text-ink-muted'>
+        <p className='border-t border-line pt-1.5 text-xs text-ink-muted'>
           {t(map.unit === '1' ? 'legend.quality_ratio' : 'legend.quality', {
             n: f.count(map.counts.with_value),
             total: f.count(map.counts.total),

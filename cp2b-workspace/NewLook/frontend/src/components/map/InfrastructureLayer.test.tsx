@@ -6,6 +6,7 @@ import React from 'react';
 import { render } from '@testing-library/react';
 import { MapContainer } from 'react-leaflet';
 import InfrastructureLayer from './InfrastructureLayer';
+import { symbolSvg } from '@/data/layerSymbols';
 
 // Mock logger
 jest.mock('@/lib/logger', () => ({
@@ -392,6 +393,33 @@ describe('InfrastructureLayer', () => {
       );
 
       expect(getByTestId('infrastructure-geojson')).toBeInTheDocument();
+    });
+  });
+
+  describe('Symbols', () => {
+    const L = require('leaflet');
+    const iconOf = (layerType: any, properties: any = {}) => {
+      mockUseInfrastructureLayer.mockReturnValue({
+        data: { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [-48, -22] }, properties }] },
+        loading: false,
+        error: null,
+        isFetching: false,
+      });
+      render(<InfrastructureLayer layerType={layerType} />);
+      return L.marker.mock.calls.at(-1)[1].icon.html as string;
+    };
+
+    it('marks each point with the symbol of its row in the list', () => {
+      for (const id of ['biogas_plant', 'ethanol_plant', 'slaughterhouse', 'substation', 'etes', 'gas_delivery_point', 'compression_station']) {
+        expect(iconOf(id)).toBe(symbolSvg(id));
+      }
+    });
+
+    it('marks a plant of the old São Paulo file by its type', () => {
+      expect(iconOf('biogas-plants', { SUBTIPO: 'Etanol' })).toBe(symbolSvg('ethanol_plant'));
+      expect(iconOf('biogas-plants', { SUBTIPO: 'UTE Termelétrica' })).toBe(symbolSvg('biomass_thermal_plant'));
+      expect(iconOf('biogas-plants', { SUBTIPO: 'Biometano' })).toBe(symbolSvg('biomethane'));
+      expect(iconOf('biogas-plants', { SUBTIPO: 'Unknown' })).toBe(symbolSvg('biogas_plant'));
     });
   });
 
@@ -813,5 +841,18 @@ describe('InfrastructureLayer', () => {
       // Should still render data during background refetch
       expect(getByTestId('infrastructure-geojson')).toBeInTheDocument();
     });
+  });
+
+  it('draws only what the place holds, and says so when that is nothing', () => {
+    mockUseInfrastructureLayer.mockReturnValue({
+      data: { features: [{ type: 'Feature', properties: { uf: 'PR' }, geometry: { type: 'Point', coordinates: [0, 0] } }, { type: 'Feature', properties: { uf: 'SP' }, geometry: { type: 'Point', coordinates: [0, 0] } }] },
+      loading: false, error: null, isFetching: false,
+    });
+    const onStatus = jest.fn();
+    const { getByTestId, queryByTestId, rerender } = render(<InfrastructureLayer layerType="biogas_plant" within={{ ufs: ['PR'], outlines: [] }} onStatus={onStatus} />);
+    expect(getByTestId('infrastructure-geojson')).toHaveAttribute('data-feature-count', '1');
+    rerender(<InfrastructureLayer layerType="biogas_plant" within={{ ufs: ['DF'], outlines: [] }} onStatus={onStatus} />);
+    expect(queryByTestId('infrastructure-geojson')).not.toBeInTheDocument();
+    expect(onStatus).toHaveBeenLastCalledWith(expect.objectContaining({ state: 'empty' }));
   });
 });

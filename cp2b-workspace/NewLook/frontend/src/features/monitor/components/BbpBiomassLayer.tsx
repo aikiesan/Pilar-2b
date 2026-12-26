@@ -21,6 +21,7 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { useMap } from 'react-leaflet'
+import { clampRight } from '@/lib/mapFraming'
 import L from 'leaflet'
 import type { GeometryFeature, GeometryResponse, MapResponse } from '../api/types'
 import type { ClassKey } from '../lib/classes'
@@ -67,6 +68,8 @@ export interface BbpBiomassLayerProps {
    * Paulo's palette (lib/cropClasses). Absent, the Monitor's own classes (mapStyle.ts).
    */
   fillFor?: (code: string) => string
+  /** How strongly the units cover the basemap (0-1); absent, they are solid. */
+  opacity?: number
 }
 
 /** The pane of the hover and selection outlines: above the units' canvas (overlayPane, 400), below markers. */
@@ -196,6 +199,7 @@ export default function BbpBiomassLayer(props: BbpBiomassLayerProps) {
           display: p.display,
           hidden: p.hidden,
           fillFor: p.fillFor,
+          opacity: p.opacity,
         })
       },
       onEachFeature: (feature, path) => {
@@ -208,7 +212,7 @@ export default function BbpBiomassLayer(props: BbpBiomassLayerProps) {
     } as L.GeoJSONOptions)
     layer.addTo(map)
     units.current = layer
-    // The canvas paints in the order layers arrive: rebuilt for a new level, the opaque units
+    // The canvas paints in the order layers arrive: rebuilt for a new level, the units
     // would cover the state lines, so the lines go back on top.
     statesLayer.current?.bringToFront()
     const next = new Map<string, L.LatLng>()
@@ -237,6 +241,7 @@ export default function BbpBiomassLayer(props: BbpBiomassLayerProps) {
         display: props.display,
         hidden: props.hidden,
         fillFor: props.fillFor,
+        opacity: props.opacity,
       })
     )
     // While the points load, draw no dots rather than dots that jump when they arrive.
@@ -256,7 +261,7 @@ export default function BbpBiomassLayer(props: BbpBiomassLayerProps) {
     return () => {
       group.remove()
     }
-  }, [map, renderer, props.geometry, props.values, props.display, props.hidden, props.fillFor, thin, anchors, pointsPending])
+  }, [map, renderer, props.geometry, props.values, props.display, props.hidden, props.fillFor, props.opacity, thin, anchors, pointsPending])
 
   // State lines on top, for orientation (ink hairline).
   useEffect(() => {
@@ -312,12 +317,12 @@ export default function BbpBiomassLayer(props: BbpBiomassLayerProps) {
         .addTo(group)
     }
     group.addTo(map)
-    const wide = props.insets.left > 0
-    const height = typeof map.getSize === 'function' ? map.getSize().y : 0
+    const wide = props.insets.left > 0 || props.insets.right > 0
+    const { x: width, y: height } = typeof map.getSize === 'function' ? map.getSize() : { x: Infinity, y: 0 }
     map.fitBounds(outline.getBounds(), {
       maxZoom: Math.max(map.getZoom(), 6),
       paddingTopLeft: [props.insets.left + 24, (props.insets.top ?? 0) + 24],
-      paddingBottomRight: [props.insets.right + 24, Math.round(height * (props.insets.bottomShare ?? 0)) + 24],
+      paddingBottomRight: [clampRight(props.insets.right + 24, props.insets.left + 24, width), Math.round(height * (props.insets.bottomShare ?? 0)) + 24],
       animate: wide && !reducedMotion(),
     })
     return () => {

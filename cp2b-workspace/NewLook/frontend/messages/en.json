@@ -152,7 +152,6 @@
     "units": {
       "t_year": "t/year",
       "m3_year": "m³/year",
-      "nm3_ch4_year": "Nm³ CH₄/year",
       "mwh_year": "MWh/year",
       "km": "km",
       "km2": "km²",
@@ -307,17 +306,17 @@
       "subtitle": "{count, number} municipalities in São Paulo and Minas Gerais"
     },
     "panels": {
-      "filters": "Filters",
       "layers": "Layers",
       "dataSources": "Sources",
       "tools": "Tools",
-      "themes": "Themes"
-    },
-    "search": {
-      "label": "Search municipality",
-      "placeholder": "Name or IBGE code…",
-      "clear_aria": "Clear search",
-      "no_match": "No municipality with that name on the map. Check the spelling or clear the search."
+      "themes": "Themes",
+      "map": "Map",
+      "analyses": "Analyses",
+      "potential": "Potential",
+      "monitor": "Monitor",
+      "sources": "Sources",
+      "municipalities": "Municipal­ities",
+      "project": "Project"
     },
     "residues": {
       "sugarcane": "Sugarcane",
@@ -374,7 +373,7 @@
       "clear_filter": "Show all classes"
     },
     "opacity": {
-      "label": "Map Opacity"
+      "label": "Map opacity"
     },
     "municipalities": {
       "visible": "Visible Municipalities"
@@ -383,31 +382,15 @@
       "mapLayers": "Map Layers"
     },
     "layerGroups": {
-      "base": "Base",
-      "environmental": "Environmental",
-      "infrastructure": "Infrastructure",
-      "gasRoute": "Biomethane route",
-      "siteRestriction": "Siting constraints",
-      "logistics": "Logistics"
+      "plants": "Plants",
+      "gas": "Gas network",
+      "energy": "Power, water and roads",
+      "territory": "Territory"
     },
     "tools": {
-      "compare": "Compare",
-      "compareDesc": "municipalities side by side (up to 4)",
-      "export": "Export",
-      "exportDesc": "filtered data in CSV or GeoJSON",
-      "share": "Share",
-      "shareDesc": "URL includes all active filters",
-      "viewProfile": "View Profile",
-      "viewProfileDesc": "Detailed page for selected municipality",
-      "open": "Open",
-      "copyUrl": "Copy URL"
+      "export": "Export"
     },
-    "dataSources": {
-      "agricultural": "Agricultural",
-      "livestock": "Livestock",
-      "urban": "Urban",
-      "infrastructure": "Infrastructure"
-    },
+    "dataSources": {},
     "errors": {
       "loadingError": "Error Loading Map",
       "noData": "No Data Available",
@@ -438,60 +421,74 @@
       "residue_off": "This crop has no residue in this release",
       "clear": "Back to the biogas map",
       "loading": "Loading crops…",
-      "show": "Show the Biomass Monitor",
-      "hide": "Collapse the Biomass Monitor",
       "biogas_profile": "See the biogas profile",
       "biomass": "Biomass",
       "groups": {
         "crops": "Crops (PAM)",
         "herds": "Herds (PPM)",
         "aquaculture": "Aquaculture (PPM)",
-        "urban": "Urban (SNIS)"
+        "urban": "Urban (SNIS)",
+        "forest": "Forestry (MapBiomas)"
       },
       "feedstock": {
         "bovino": "Cattle",
-        "bubalino": "Buffalo",
+        "bubalino": "Buffaloes",
         "caprino": "Goats",
         "ovino": "Sheep",
         "equino": "Horses",
         "suino_total": "Pigs",
-        "galinaceos_total": "Chickens",
+        "galinaceos_total": "Poultry",
         "codornas": "Quails",
         "aquicultura_peixes": "Fish",
         "aquicultura_camarao": "Shrimp",
         "aquicultura_moluscos": "Molluscs",
         "esgoto_coletado": "Sewage collected",
         "esgoto_tratado": "Sewage treated",
-        "rdo_rpu_coletado": "Household and public waste collected"
+        "rdo_rpu_coletado": "Waste collected",
+        "silviculture": "Planted forests"
       },
       "quantity_short": {
         "head": "Herd",
         "kg": "Output",
         "mil_m3": "Volume",
-        "t": "Mass"
+        "t": "Mass",
+        "ha": "Area"
       },
       "quantity_long": {
         "head": "Herd (head)",
         "kg": "Output (kg)",
         "mil_m3": "Volume (thousand m³)",
-        "t": "Mass collected (t)"
+        "t": "Mass collected (t)",
+        "ha": "Planted area (ha)"
       },
       "sources": {
         "ppm": "PPM (IBGE)",
-        "snis": "SNIS"
+        "snis": "SNIS",
+        "mapbiomas": "MapBiomas"
       },
       "units": {
         "head": "head",
         "kg": "kg",
         "mil_m3": "thousand m³",
-        "t": "t"
+        "t": "t",
+        "ha": "ha"
       },
       "no_data": "No data",
       "value_none": "No data: the municipality did not answer or IBGE did not publish it.",
       "within": "Within {uf}",
       "rank": "{rank} of {n} municipalities with a value in {uf}",
       "rank_none": "{n} municipalities in {uf} have a value; this one does not",
-      "meta": "{source}, {year}, as published"
+      "meta": "{source}, {year}, as published",
+      "sectors": {
+        "crops": "Agriculture",
+        "herds": "Livestock",
+        "urban": "Urban",
+        "aquaculture": "Aquaculture",
+        "forest": "Forestry"
+      },
+      "step_sector": "1. Choose the sector",
+      "step_product": "2. Choose the product",
+      "step_time": "3. See it over time"
     },
     "profilePanel": {
       "detail_aria": "Details for the municipality of {name}",
@@ -501,8 +498,6 @@
       "residue_profile": "2023 Residue Profile",
       "population": "Population",
       "area": "Area",
-      "density_unit": "inhab/km²",
-      "composition_by_source": "Composition by Source",
       "sector_agricultural": "Agricultural",
       "sector_livestock": "Livestock",
       "sector_urban": "Urban",
@@ -514,18 +509,12 @@
       "urban_note": "OFMSW, urban pruning and WWTP sludge were not inferred from population.",
       "full_profile": "View Full Profile",
       "inhabitants": "inhabitants",
-      "density": "Density",
-      "gdp_per_capita": "GDP per capita",
       "per_capita": "per capita",
-      "metric_total": "{metric} — Total",
       "ibge_more": "More data on IBGE Cidades",
-      "immediate_region": "Immediate region {region}",
       "n4_label": "Accessible methane · N4",
       "n3_label": "Mobilisable · N3",
       "per_day": "≈ {value} per day",
       "n4_kept": "{percent} reaches N4",
-      "main_residue": "Main residue",
-      "main_residue_share": "{percent} of N4 methane",
       "residues_heading": "Residues",
       "view_aria": "Residue unit",
       "view_methane": "CH₄ {tier}",
@@ -686,7 +675,10 @@
       "cvd_palette": "Palette (color blindness)",
       "cvd_palette_aria": "Color-blind-safe palette",
       "mg_beta": "Minas Gerais — beta pilot",
-      "title": "Legend"
+      "title": "Legend",
+      "on_map": "On the map",
+      "few": "has a value",
+      "few_note": "Too few municipalities to split into ranges."
     },
     "potentialCategory": {
       "high": "High potential",
@@ -707,40 +699,7 @@
       "references_note": "Each residue has its own analyses and scientific references"
     },
     "stat_strip": {
-      "theoretical": "theoretical",
-      "municipalities": "municipalities",
-      "filters": "{count, plural, one {# filter} other {# filters}}",
       "mg_beta": "+{count} MG municipalities in beta, not included in the total"
-    },
-    "plants": {
-      "biogas": {
-        "name": "Biogas",
-        "description": "Biogas production plants"
-      },
-      "ethanol": {
-        "name": "Ethanol",
-        "description": "Ethanol mills"
-      },
-      "biomass_thermal": {
-        "name": "Biomass power plant",
-        "description": "Biomass-fired thermal power plants"
-      },
-      "biodiesel": {
-        "name": "Biodiesel",
-        "description": "Biodiesel production plants"
-      },
-      "biomethane": {
-        "name": "Biomethane",
-        "description": "Biomethane production plants"
-      }
-    },
-    "plantsLegend": {
-      "show": "Plant legend",
-      "title": "Legend: biomass plants",
-      "source": "Source:",
-      "year": "Year:",
-      "mapbiomas_note": "Annual land-cover and land-use mapping of Brazil",
-      "anp_note": "Brazil's National Agency of Petroleum, Natural Gas and Biofuels"
     },
     "basemaps": {
       "mapa": "Streets",
@@ -750,7 +709,6 @@
       "heading": "Basemap"
     },
     "beta": {
-      "notice": "Minas Gerais — beta pilot. PAM 2023, PPM 2024, Census 2022 and OFMSW/SNIS-RS 2022 are published; urban pruning and WWTP sludge are still being validated.",
       "badge": "BETA — under validation"
     },
     "typology": {
@@ -770,30 +728,30 @@
       }
     },
     "layerNames": {
-      "municipalities": "Municipalities (SP + MG beta)",
-      "mg-beta": "Minas Gerais municipalities (BETA)",
-      "intermediate-regions": "Intermediate regions (IBGE)",
-      "mapbiomas": "MapBiomas 2024",
-      "biogas_plant": "Biogas plants (MapBiomas, BR)",
-      "ethanol_plant": "Ethanol mills (MapBiomas, BR)",
-      "biomass_thermal_plant": "Biomass power plants (MapBiomas, BR)",
-      "biodiesel_plant": "Biodiesel plants (MapBiomas, BR)",
-      "slaughterhouse": "Slaughterhouses (MapBiomas, BR)",
-      "substation": "Substations (MapBiomas, BR)",
-      "transmission_line": "Transmission lines (MapBiomas, BR)",
-      "gas_pipeline_transport": "Gas transmission pipelines (MapBiomas, BR)",
-      "gas_pipeline_distribution": "Gas distribution pipelines (MapBiomas, BR)",
-      "gas_delivery_point": "Gas delivery points (MapBiomas, BR)",
-      "compression_station": "Compressor stations (MapBiomas, BR)",
-      "gas_processing_unit": "Gas processing plants (MapBiomas, BR)",
-      "gas_pipeline_outflow": "Gas gathering pipelines (MapBiomas, BR)",
-      "protected_area_state": "Strictly protected areas (MapBiomas, BR)",
-      "indigenous_territory": "Indigenous lands (MapBiomas, BR)",
-      "settlement": "Rural settlements (MapBiomas, BR)",
-      "highway_state": "Paved state highways (MapBiomas, BR)",
-      "highway_federal": "Paved federal highways (MapBiomas, BR)",
-      "etes": "WWTPs (SNIS, 2023 — SP)",
-      "railways": "Highways (EPE, 2023 — SP)"
+      "municipalities": "Municipalities",
+      "mg-beta": "Minas Gerais (beta)",
+      "intermediate-regions": "Intermediate regions",
+      "mapbiomas": "Land use",
+      "biogas_plant": "Biogas plants",
+      "ethanol_plant": "Ethanol plants",
+      "biomass_thermal_plant": "Biomass power plants",
+      "biodiesel_plant": "Biodiesel plants",
+      "slaughterhouse": "Slaughterhouses",
+      "substation": "Substations",
+      "transmission_line": "Transmission",
+      "gas_pipeline_transport": "Transport pipelines",
+      "gas_pipeline_distribution": "Distribution pipelines",
+      "gas_delivery_point": "Delivery points",
+      "compression_station": "Gas compression",
+      "gas_processing_unit": "Gas processing",
+      "gas_pipeline_outflow": "Outflow pipelines",
+      "protected_area_state": "Protected areas",
+      "indigenous_territory": "Indigenous lands",
+      "settlement": "Rural settlements",
+      "highway_state": "State highways",
+      "highway_federal": "Federal highways",
+      "etes": "Sewage treatment",
+      "railways": "Road network of SP"
     },
     "daltonic": {
       "title": "Color-blind mode — a palette safe for color vision deficiency",
@@ -803,16 +761,6 @@
       "unavailable": "{layer} unavailable",
       "empty": "The server returned an empty layer.",
       "error": "The layer could not be loaded. Try again later."
-    },
-    "scope": {
-      "toggle_title": "Switch between São Paulo and the Minas Gerais beta pilot",
-      "sp_option": "São Paulo (canonical)",
-      "mg_option": "Minas Gerais (beta pilot)",
-      "shown": "{count} municipalities shown",
-      "toggle_title_br": "Choose between Brazil, São Paulo and the Minas Gerais beta pilot",
-      "br_option": "Brazil (crop biomass)",
-      "br_name": "Brazil",
-      "label": "Scope"
     },
     "magnitude": {
       "aria_dots": "Dot map legend",
@@ -853,36 +801,131 @@
         "62": "Cotton"
       }
     },
-    "dataSourceDetails": {
-      "pam": "Municipal Agricultural Production",
-      "mapbiomas": "Land cover and land use",
-      "conab": "Harvests and agricultural production",
-      "ppm": "Municipal Livestock Survey",
-      "abpa": "Poultry and swine by municipality",
-      "snis": "National Sanitation Information System",
-      "munic": "Municipal solid waste",
-      "epe": "Gas pipelines, substations and transmission lines",
-      "anp": "Biomass and biogas plants"
-    },
+    "dataSourceDetails": {},
     "panel": {
       "title": "Biomass · {state}",
       "expand": "Expand panel",
       "collapse": "Collapse panel",
-      "shows": "The map shows",
-      "metric_aria": "Map indicator",
-      "layers_on": "{count} on",
       "copy_link": "Copy link",
       "copied": "Copied",
       "sections_aria": "Panel sections",
-      "sector_total": "Total"
+      "brazil_by": {},
+      "show": "Show",
+      "origin": "Origin",
+      "all_origins": "All",
+      "residue": "Residues",
+      "residues_picked": "{count, plural, one {# residue chosen} other {# residues chosen}}",
+      "no_data_in": "no data in {uf}",
+      "drawing": "Drawing",
+      "viz_colors": "Colours",
+      "painting": "The map now shows: {what}.",
+      "back_to_potential": "Back to the potential",
+      "potential_brazil": "The potential is calculated for São Paulo and Minas Gerais. For the whole country, use the Monitor.",
+      "see_sp": "See São Paulo",
+      "no_data": "no data",
+      "only_sp": "SP only",
+      "only_sp_mg": "SP and MG",
+      "about": "About: {name}",
+      "divide_by": "Divide by",
+      "levels": {
+        "municipality": "Municipality",
+        "rgint": "Intermediate region",
+        "uf": "State"
+      },
+      "satellite": "Measure by satellite",
+      "satellite_title": "Two ways to measure the area",
+      "satellite_normal": "Normal: IBGE surveys how much was planted in each municipality.",
+      "satellite_seen": "Satellite: the crop is counted in images taken from space.",
+      "satellite_differ": "The two numbers can differ. Sources: IBGE (PAM) and MapBiomas.",
+      "none_in": "none in {uf}",
+      "sign_in_to_see": "sign in to see",
+      "access_pending": "access under review",
+      "empty_view": "No value in {place} this year.",
+      "analysis_groups": {
+        "click": "Click a municipality",
+        "ready": "Ready questions"
+      },
+      "analysis": {},
+      "mix_none": "Do not show",
+      "on_map_now": "On the map now",
+      "year_on_map": "on the map: {year}",
+      "sources_failed": "The list of sources did not load.",
+      "data_page": "Data page",
+      "pending_state": "Calculation in development for this state.",
+      "pending_region": "Calculation in development for the states of this region.",
+      "pending_region_some": "Calculated for {states}. Calculation in development for the other states of this region.",
+      "see_monitor": "Open the Monitor",
+      "analyses_elsewhere": "The analyses work in São Paulo and Minas Gerais.",
+      "none_in_region": "none in the region",
+      "lines": {
+        "potential": "How much each municipality could give",
+        "monitor": "What each place produces, year by year",
+        "municipalities": "From largest to smallest, in biomethane",
+        "project": "Set up a plant in four steps",
+        "layers": "What shows on top of the map",
+        "analyses": "Pick a tool and use it on the map",
+        "sources": "Where each figure on the map comes from"
+      },
+      "pick_residues": "Choose residues",
+      "close_residues": "Close the list",
+      "residues_none": "None ticked: the map counts them all.",
+      "no_metric": "no {metric} data",
+      "biomass_same": "Biomass is the same in both scenarios",
+      "total": {
+        "biomass_tons": "tonnes of biomass a year",
+        "biogas_m3": "m³ of biogas a year",
+        "methane_m3": "m³ of methane a year",
+        "biomethane_m3": "m³ of biomethane a year",
+        "bioenergy_mwh": "MWh of bioenergy a year"
+      },
+      "total_none": "No {metric} data in {state}",
+      "total_from": "{count} of {total} municipalities with a value",
+      "scale_metric": "{metric} (default)",
+      "basemap": "Map background",
+      "put_on_map": "Put on the map",
+      "on_count": "{on, plural, one {# on} other {# on}}",
+      "mix": "C/N mix",
+      "analysis_about": {
+        "land": "What grows near a point",
+        "compare": "Two municipalities side by side",
+        "similar": "The 12 most like it",
+        "truck": "How far it gets in 30, 60 or 90 min",
+        "gather": "How much a plant there would collect",
+        "mix": "The balance of each place’s residue",
+        "cross": "Pick the two questions",
+        "lacuna": "Much methane, no plant",
+        "siting": "Much methane near a pipeline",
+        "codigestao": "Crops and cattle in the same place",
+        "coleta": "What is lost in collection"
+      },
+      "in_potential": "In Potential",
+      "in_monitor": "In the Monitor",
+      "in_layers": "In the layers",
+      "source_names": {
+        "cp2b_v51": "Biogas potential",
+        "ibge_malha_municipal": "Municipal boundaries",
+        "ibge_pam": "Crops",
+        "ibge_ppm": "Herds",
+        "snis": "Waste and sewage",
+        "ibge_censo_2022": "Population",
+        "ibge_regioes_intermediarias": "Intermediate regions",
+        "mapbiomas_uso": "Land use",
+        "mapbiomas_infraestrutura": "Plants, gas and power",
+        "mapbiomas_territorios": "Protected areas and settlements",
+        "sp_etes": "Sewage treatment",
+        "sp_rodovias_estaduais": "São Paulo highways",
+        "land_cover": "Crops seen by satellite",
+        "truck": "Truck routes"
+      }
     },
     "mobile": {
-      "close_filters": "Close filters",
       "close_layers": "Close layers",
       "mg_filters_note": "In the MG beta, only the agricultural filters are validated. Livestock and urban are awaiting publication.",
       "daltonic": "Color-blind mode",
       "active": "on",
-      "accessibility": "Accessibility"
+      "accessibility": "Accessibility",
+      "close_map": "Close the map controls",
+      "close_municipalities": "Close the ranking"
     },
     "exportPanel": {
       "title": "Export Data",
@@ -988,12 +1031,12 @@
           "body": "Each municipality is colored by the biogas potential of its waste: the stronger the color, the higher the potential. Next, each part of the map in a few steps."
         },
         "themes": {
-          "title": "Biomass Monitor",
-          "body": "Pick a crop, the year and the quantity (area, production or residue) from IBGE's PAM: the map paints every municipality in São Paulo's colour scale. With no crop, it goes back to the biogas map."
+          "title": "Monitor",
+          "body": "Pick a crop, a herd or urban waste, the year and the quantity: the map paints each municipality with IBGE and SNIS data. With no crop, it goes back to the biogas map."
         },
         "search": {
           "title": "Find your city",
-          "body": "Type a municipality's name or IBGE code and pick it from the list: the map flies there, outlines it and opens its profile."
+          "body": "Type a city, a state or a region and press Enter: the map goes there and opens its summary. State letters and IBGE codes work too."
         },
         "metric": {
           "title": "What the map measures",
@@ -1001,39 +1044,51 @@
         },
         "viz": {
           "title": "How it is drawn",
-          "body": "Choropleth paints each municipality. Dots spreads the potential in dots of equal value, coloured by origin, and Symbols draws a circle whose area is the potential."
+          "body": "Colours paints each municipality. Dots spreads the potential in dots of equal value, coloured by origin, and Symbols draws a circle whose area is the potential."
         },
         "tabs": {
-          "title": "Analyses and layers",
-          "body": "Start with one of the four ready analyses: each crosses two datasets into a nine-colour map. Below, pick the indicator and switch on plants, pipelines, roads and environmental restrictions."
+          "title": "Seven tabs",
+          "body": "Potential, Monitor and Municipalities choose what is painted, Project puts a plant on the map, Layers turns on plants, pipelines and constraints, Analyses answers questions, and Sources says where each dataset comes from."
         },
         "scenario": {
           "title": "Real or Ideal",
-          "body": "Real is the accessible potential, after losses and logistics (CP2b N4). Ideal is the mobilizable potential before them (N3). Color-blind switches to a palette safe for color vision deficiency."
+          "body": "Real is the accessible potential, after losses and logistics (CP2b N4). Ideal is the mobilizable potential before them (N3). Biomass is the same in both."
         },
         "scope": {
-          "title": "Scope",
-          "body": "Choose where to look: the whole of Brazil, São Paulo or the Minas Gerais pilot, still being validated (beta)."
+          "title": "Place",
+          "body": "Choose where to look: Brazil, a region, a state or a municipality. The green dot marks the states whose biogas potential is calculated; in the others, the Monitor shows the biomass."
         },
         "basemap": {
-          "title": "Basemap",
+          "title": "Map background",
           "body": "Switch the background between streets, satellite and terrain, depending on what you want to see."
         },
         "legend": {
           "title": "Legend",
-          "body": "The color scale: each band is a range of potential, for the chosen metric and scenario."
+          "body": "The color scale: each band is a range of what is painted on the map."
         },
         "mobile_tabs": {
           "title": "Controls",
-          "body": "On a phone, filters, themes and layers live in this bar. Tap a tab to open the panel."
+          "body": "On a phone, Map, Municipalities and Layers live in this bar. Tap a tab to open the panel."
         },
         "click": {
           "title": "Click a municipality",
-          "body": "A click opens a panel with the municipality's potential by waste type and a link to its full profile."
+          "body": "A click opens a card with the municipality's key figures and a link to its full profile."
         },
         "help": {
           "title": "Back any time",
           "body": "This button reopens the guide whenever you like. Enjoy!"
+        },
+        "tools": {
+          "title": "Analyses",
+          "body": "Tools that answer a click on the map, such as Land around, Compare two and Find similar, and ready questions, such as Where is a plant missing?"
+        },
+        "ranking": {
+          "title": "Who has the most",
+          "body": "The municipalities ranked by biomethane, in total or by source. Click a name to see its card, compare it with another or create a project there."
+        },
+        "project": {
+          "title": "A plant on the map",
+          "body": "Put a plant in a place and choose how far it collects, what it uses and how much it receives. The card shows the biomethane and the power that would make."
         }
       }
     },
@@ -1059,7 +1114,7 @@
         "loss": "Loss to Real"
       },
       "lacuna": {
-        "title": "Potential, no plant",
+        "title": "Where is a plant missing?",
         "axes": "methane × plants",
         "question": "Where is there methane and no biogas plant?",
         "answer": "much methane and no plant."
@@ -1071,13 +1126,13 @@
         "answer": "much methane and the nearest pipelines."
       },
       "codigestao": {
-        "title": "Co-digestion partners",
+        "title": "Mix residues",
         "axes": "agricultural × livestock",
         "question": "Where do agricultural and livestock residues meet?",
         "answer": "much agricultural and much livestock residue."
       },
       "coleta": {
-        "title": "Where collection loses",
+        "title": "Where it is lost",
         "axes": "Ideal × loss",
         "question": "Where is the most Ideal potential lost before Real?",
         "answer": "much Ideal potential and the largest loss to Real."
@@ -1125,11 +1180,11 @@
       "retry": "Try again",
       "errors": {
         "rate_limited": "Too many analyses in a row. Wait {seconds} seconds and try again.",
+        "server": "The analysis could not be completed. Please try again.",
         "timeout": "The analysis is taking too long. Try again with a smaller radius.",
         "network": "Connection error. Check your internet connection and try again.",
         "invalid_coordinates": "This point is outside São Paulo, the only state the land cover covers. Choose a point within São Paulo.",
-        "invalid_radius": "The radius must be 10, 20 or 50 km.",
-        "server": "The analysis could not be completed. Please try again."
+        "invalid_radius": "The radius must be 10, 20 or 50 km."
       }
     },
     "mapTools": {
@@ -1141,7 +1196,7 @@
           "description": "What the land within 10, 20 or 50 km of a point is used for"
         },
         "compare": {
-          "name": "Compare",
+          "name": "Compare two",
           "description": "Two municipalities side by side, without leaving the map"
         },
         "cross": {
@@ -1149,7 +1204,7 @@
           "description": "Four maps that cross two figures, such as methane and plants"
         },
         "gather": {
-          "name": "Gather",
+          "name": "Gather biomass",
           "description": "How much biomethane a plant at a point would gather within 25, 50 or 100 km"
         },
         "similar": {
@@ -1168,8 +1223,8 @@
     },
     "compare": {
       "window_aria": "Compare two municipalities",
-      "title": "Compare",
-      "close": "Close Compare",
+      "title": "Compare two",
+      "close": "Close Compare two",
       "idle": "Click a municipality on the map, or find it in the search. The first one you pick is A, the second B.",
       "pick_b": "Click a second municipality",
       "one_hint": "Click A again on the map to take it out. A third pick replaces B.",
@@ -1278,9 +1333,9 @@
       "sign_in": "Sign in"
     },
     "gather": {
-      "name": "Gather",
+      "name": "Gather biomass",
       "window_aria": "Gather residues within a radius",
-      "close": "Close Gather",
+      "close": "Close Gather biomass",
       "title": "A plant at {place}",
       "title_point": "A plant at this point",
       "meta": "{count, plural, =0 {No municipalities} one {# municipality} other {# municipalities}} within {radius} km",
@@ -1300,8 +1355,8 @@
       "without_data": "{count, plural, one {# municipality} other {# municipalities}} in the circle with no biomethane in this scenario.",
       "straight_line": "Counts each municipality whose centre is within the radius, in a straight line. Hauling along real roads comes with Truck reach.",
       "move_hint": "Click another point on the map to move the plant.",
-      "signed_out_title": "Sign in to use Gather",
-      "signed_out_body": "Gather uses data open to approved accounts. Sign in, or ask for access.",
+      "signed_out_title": "Sign in to use Gather biomass",
+      "signed_out_body": "Gather biomass uses data open to approved accounts. Sign in, or ask for access.",
       "sign_in": "Sign in"
     },
     "similar": {
@@ -1331,16 +1386,233 @@
     },
     "info": {
       "label": "Place information",
-      "fold": "Fold the place window",
-      "unfold": "Open the place window",
-      "empty_municipality": "Pick a municipality on the map, or find it by name, to see its profile here."
+      "fold": "Back to the summary"
     },
     "brazil": {
-      "panel_title": "Biomass · Brazil",
       "map_aria": "Interactive map of crop biomass across the municipalities of Brazil",
-      "cp2b_only": "Only for the biomethane potential of São Paulo and Minas Gerais",
       "layer_cp2b": "CP2B's base map (SP and MG): see it in São Paulo or Minas Gerais.",
-      "layer_sp_only": "Loaded for São Paulo only: see it in the SP scope."
+      "layer_sp_only": "Loaded for São Paulo only: see it in the SP scope.",
+      "map_aria_place": "Interactive map of agricultural biomass by municipality: {place}"
+    },
+    "card": {
+      "close": "Close",
+      "full_profile": "See full profile",
+      "no_data": "no data",
+      "in_year": "{metric} in {year}",
+      "rank_state": "No. {rank} of {n} {units} with a value in {uf}",
+      "rank_country": "No. {rank} of {n} states with a value",
+      "rank_methane": "No. {rank} of {n} municipalities in {uf} for methane",
+      "series_aria": "{metric}, {from} to {to}",
+      "loading": "loading",
+      "rank_short": "{rank} of {n}",
+      "rank_short_methane": "{rank} of {n} for methane",
+      "see_state": "See this state"
+    },
+    "layerAbout": {
+      "municipalities": "The municipalities and the map’s colours.",
+      "mg-beta": "Minas Gerais — beta pilot. PAM 2023, PPM 2024, Census 2022 and OFMSW/SNIS-RS 2022 are published; urban pruning and WWTP sludge are still being validated.",
+      "intermediate-regions": "The regional division of IBGE.",
+      "mapbiomas": "Cropland, pasture, forest and city. São Paulo only.",
+      "biogas_plant": "Plants that produce biogas.",
+      "ethanol_plant": "Plants that produce ethanol.",
+      "biomass_thermal_plant": "They generate electricity by burning biomass.",
+      "biodiesel_plant": "Plants that produce biodiesel.",
+      "slaughterhouse": "Where animal residue is concentrated.",
+      "substation": "Substations of the power grid.",
+      "transmission_line": "The high-voltage power grid.",
+      "gas_pipeline_transport": "Main lines, between regions.",
+      "gas_pipeline_distribution": "Lines that take the gas to the cities.",
+      "gas_delivery_point": "Where the gas passes to the distributor.",
+      "compression_station": "They keep the pipeline’s pressure.",
+      "gas_processing_unit": "Natural gas processing units (UPGN).",
+      "gas_pipeline_outflow": "They bring the gas from the production fields. On the map, only around São Paulo.",
+      "protected_area_state": "Strict protection, state-run. On the map, only around São Paulo.",
+      "indigenous_territory": "On the map, only around São Paulo.",
+      "settlement": "Land-reform settlements. São Paulo only.",
+      "highway_state": "Paved ones only, around São Paulo.",
+      "highway_federal": "Paved ones only, around São Paulo.",
+      "etes": "Sewage treatment plants. São Paulo only.",
+      "railways": "The highways of São Paulo."
+    },
+    "years": {
+      "units": {
+        "ha": "hectares",
+        "t": "tonnes",
+        "head": "head",
+        "kg": "kg",
+        "m3": "m³"
+      },
+      "since": "{percent} since {year}",
+      "in_year": "in {year}",
+      "share": "{percent} of Brazil",
+      "map": "Map",
+      "value": "Value",
+      "change": "Change",
+      "play": "Play the years",
+      "stop": "Stop",
+      "bars_aria": "Year on the map",
+      "bar": "{year}: {value} {unit}",
+      "bar_none": "{year}: no data",
+      "series_aria": "{first} in {from}, {last} in {to}",
+      "range": "{from} to {to}",
+      "change_of": "{name}, change",
+      "change_legend": {
+        "up2": "rose more than {high}",
+        "up1": "rose {low} to {high}",
+        "same": "changed less than {low}",
+        "down1": "fell {low} to {high}",
+        "down2": "fell more than {high}",
+        "novalue": "no value in one of the years"
+      },
+      "change_few": {
+        "up1": "rose",
+        "same": "did not change",
+        "down1": "fell"
+      },
+      "snis_note": "May only reflect which cities reported.",
+      "top": {
+        "municipality": "Largest municipalities",
+        "rgint": "Largest regions",
+        "uf": "Largest states"
+      },
+      "top_change": "What changed most",
+      "grew": "Grew most",
+      "fell": "Fell most",
+      "place_since": "Since {year}",
+      "place_none": "no value in {year}",
+      "reported": "{count, plural, one {# municipality} other {# municipalities}} reported in {year}",
+      "total_of": "{unit} of {name} in {year}",
+      "total_of_residue": "{unit} of {name} residue in {year}"
+    },
+    "ranking": {
+      "subtitle": "Biomethane, {scenario} scenario",
+      "measures_aria": "Source of the biomethane",
+      "measures": {
+        "total": "All"
+      },
+      "count": "{count, plural, one {# municipality} other {# municipalities}}",
+      "unit": "M m³/year",
+      "unit_aria": "million m³ a year",
+      "range": "{from} to {to} of {total}",
+      "prev": "Previous",
+      "next": "{count, plural, one {Next one} other {Next #}}",
+      "brazil": "The ranking works in São Paulo.",
+      "none": "{state} has no biomethane calculated yet in the Real and Ideal scenarios. The ranking works in São Paulo.",
+      "loading": "Loading the municipalities",
+      "per_year": "m³ of biomethane/year",
+      "position": "No. {rank} of {n}",
+      "position_only": "{rank}",
+      "split_aria": "Biomethane by source: {list}",
+      "pipeline": "Nearest pipeline to the centre",
+      "km": "{km} km",
+      "plants": "Biogas plants",
+      "no_plants": "none",
+      "no_data": "no data",
+      "compare": "Compare",
+      "project_here": "Create a project here",
+      "compare_title": "Compare",
+      "compare_close": "Close the comparison",
+      "compare_pick": "Click another municipality to compare it with {name}.",
+      "compare_note": "Biomethane in M m³/year. Click another municipality to replace the second.",
+      "compare_more": "Full comparison",
+      "rows": {
+        "total": "Total",
+        "rank": "Position",
+        "pipeline": "Pipeline"
+      },
+      "legend": "Biomethane (m³/year)",
+      "what": "Count what?",
+      "top": "{count, plural, one {The largest} other {The # largest}}",
+      "slice": "No. {from} to {to}"
+    },
+    "project": {
+      "subtitle": "One plant in this place",
+      "place": "Choose the place",
+      "click": "Click the map to place the plant",
+      "move": "Click the map to change it",
+      "reach": "How far to collect",
+      "straight": "straight line",
+      "use": "What to use",
+      "take": "How much the plant receives",
+      "take_percent": "{percent}%",
+      "take_all": "All",
+      "take_note": "The rest goes to other uses or other plants",
+      "road": "Road time: open Truck reach and click a plant or landfill on the map.",
+      "road_open": "Open",
+      "about": "Choose a place and see how much biomethane a plant would collect from the municipalities around it, and how much power that would make.",
+      "brazil": "Project works in São Paulo.",
+      "mg": "Minas Gerais has no biomethane calculated yet: only São Paulo municipalities count.",
+      "title": "Plant in {place}",
+      "title_point": "Plant at this point",
+      "within_sp": "{count, plural, one {# São Paulo municipality} other {# São Paulo municipalities}} within {radius} km",
+      "within_mg": "{count, plural, one {# Minas Gerais municipality} other {# Minas Gerais municipalities}} within {radius} km",
+      "within_both": "{count, plural, one {# municipality} other {# municipalities}} in SP and MG within {radius} km",
+      "power": "or about {mw} MW, if turned into electricity",
+      "pipeline": "Nearest pipeline to the centre of {place}",
+      "top": "Who contributes most",
+      "calculator": "Simulate in the calculator",
+      "calculator_note": "The calculator opens on the municipality; you choose the amounts there.",
+      "empty": "No biomethane within {radius} km with these choices.",
+      "close": "Remove the plant from the map",
+      "counted": "{count, plural, =0 {None is counted: {without} without data} other {# counted; {without} without data}}",
+      "within_none": "No municipality within {radius} km",
+      "any": "one or more",
+      "steps": {
+        "place": "One click on the map",
+        "reach": "25, 50 or 100 km around",
+        "use": "Crops, cattle or city",
+        "result_title": "See the result",
+        "result": "Biomethane a year and power"
+      },
+      "sign_in_line": "Sign in with an approved account to set up yours.",
+      "ask_access": "Ask for access"
+    },
+    "place": {
+      "open": "Choose the place on the map: {place}",
+      "title": "Place on the map",
+      "menu": "Choose the place",
+      "country": "Brazil",
+      "regions": {
+        "norte": "North",
+        "nordeste": "Northeast",
+        "centro-oeste": "Central-West",
+        "sudeste": "Southeast",
+        "sul": "South"
+      },
+      "region": "Region",
+      "state": "State",
+      "municipality": "Municipality",
+      "kinds": {
+        "country": "Country",
+        "region": "Region",
+        "state": "State"
+      },
+      "whole_country": "All of Brazil",
+      "whole_region": "Whole region",
+      "whole_region_of": "The whole {region}",
+      "whole_state": "Whole state",
+      "pick_state": "Choose a state to see its municipalities.",
+      "with_biogas": "biogas potential calculated",
+      "key": "Biogas potential calculated. The numbers count municipalities.",
+      "key_short": "Biogas potential. Numbers: municipalities.",
+      "see": "See on the map",
+      "see_place": "See {place} on the map",
+      "close": "Close",
+      "label": "Search region, state or municipality",
+      "placeholder": "Region, state, municipality or code",
+      "placeholder_short": "Region, state or municipality",
+      "clear": "Clear search",
+      "results": "Results",
+      "places": "Brazil, regions and states",
+      "municipalities": "Municipalities",
+      "municipalities_of": "Municipalities, {shown} of {total}",
+      "none": "No place with that name or code",
+      "loading": "Loading the municipalities…",
+      "failed": "The list of municipalities did not load.",
+      "found": "{count, plural, =0 {No results} one {# result} other {# results}}",
+      "see_place_o": "See {place} on the map",
+      "see_place_a": "See {place} on the map",
+      "see_region": "See the {place} on the map"
     }
   },
   "metadata": {

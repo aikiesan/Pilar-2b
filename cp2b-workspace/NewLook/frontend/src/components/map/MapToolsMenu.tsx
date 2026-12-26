@@ -8,7 +8,8 @@
  * is open the button is pressed (ink) and carries the tool's name, so the
  * visitor sees which tool will answer the next click on the map.
  *
- * Shown on phones too, as an icon. Who may USE a tool is not decided here: a
+ * Phones only: from md up the docked panel's Análises tab lists the same tools
+ * (AnalysesPanel). Who may USE a tool is not decided here: a
  * tool opens for everyone, and its window says what is needed.
  *
  * In the Brazil scope the tools have no data to work on (they read the CP2B
@@ -21,6 +22,7 @@ import { useTranslations } from 'next-intl';
 import { Check, ChevronDown, CircleDashed, Columns2, Grid3x3, MousePointerClick, Target, Truck, Waypoints } from 'lucide-react';
 import type { MapToolId } from '@/lib/mapTools';
 
+/** The mark of each tool in the menu. */
 const TOOL_ICONS: Record<MapToolId, ComponentType<{ className?: string; 'aria-hidden'?: boolean }>> = {
   land: CircleDashed,
   compare: Columns2,
