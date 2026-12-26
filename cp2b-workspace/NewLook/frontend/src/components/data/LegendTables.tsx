@@ -55,7 +55,7 @@ export default async function LegendTables({
         {/* Scrolls sideways on phones, so the keyboard must be able to reach it. */}
         <div
           role="region"
-          aria-labelledby="legend-codes"
+          aria-label={t('legend.codes_caption')}
           tabIndex={0}
           className="mt-4 overflow-x-auto border-y border-line focus-ring"
         >

@@ -359,6 +359,7 @@ export default function Footer() {
             <div className="flex items-center gap-4">
               <span>{t('footer.copyright', { year: new Date().getFullYear() })}</span>
               <button
+                type="button"
                 onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
                 aria-label={t('footer.back_to_top')}
                 className="flex min-h-6 items-center gap-1 hover:text-white transition-colors focus:outline-none focus:ring-2 focus:ring-white/40 rounded px-1"

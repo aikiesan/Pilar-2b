@@ -1,7 +1,7 @@
 /**
  * Accessibility in a real browser: axe's WCAG 2.0, 2.1 and 2.2 A and AA rules on every page,
- * in the light and the dark theme, and no page wider than the window at common
- * laptop widths.
+ * in the light and the dark theme, on a laptop and on a phone, and no page wider
+ * than the window at common laptop widths.
  *
  * The Jest axe tests run in jsdom, which lays nothing out and paints nothing:
  * they cannot see contrast, or a header wider than the screen. Both shipped —
@@ -24,34 +24,27 @@ async function open(page: Page, route: string) {
   expect(response?.status(), `${route} did not return a successful status`).toBeLessThan(400);
 }
 
+const SCREENS = { laptop: { width: 1280, height: 720 }, phone: { width: 375, height: 812 } };
+
 for (const colorScheme of ['light', 'dark'] as const) {
-  test.describe(`WCAG 2.2 AA — ${colorScheme} theme`, () => {
-    test.use({ colorScheme });
-    // Light is the standard whatever the system says: dark is the visitor's
-    // own choice, stored by the theme toggle, so pick it the same way.
-    test.beforeEach(async ({ page }) => {
-      await page.addInitScript((theme) => localStorage.setItem('pilar2b-theme', theme), colorScheme);
-    });
-
-    for (const route of routesToCheck()) {
-      test(`${route} has no axe violations`, async ({ page }) => {
-        await open(page, route);
-        expect(await axeViolations(page), `${route} in the ${colorScheme} theme`).toEqual([]);
+  for (const [screen, viewport] of Object.entries(SCREENS)) {
+    test.describe(`WCAG 2.2 AA — ${colorScheme} theme, ${screen}`, () => {
+      test.use({ colorScheme, viewport });
+      // Light is the standard whatever the system says: dark is the visitor's
+      // own choice, stored by the theme toggle, so pick it the same way.
+      test.beforeEach(async ({ page }) => {
+        await page.addInitScript((theme) => localStorage.setItem('pilar2b-theme', theme), colorScheme);
       });
-    }
-  });
-}
 
-test.describe('WCAG 2.2 AA on a phone', () => {
-  // The footer and the tab bar are the same on every page, so a few pages stand for all.
-  test.use({ viewport: { width: 375, height: 812 } });
-  for (const route of ['/en', '/en/data/legend', '/en/guide', '/en/register']) {
-    test(`${route} has no axe violations`, async ({ page }) => {
-      await open(page, route);
-      expect(await axeViolations(page), `${route} on a phone`).toEqual([]);
+      for (const route of routesToCheck()) {
+        test(`${route} has no axe violations`, async ({ page }) => {
+          await open(page, route);
+          expect(await axeViolations(page), `${route}, ${colorScheme} theme, ${screen}`).toEqual([]);
+        });
+      }
     });
   }
-});
+}
 
 test.describe('No page is wider than the window', () => {
   for (const width of [1280, 1366, 1440]) {
