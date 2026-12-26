@@ -8,6 +8,7 @@ import React from 'react';
 import { render, screen, waitFor, act, fireEvent, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import MapComponent from './MapComponent';
+import { BRAZIL_LAYER_IDS } from '@/lib/mapLayers';
 import type { MunicipalityCollection, MunicipalityFeature, MunicipalityProperties } from '@/types/geospatial';
 import type { FilterCriteria } from '@/types/map';
 import { municipalityProps } from '@/test/fixtures/municipality';
@@ -350,8 +351,9 @@ jest.mock('./SectorSymbolLayer', () => ({
 
 jest.mock('./InfrastructureLayer', () => ({
   __esModule: true,
-  default: ({ layerType, uf, within }: any) => (
-    <div data-testid={`infrastructure-layer-${layerType}`} data-uf={uf ?? ''} data-within={within ? within.ufs.join() : ''}>{layerType}</div>
+  // A click stands in for an answer with nothing in it.
+  default: ({ layerType, uf, within, onStatus }: any) => (
+    <div onClick={() => onStatus?.({ layerType, state: 'empty', count: 0 })} data-testid={`infrastructure-layer-${layerType}`} data-uf={uf ?? ''} data-within={within ? within.ufs.join() : ''}>{layerType}</div>
   ),
 }));
 
@@ -1728,7 +1730,7 @@ describe('MapComponent', () => {
       expect(screen.queryByTestId('map-legend')).not.toBeInTheDocument();
     });
 
-    it('puts the Brazil controls in the phone Mapa sheet, without the Layers tab', async () => {
+    it('puts the Brazil controls in the phone Mapa sheet', async () => {
       mockMonitorEnabled = true;
       window.history.replaceState(null, '', '/map?scope=br');
       render(<MapComponent />);
@@ -1736,7 +1738,40 @@ describe('MapComponent', () => {
 
       fireEvent.click(await screen.findByRole('button', { name: /^Mapa$/ }));
       expect(await screen.findByLabelText('Cultura')).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: /Camadas/ })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /^Municípios/ })).not.toBeInTheDocument();
+    });
+
+    it.each(['br', 'pr', 'sul'])('offers the national layers and the opacity in the phone Camadas sheet (%s)', async (scope) => {
+      mockMonitorEnabled = true;
+      window.history.replaceState(null, '', `/map?scope=${scope}`);
+      render(<MapComponent />);
+      act(() => { jest.advanceTimersByTime(1500); });
+
+      const tab = await screen.findByRole('button', { name: /^Camadas/ });
+      expect(tab).toHaveTextContent(/^Camadas$/);
+      fireEvent.click(tab);
+      // Only what draws here: no São Paulo layer, no CP2B base.
+      expect(screen.getAllByRole('checkbox')).toHaveLength(BRAZIL_LAYER_IDS.size);
+      expect(screen.queryByRole('checkbox', { name: 'Rodovias federais' })).not.toBeInTheDocument();
+      expect(screen.queryByText(/\/ 645/)).not.toBeInTheDocument();
+      fireEvent.change(screen.getByRole('slider', { name: 'Opacidade do mapa' }), { target: { value: '0.3' } });
+      expect(screen.getByTestId('bbp-layer')).toHaveAttribute('data-opacity', '0.3');
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Usinas de biogás' }));
+      expect(screen.getByRole('checkbox', { name: 'Usinas de biogás' })).toBeChecked();
+      if (scope !== 'sul') expect(await screen.findByTestId('infrastructure-layer-biogas_plant')).toBeInTheDocument();
+      expect(tab).toHaveTextContent('(1)');
+    });
+
+    it('says on phones that a national layer has nothing in the state', async () => {
+      mockMonitorEnabled = true;
+      window.history.replaceState(null, '', '/map?scope=pr');
+      render(<MapComponent />);
+      act(() => { jest.advanceTimersByTime(1500); });
+
+      fireEvent.click(await screen.findByRole('button', { name: /^Camadas/ }));
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Compressão de gás' }));
+      fireEvent.click(await screen.findByTestId('infrastructure-layer-compression_station'));
+      expect(screen.getByText('Compressão de gás indisponível')).toBeInTheDocument();
     });
 
     it('opens an old CP2B link in São Paulo, as before', async () => {

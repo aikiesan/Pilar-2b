@@ -5,8 +5,10 @@ import MobileBottomSheet from './MobileBottomSheet';
 import { symbolSvg } from '@/data/layerSymbols';
 
 jest.mock('next-intl', () => jest.requireActual('@/test/mocks/next-intl-real'));
+let mockMissing = new Set<string>();
+jest.mock('@/hooks/useLayerCounts', () => ({ useLayerCounts: () => ({ counts: {}, missing: mockMissing }) }));
 
-it('shows each layer with its own symbol', () => {
+const sheet = (props: Partial<React.ComponentProps<typeof MobileBottomSheet>> = {}) =>
   render(
     <MobileBottomSheet
       selectedResidues={[]} onResiduesChange={jest.fn()}
@@ -19,11 +21,23 @@ it('shows each layer with its own symbol', () => {
       colorMode="biogas" onColorModeChange={jest.fn()}
       scenario="real" onScenarioChange={jest.fn()}
       daltonic={false} onToggleDaltonic={jest.fn()}
+      {...props}
     />,
   );
+
+it('shows each layer with its own symbol', () => {
+  sheet();
   fireEvent.click(screen.getByRole('button', { name: /^Camadas/ }));
   const picture = (svg: string) => { const box = document.createElement('div'); box.innerHTML = svg; return box.innerHTML; };
   for (const [name, id] of [['Usinas de biogás', 'biogas_plant'], ['Ferrovias', 'railways']]) {
     expect(screen.getByRole('checkbox', { name }).closest('label')?.innerHTML).toContain(picture(symbolSvg(id)));
   }
+});
+
+it('beyond SP and MG leaves out a layer with nothing loaded', () => {
+  mockMissing = new Set(['railways']);
+  sheet({ filters: <p>filtros</p> });
+  fireEvent.click(screen.getByRole('button', { name: /^Camadas/ }));
+  expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+  expect(screen.getByRole('checkbox', { name: 'Usinas de biogás' })).toBeInTheDocument();
 });

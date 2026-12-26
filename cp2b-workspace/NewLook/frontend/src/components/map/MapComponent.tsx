@@ -3156,7 +3156,7 @@ export default function MapComponent({
         {/* Overlays — all absolute-positioned within the map area */}
         {/* Phones: under the top row. From md up the alerts ride inside the top
             row (below), so they sit under the controls however the row wraps. */}
-        {!monitorOnly && infrastructureAlerts.length > 0 && (
+        {infrastructureAlerts.length > 0 && (
           <div className="absolute top-28 right-4 z-[450] max-w-sm space-y-2 md:hidden">
             {infraAlertCards}
           </div>
@@ -3469,7 +3469,7 @@ export default function MapComponent({
           onVisualizationModeChange={handleVisualizationModeChange}
           opacity={opacity}
           onOpacityChange={handleOpacityChange}
-          layers={namedLayers}
+          layers={monitorOnly ? namedLayers.filter((l) => BRAZIL_LAYER_IDS.has(l.id)) : namedLayers}
           onLayerToggle={handleLayerToggle}
           municipalityCount={activeScopeCount}
           totalMunicipalities={activeScopeTotal}

@@ -10,6 +10,7 @@ import { DISPLAY_METRICS, METRIC_SPECS } from '@/lib/mapMetrics';
 import { MAP_SCENARIOS, type MapScenarioKey } from '@/data/scenarioFactors';
 import { useMetricText } from '@/hooks/useMetricText';
 import { RESIDUE_META } from '@/lib/residueMeta';
+import { useLayerCounts } from '@/hooks/useLayerCounts';
 
 interface Layer {
   id: string;
@@ -55,9 +56,9 @@ interface MobileBottomSheetProps {
   initialSheet?: 'municipalities';
   scopeUf?: 'SP' | 'MG';
   /**
-   * The Filters tab's content in place of the CP2B filters: the Brazil scope's
-   * view controls. With it the Layers tab goes too (the CP2B layers do not
-   * draw in Brazil).
+   * The Filters tab's content in place of the CP2B filters: the view controls of
+   * Brazil and of the states and regions beyond SP and MG. `layers` are then the
+   * national ones only, and the ones with nothing loaded are left out.
    */
   filters?: React.ReactNode;
 }
@@ -102,10 +103,13 @@ export default function MobileBottomSheet({
   const [showResidues, setShowResidues] = useState(false);
 
   const ownFilters = filters !== undefined;
-  // The Layers sheet has nothing to show when the scope brings its own filters.
-  const openSheet: ActiveSheet = ownFilters && activeSheet !== 'filters' ? null : activeSheet;
+  // The ranking has nothing to show when the scope brings its own filters.
+  const openSheet: ActiveSheet = ownFilters && activeSheet === 'municipalities' ? null : activeSheet;
   const filterCount = ownFilters ? 0 : selectedResidues.length;
   const activeLayerCount = layers.filter(l => l.visible).length;
+  // The country's index alone says which layers have nothing loaded: one small request, when the list opens.
+  const { missing } = useLayerCounts('BR', [], ownFilters && openSheet === 'layers');
+  const listedLayers = ownFilters ? layers.filter(l => l.visible || !missing.has(l.id)) : layers;
   const enabledCategories = availableResidueCategories ?? (
     residueBreakdownAvailable ? ['agricultural', 'livestock', 'urban'] : []
   );
@@ -371,24 +375,26 @@ export default function MobileBottomSheet({
             )}
 
             {/* LAYERS CONTENT */}
-            {openSheet === 'layers' && !ownFilters && (
+            {openSheet === 'layers' && (
               <>
-                {/* Municipality count bar */}
-                <div className="bg-gradient-to-r from-terra-50 to-terra-50 border border-terra-200 p-3">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs text-ink-muted font-medium">{t('municipalities.visible')}</span>
-                    <div className="flex items-baseline gap-1">
-                      <span className="text-lg font-bold text-terra-700">{municipalityCount}</span>
-                      <span className="text-xs text-ink-muted">/ {totalMunicipalities}</span>
+                {/* Municipality count bar: the CP2B municipalities, so SP and MG only */}
+                {!ownFilters && (
+                  <div className="bg-gradient-to-r from-terra-50 to-terra-50 border border-terra-200 p-3">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-xs text-ink-muted font-medium">{t('municipalities.visible')}</span>
+                      <div className="flex items-baseline gap-1">
+                        <span className="text-lg font-bold text-terra-700">{municipalityCount}</span>
+                        <span className="text-xs text-ink-muted">/ {totalMunicipalities}</span>
+                      </div>
+                    </div>
+                    <div className="w-full bg-line h-2">
+                      <div
+                        className="h-2 w-full origin-left bg-terra-600 transition-transform duration-300 motion-reduce:transition-none"
+                        style={{ transform: `scaleX(${totalMunicipalities > 0 ? municipalityCount / totalMunicipalities : 0})` }}
+                      />
                     </div>
                   </div>
-                  <div className="w-full bg-line h-2">
-                    <div
-                      className="h-2 w-full origin-left bg-terra-600 transition-transform duration-300 motion-reduce:transition-none"
-                      style={{ transform: `scaleX(${totalMunicipalities > 0 ? municipalityCount / totalMunicipalities : 0})` }}
-                    />
-                  </div>
-                </div>
+                )}
 
                 {/* Opacity */}
                 <div>
@@ -399,6 +405,7 @@ export default function MobileBottomSheet({
                     <span className="text-xs text-ink-muted">{Math.round(MIN_MAP_OPACITY * 100)}%</span>
                     <input
                       type="range" min={MIN_MAP_OPACITY} max="1" step="0.05" value={opacity}
+                      aria-label={t('opacity.label')}
                       onChange={e => onOpacityChange(parseFloat(e.target.value))}
                       className="flex-1 h-2 bg-line appearance-none cursor-pointer accent-terra-600"
                     />
@@ -412,7 +419,7 @@ export default function MobileBottomSheet({
                     {t('layers.mapLayers')}
                   </label>
                   <div className="space-y-1.5">
-                    {layers.map(layer => (
+                    {listedLayers.map(layer => (
                       <label
                         key={layer.id}
                         className={`flex items-center gap-3 px-3 py-2.5 cursor-pointer transition-colors border ${
@@ -468,7 +475,6 @@ export default function MobileBottomSheet({
         )}
 
         {/* Camadas */}
-        {!ownFilters && (
         <button
           onClick={() => toggleSheet('layers')}
           className={`flex-1 flex flex-col items-center justify-center gap-0.5 transition-colors border-l border-line ${
@@ -478,10 +484,10 @@ export default function MobileBottomSheet({
           <Layers className="w-5 h-5" />
           <span className="text-[10px] font-semibold">
             {t('panels.layers')}
-            {activeLayerCount > 1 && <span className="ml-1 text-dusk-600">({activeLayerCount})</span>}
+            {/* SP and MG open with one layer on, the municipalities. */}
+            {activeLayerCount > (ownFilters ? 0 : 1) && <span className="ml-1 text-dusk-600">({activeLayerCount})</span>}
           </span>
         </button>
-        )}
 
       </div>
     </div>
