@@ -128,7 +128,7 @@ describe('BiomassMonitorBar', () => {
     const onChangeMode = jest.fn();
     const info = { total: { value: 5_400_000, since: -0.022, sinceYear: 2014, share: 0.538, reported: null }, unit: 'hectares', year: 2024, bars: [], span: [2014, 2024], loading: false };
     const time = { info, change: false, onChangeMode } as unknown as BiomassMonitorBarProps['time'];
-    const props = { pick: { crop: 'sugarcane', qty: 'area' as const, year: 2024, source: 'pam' }, years: [2023, 2024] };
+    const props = { pick: { crop: 'sugarcane', qty: 'area' as const, year: 2024, source: 'pam' as const }, years: [2023, 2024] };
     renderBar({ ...props, time });
     fireEvent.click(screen.getByRole('button', { name: 'Biomass Monitor' }));
     expect(screen.getByTestId('monitor-total')).toHaveTextContent('desde 2014');

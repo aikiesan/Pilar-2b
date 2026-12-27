@@ -35,7 +35,7 @@ const setup = (props: Partial<React.ComponentProps<typeof MonitorPanel>> = {}) =
   return { ...view, ...on };
 };
 const sector = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}`) });
-const soy = { crop: 'soybean', qty: 'area' as const, year: 2023, source: 'pam' };
+const soy = { crop: 'soybean', qty: 'area' as const, year: 2023, source: 'pam' as const };
 
 beforeEach(() => mockFeed.mockReturnValue(new Set()));
 
