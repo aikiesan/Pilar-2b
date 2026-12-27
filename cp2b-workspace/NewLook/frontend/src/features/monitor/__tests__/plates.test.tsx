@@ -18,6 +18,8 @@ import crops from '../__fixtures__/crops.json'
 import releases from '../__fixtures__/releases.json'
 
 jest.mock('next-intl', () => jest.requireActual('@/test/mocks/next-intl-real'))
+// As built for production, where Apache sends /api elsewhere and /pilar2b/api here.
+jest.mock('@/lib/basePath', () => ({ withBasePath: (path: string) => `/pilar2b${path}` }))
 jest.mock('../api/queries', () => ({
   useCoverage: () => ({ data: require('../__fixtures__/coverage.json'), isLoading: false, error: null, refetch: jest.fn() }),
   useChecks: () => ({ data: require('../__fixtures__/checks.json'), isLoading: false, error: null, refetch: jest.fn() }),
@@ -41,6 +43,12 @@ describe('SourcesPlate', () => {
     expect(screen.getByText('ainda não executado')).toBeInTheDocument()
     expect(screen.getByText('ainda não publicados')).toBeInTheDocument()
     expect(await axe(container)).toHaveNoViolations()
+  })
+
+  it('gives the API addresses under the path the platform is served from', () => {
+    render(<SourcesPlate release={4} crops={CROPS} current={CURRENT} />)
+    expect(screen.getByText('/pilar2b/api/v1/monitor')).toBeInTheDocument()
+    expect(screen.getByText('/pilar2b/api/v1/ogc')).toBeInTheDocument()
   })
 
   it('keeps the note on a source that is available, beside its years', () => {
