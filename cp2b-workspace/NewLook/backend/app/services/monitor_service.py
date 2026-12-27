@@ -1132,6 +1132,16 @@ def _built_geometry(cur, level: str) -> bool:
     return bool(row and row["ok"])
 
 
+def _release_outlines(cur) -> bool:
+    """True when bbp.municipality_geom exists and the API may read it (see _built_geometry).
+
+    `bbp load` writes it only with --with-geometry.
+    """
+    cur.execute("SELECT has_table_privilege(to_regclass('bbp.municipality_geom'), 'SELECT') AS t")
+    found = cur.fetchone()
+    return bool(found and found["t"])
+
+
 def _built_geometry_sql(level: str, frm: str) -> tuple[str, tuple[str, ...]]:
     """The query on the built outlines, joined to the release's codes and names."""
     geojson = "ST_AsGeoJSON(m.geom, %s, 0)::json AS geometry"
@@ -1164,7 +1174,8 @@ def get_geometry(cur, release: str | None, level: str | None, kind: str | None =
     (GEOJSON_DECIMALS). Either way the units are the release's municipality
     attributes, joined on their codes.
     kind=point (municipality only) gives one point per municipality,
-    ST_PointOnSurface of the unsimplified outline, so it always falls
+    ST_PointOnSurface of bbp's outline (or of the built one in a database
+    loaded without bbp's), so it always falls
     inside the unit (a centroid can fall outside a concave one).
     """
     kind = kind or "outline"
@@ -1177,9 +1188,16 @@ def get_geometry(cur, release: str | None, level: str | None, kind: str | None =
     frm, params = _from(cur, rel, "municipality_attributes")
     join = f"FROM bbp.municipality_geom g JOIN (SELECT * {frm}) a USING (geocode)"
     if kind == "point":
+        g = "g"
+        if not _release_outlines(cur) and _built_geometry(cur, level):
+            g = "m"
+            join = (
+                f"FROM (SELECT * {frm}) a JOIN public.monitor_unit_geometry m "
+                "ON m.level = 'municipality' AND m.code = a.geocode::text"
+            )
         sql = (
             "SELECT a.geocode::text AS code, a.name, a.uf, a.cd_rgint::text AS rgint, "
-            "ST_AsGeoJSON(ST_PointOnSurface(g.geom), %s, 0)::json "
+            f"ST_AsGeoJSON(ST_PointOnSurface({g}.geom), %s, 0)::json "
             f"AS geometry {join} ORDER BY a.geocode"
         )
         props = ("code", "name", "uf", "rgint")
