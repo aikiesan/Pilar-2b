@@ -45,7 +45,7 @@ function renderWindow(props: Partial<SimilarWindowProps>) {
 describe('SimilarWindow', () => {
   it('signed out: asks to sign in, back to this municipality, and offers no toggle', () => {
     renderWindow({ access: 'sign_in', of: RIBEIRAO, within: 'both' })
-    expect(screen.getByText('Entre para usar o Parecidos')).toBeInTheDocument()
+    expect(screen.getByText('Entre para usar Achar parecidos')).toBeInTheDocument()
     const link = screen.getByRole('link', { name: 'Entrar' })
     expect(decodeURIComponent(link.getAttribute('href')!)).toContain(`tool=similar&of=${RIBEIRAO}&within=both`)
     expect(screen.queryByRole('group', { name: 'Onde procurar' })).not.toBeInTheDocument()
@@ -58,7 +58,7 @@ describe('SimilarWindow', () => {
 
   it('idle: says to click a municipality or use the search', () => {
     renderWindow({})
-    expect(screen.getByRole('heading', { name: 'Parecidos' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Achar parecidos' })).toBeInTheDocument()
     expect(screen.getByText(/Clique num município do mapa, ou ache um na busca/)).toBeInTheDocument()
   })
 
@@ -116,7 +116,7 @@ describe('SimilarWindow', () => {
 
   it('closes', () => {
     const { onClose } = renderWindow({})
-    fireEvent.click(screen.getByRole('button', { name: 'Fechar Parecidos' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar Achar parecidos' }))
     expect(onClose).toHaveBeenCalled()
   })
 })

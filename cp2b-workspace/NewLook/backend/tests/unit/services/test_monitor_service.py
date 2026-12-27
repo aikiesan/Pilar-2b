@@ -201,6 +201,26 @@ def test_points_pass_sidra_flags_through():
     assert [p["flag"] for p in svc._points(rows, "v", set(), True)] == [None, None, None]
 
 
+def test_points_keep_a_missing_value_with_its_flag():
+    rows = [
+        {"year": 2019, "v": None, "f": "suppressed"},
+        {"year": 2020, "v": None, "f": "not_applicable"},
+        {"year": 2021, "v": None, "f": "not_available"},
+        # No reason to pass on: these years stay out, as before.
+        {"year": 2022, "v": None, "f": "no_record"},
+        {"year": 2023, "v": None, "f": None},
+        {"year": 2024, "v": None, "f": "ok"},
+    ]
+    pts = svc._points(rows, "v", set(), True, "f")
+    assert [(p["year"], p["value"], p["flag"]) for p in pts] == [
+        (2019, None, "suppressed"),
+        (2020, None, "not_applicable"),
+        (2021, None, "not_available"),
+    ]
+    # MapBiomas has no flag column: a year it does not have is not a point.
+    assert svc._points(rows, "v", set(), False) == []
+
+
 def test_timeseries_reads_the_flags(monkeypatch):
     monkeypatch.setattr(svc, "resolve_release", lambda cur, r: REL)
     monkeypatch.setattr(svc, "_check_area", lambda cur, rel, level, code: code)

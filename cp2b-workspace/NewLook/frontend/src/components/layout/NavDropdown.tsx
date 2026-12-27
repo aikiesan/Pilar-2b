@@ -84,15 +84,15 @@ export default function NavDropdown({ label, intro, items, open, onOpenChange, t
             focusFirstPage()
           }
         }}
-        className={`${triggerClassName} relative flex h-16 items-center gap-1 px-3 text-sm font-medium whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset ${
+        className={`${triggerClassName} flex h-header items-center gap-1 px-3 text-sm whitespace-nowrap transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset ${
           onDark ? 'focus-visible:ring-white' : 'focus-visible:ring-terra-600 dark:focus-visible:ring-terra-400'
         } ${
           onDark
             ? anyActive || open ? 'text-white' : 'text-white/85 hover:text-white'
             : anyActive || open
               ? 'text-terra-600 dark:text-terra-400'
-              : 'text-ink-muted hover:text-ink'
-        } ${anyActive || open ? 'after:absolute after:bottom-0 after:left-3 after:right-3 after:h-0.5 after:bg-current' : ''}`}
+              : 'text-ink hover:text-terra-600 dark:hover:text-terra-400'
+        } ${anyActive ? 'font-semibold' : ''}`}
       >
         {label}
         <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
@@ -101,7 +101,7 @@ export default function NavDropdown({ label, intro, items, open, onOpenChange, t
       <div
         id={panelId}
         hidden={!open}
-        className="absolute inset-x-0 top-full z-50 max-h-[calc(100dvh-4rem)] overflow-y-auto border-y border-line bg-paper-raised shadow-xl"
+        className="absolute inset-x-0 top-full z-50 max-h-[calc(100dvh-var(--header-height))] overflow-y-auto border-y border-line bg-paper-raised shadow-xl"
       >
         <div className="mx-auto grid max-w-7xl grid-cols-[17rem_1fr] gap-10 px-8 py-8">
           <div className="border-r border-line pr-10">

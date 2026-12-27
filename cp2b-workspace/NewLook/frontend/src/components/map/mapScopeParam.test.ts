@@ -25,6 +25,12 @@ describe('parseScopeParam', () => {
       expect(scopeOf('scope=31', false)).toBe('31');
       expect(scopeOf('scope=MG', false)).toBe('31');
     });
+
+    it('sends the other places to São Paulo: without the Monitor they have nothing to show', () => {
+      expect(scopeOf('scope=pr', false)).toBe('35');
+      expect(scopeOf('scope=nordeste', false)).toBe('35');
+      expect(scopeOf('m=4113700', false)).toBe('35');
+    });
   });
 
   describe('with the Brazil scope switched on', () => {
@@ -36,8 +42,18 @@ describe('parseScopeParam', () => {
       expect(scopeOf('crop=soybean&qty=area&year=2024', true)).toBe('35');
     });
 
-    it('opens Brazil for a link to a unit outside SP and MG, which only Brazil can show', () => {
-      expect(scopeOf('crop=soybean&qty=area&source=pam&year=2024&area=5102504', true)).toBe(SCOPE_BRAZIL);
+    // Every state is a place of its own since 2026-12-23 (Lucas approved the place search):
+    // these links opened Brazil before, because only Brazil could show the unit.
+    it('opens the state of a unit outside SP and MG', () => {
+      expect(scopeOf('crop=soybean&qty=area&source=pam&year=2024&area=5102504', true)).toBe('51');
+      expect(scopeOf('m=4113700', true)).toBe('41');
+      expect(scopeOf('crop=soybean&level=uf&area=MT', true)).toBe('51');
+    });
+
+    it('keeps in Brazil what only Brazil draws: an intermediate region, or SP and MG as one state among 27', () => {
+      expect(scopeOf('crop=soybean&level=rgint&area=5101', true)).toBe(SCOPE_BRAZIL);
+      expect(scopeOf('crop=soybean&level=uf&area=SP', true)).toBe(SCOPE_BRAZIL);
+      expect(scopeOf('area=9999999', true)).toBe(SCOPE_BRAZIL);
     });
 
     it('opens Brazil for br and brasil, in any case', () => {
@@ -74,13 +90,27 @@ describe('parseScopeParam', () => {
     });
 
     it('does not take a municipality outside SP and MG for a CP2B link', () => {
-      expect(scopeOf('m=5102504', true)).toBe(SCOPE_BRAZIL);
+      expect(scopeOf('m=5102504', true)).toBe('51');
     });
 
-    it('falls back to São Paulo for the old national link and other states', () => {
+    it('falls back to São Paulo for the old national link and for a place that does not exist', () => {
       expect(scopeOf('scope=brazil', true)).toBe('35');
-      expect(scopeOf('scope=rj', true)).toBe('35');
-      expect(scopeOf('scope=33', true)).toBe('35');
+      expect(scopeOf('scope=xx', true)).toBe('35');
+      expect(scopeOf('scope=99', true)).toBe('35');
+    });
+
+    // Other states fell back to São Paulo while they had no view of their own.
+    it('opens every state by its two letters or its code', () => {
+      expect(scopeOf('scope=pr', true)).toBe('41');
+      expect(scopeOf('scope=RJ', true)).toBe('33');
+      expect(scopeOf('scope=33', true)).toBe('33');
+    });
+
+    it('opens the five regions by name, apart from the states whose letters look alike', () => {
+      for (const region of ['norte', 'nordeste', 'centro-oeste', 'sudeste', 'sul']) expect(scopeOf(`scope=${region}`, true)).toBe(region);
+      expect(scopeOf('scope=se', true)).toBe('28');
+      expect(scopeOf('scope=pa', true)).toBe('15');
+      expect(scopeOf('scope=Sul', true)).toBe('sul');
     });
   });
 });
@@ -97,5 +127,7 @@ describe('scopeParamValue', () => {
     expect(scopeParamValue(SCOPE_BRAZIL)).toBe('br');
     expect(scopeParamValue('35')).toBe('sp');
     expect(scopeParamValue('31')).toBe('mg');
+    expect(scopeParamValue('41')).toBe('pr');
+    expect(scopeParamValue('centro-oeste')).toBe('centro-oeste');
   });
 });

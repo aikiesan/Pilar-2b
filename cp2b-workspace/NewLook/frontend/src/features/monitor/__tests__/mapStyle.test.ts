@@ -11,6 +11,19 @@ const map = (unit: '1' | 'ha', values: Record<string, number | null>) =>
 const none = new Set<never>()
 const fill = { thin: 0.3, display: 'fill' as const, hidden: none }
 
+describe('polygonStyle opacity', () => {
+  const at = (code: string, over = {}) => polygonStyle(map('ha', { a: 35, z: 0, n: null }), code, { ...fill, fillFor: () => '#112233', ...over })
+
+  it('lets the basemap through as much as the host asks, and more where there is no value', () => {
+    expect(at('a', { opacity: 0.5 }).fillOpacity).toBe(0.5)
+    for (const code of ['z', 'n', 'unknown']) expect(at(code, { opacity: 0.5 }).fillOpacity).toBeCloseTo(0.3)
+  })
+
+  it('is solid when the host says nothing, as on the Monitor page', () => {
+    for (const code of ['a', 'z', 'n']) expect(at(code).fillOpacity).toBe(1)
+  })
+})
+
 describe('polygonStyle edges', () => {
   it('gives a coloured unit a translucent grey edge', () => {
     expect(UNIT_EDGE).toEqual({ color: DRAWN_EDGE, opacity: 0.45 })

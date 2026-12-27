@@ -55,7 +55,7 @@ function renderWindow(props: Partial<LandAroundWindowProps>) {
 describe('LandAroundWindow', () => {
   it('signed out: asks to sign in, back to this point, and offers no radius', () => {
     renderWindow({ status: 'signed_out', point })
-    expect(screen.getByText('Entre para usar o Uso do solo no entorno')).toBeInTheDocument()
+    expect(screen.getByText('Entre para usar o Solo em volta')).toBeInTheDocument()
     const link = screen.getByRole('link', { name: 'Entrar' })
     expect(link.getAttribute('href')).toBe(
       `/login?next=${encodeURIComponent('/map?tool=land&lat=-21.1800&lng=-47.8100&radius=20')}`,
@@ -66,7 +66,7 @@ describe('LandAroundWindow', () => {
   it('idle: says to click the map, at the chosen radius', () => {
     renderWindow({ status: 'idle', radius: 50 })
     expect(screen.getByText('Clique num ponto do mapa para ver como é usada a terra num raio de 50 km.')).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Uso do solo no entorno' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Solo em volta' })).toBeInTheDocument()
   })
 
   it('loading: says so in a live region', () => {
@@ -118,7 +118,7 @@ describe('LandAroundWindow', () => {
     expect(screen.getByRole('button', { name: '20 km', pressed: true })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '50 km' }))
     expect(onRadiusChange).toHaveBeenCalledWith(50)
-    fireEvent.click(screen.getByRole('button', { name: 'Fechar Uso do solo no entorno' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar Solo em volta' }))
     expect(onClose).toHaveBeenCalled()
   })
 })
@@ -153,7 +153,7 @@ describe('LandAround (with its request)', () => {
 
   it('asks nothing of the server for a signed-out visitor', () => {
     render(<LandAround {...props} point={point} access="sign_in" />)
-    expect(screen.getByText('Entre para usar o Uso do solo no entorno')).toBeInTheDocument()
+    expect(screen.getByText('Entre para usar o Solo em volta')).toBeInTheDocument()
     expect(mockAnalyze).not.toHaveBeenCalled()
   })
 
@@ -168,7 +168,7 @@ describe('LandAround (with its request)', () => {
   it('waits, without asking to sign in, while the session is being read', () => {
     render(<LandAround {...props} point={point} access="loading" />)
     expect(screen.getByRole('status')).toHaveTextContent('Medindo a terra em volta deste ponto')
-    expect(screen.queryByText('Entre para usar o Uso do solo no entorno')).not.toBeInTheDocument()
+    expect(screen.queryByText('Entre para usar o Solo em volta')).not.toBeInTheDocument()
     expect(mockAnalyze).not.toHaveBeenCalled()
   })
 })

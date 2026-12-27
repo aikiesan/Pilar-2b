@@ -3,18 +3,21 @@
  * release id, resolved from /releases first, so a new current release is a new
  * key and nothing from an old release is ever shown under a new label.
  */
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query'
+import { placeParams } from '@/data/brazilStates'
 import { fetchMonitor, MonitorApiError, type Params, type Route } from './client'
 import type {
   ChecksResponse,
   CoverageResponse,
   CropsResponse,
   FeedstockMapResponse,
+  FeedstockSeriesResponse,
   GeometryResponse,
   MapLevel,
   MapResponse,
   MapSource,
   Metric,
+  PlaceCropsResponse,
   PointGeometryResponse,
   ReleasesResponse,
   TimeseriesResponse,
@@ -116,6 +119,9 @@ export interface MapRequest {
   source: MapSource
   year: number
   level: MapLevel
+  /** One state's or one region's values, with classes of its own; municipality level only. */
+  uf?: string
+  region?: string
 }
 
 export function useMapValues(release: number | null, request: MapRequest | null) {
@@ -125,15 +131,23 @@ export function useMapValues(release: number | null, request: MapRequest | null)
     queryFn: ({ signal }) =>
       fetchMonitor<MapResponse>('map', { ...request, release: release ?? undefined }, { signal, currentReleaseId: current.id }),
     enabled: release !== null && request !== null && current.ready,
-    // The previous answer stays on screen while the next loads, but only for the same release and level:
-    // another release's values never show under the new label, and a uf map never colours municipalities.
+    // The previous answer stays on screen while the next loads only when nothing but the year changed: another
+    // crop's, quantity's, source's or release's values never show under the new label, a uf map never colours
+    // municipalities, and one place's classes never colour another.
     placeholderData: (prev, prevQuery) =>
-      prev !== undefined && prevQuery?.queryKey[2] === release && prev.level === request?.level
+      prev !== undefined &&
+      request !== null &&
+      prevQuery?.queryKey[2] === release &&
+      (['crop', 'metric', 'source', 'level', 'uf', 'region'] as const).every((key) => prev[key] === request[key])
         ? keepPreviousData(prev)
         : undefined,
     ...stable,
   })
 }
+
+/** What a state or a region grows, over which years, and on how much land. `undefined` (Brazil) asks nothing. */
+export const usePlaceCrops = (release: number | null, place: string | undefined) =>
+  useReleaseQuery<PlaceCropsResponse>('place-crops', release, placeParams(place), place !== undefined)
 
 export function useTimeseries(
   release: number | null,
@@ -148,8 +162,8 @@ export interface AreasResponse {
   areas: { level: string; code: string; name: string | null; uf?: string; cd_uf?: string; rgint?: string }[]
 }
 
-/** Names of one level's areas (the panel names a municipality's intermediate region). */
-export const useAreas = (release: number | null, level: 'brazil' | 'uf' | 'rgint') =>
+/** Names of one level's areas (a municipality's intermediate region; the place search's municipalities). */
+export const useAreas = (release: number | null, level: MapLevel | 'brazil') =>
   useReleaseQuery<AreasResponse>('areas', release, { level })
 
 /** The API caches a feedstock answer for 15 min; the page keeps it as long. */
@@ -159,14 +173,44 @@ export const FEEDSTOCK_STALE_MS = 15 * 60 * 1000
  * One feedstock variable (PR #84). `year` omitted asks for the last non-preliminary year; the answer
  * carries every year the variable has. `null` asks nothing.
  */
-export function useFeedstockMap(request: { variable: string; year?: number | null } | null) {
+export interface FeedstockRequest {
+  variable: string
+  year?: number | null
+  /** One state's or one region's values, with classes of its own. */
+  uf?: string
+  region?: string
+}
+
+const feedstockQuery = (request: FeedstockRequest | null) => ({
+  queryKey: monitorKeys.route('feedstock-map', null, { variable: request?.variable, year: request?.year ?? undefined, uf: request?.uf, region: request?.region }),
+  queryFn: ({ signal }: { signal: AbortSignal }) =>
+    fetchMonitor<FeedstockMapResponse>('feedstock-map', { variable: request?.variable, year: request?.year, uf: request?.uf, region: request?.region }, { signal }),
+  ...stable,
+  staleTime: FEEDSTOCK_STALE_MS,
+})
+
+export function useFeedstockMap(request: FeedstockRequest | null) {
   return useQuery({
-    queryKey: monitorKeys.route('feedstock-map', null, { variable: request?.variable, year: request?.year ?? undefined }),
-    queryFn: ({ signal }) =>
-      fetchMonitor<FeedstockMapResponse>('feedstock-map', { variable: request?.variable, year: request?.year }, { signal }),
+    ...feedstockQuery(request),
+    enabled: request !== null,
+    placeholderData: (prev: FeedstockMapResponse | undefined) =>
+      prev !== undefined && prev.variable === request?.variable && prev.uf === request?.uf && prev.region === request?.region ? keepPreviousData(prev) : undefined,
+  })
+}
+
+/** One feedstock variable over its years, for a municipality, a state, a region or Brazil. `null` asks nothing. */
+export function useFeedstockSeries(request: { variable: string; level: FeedstockSeriesResponse['level']; code: string } | null) {
+  return useQuery({
+    queryKey: monitorKeys.route('feedstock-timeseries', null, { ...(request ?? {}) }),
+    queryFn: ({ signal }) => fetchMonitor<FeedstockSeriesResponse>('feedstock-timeseries', { ...request }, { signal }),
+    enabled: request !== null,
     ...stable,
     staleTime: FEEDSTOCK_STALE_MS,
-    enabled: request !== null,
-    placeholderData: (prev) => (prev !== undefined && prev.variable === request?.variable ? keepPreviousData(prev) : undefined),
   })
+}
+
+/** Which of these variables the place has no positive value for, once answered. The same requests the map paints with. */
+export function useEmptyFeedstocks(variables: readonly string[], place?: string): ReadonlySet<string> {
+  const answers = useQueries({ queries: variables.map((variable) => feedstockQuery({ variable, ...placeParams(place) })) })
+  return new Set(variables.filter((_, i) => answers[i].data?.counts.with_value === 0))
 }

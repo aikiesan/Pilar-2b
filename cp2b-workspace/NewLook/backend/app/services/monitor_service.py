@@ -27,6 +27,8 @@ import statistics
 import unicodedata
 from typing import Any, Iterable
 
+from app.services.regions import region_ufs
+
 CROPS = (
     "soybean",
     "sugarcane",
@@ -542,6 +544,8 @@ def _year(value: str | None, name: str) -> int | None:
 
 # SIDRA flags the contract passes through; anything else bbp writes is null.
 SIDRA_FLAGS = frozenset({"ok", "zero", "not_available", "not_applicable", "suppressed"})
+# The ones that say why there is no value.
+MISSING_FLAGS = SIDRA_FLAGS - {"ok", "zero"}
 # Read with to_jsonb(t): releases loaded before bbp kept the flags lack them.
 _FLAG_SQL = (
     "to_jsonb(t) ->> 'dec_flag' AS dec_flag, to_jsonb(t) ->> 'harv_flag' AS harv_flag, "
@@ -561,10 +565,12 @@ def _points(
     use_prelim: bool,
     flag_col: str | None = None,
 ) -> list[dict]:
+    """One point per year with a value, or with SIDRA's reason for having none (value null)."""
     pts = []
     for r in rows:
         v = r[col]
-        if v is None:
+        flag = _flag(r, flag_col)
+        if v is None and flag not in MISSING_FLAGS:
             continue
         pts.append(
             {
@@ -573,7 +579,7 @@ def _points(
                 "min": None,
                 "max": None,
                 "preliminary": use_prelim and int(r["year"]) in prelim,
-                "flag": _flag(r, flag_col),
+                "flag": flag,
             }
         )
     return pts
@@ -619,6 +625,71 @@ def _bbu_rows(
     sql += extra[0] + " ORDER BY year, unit"
     cur.execute(sql, params + list(extra[1]))
     return cur.fetchall()
+
+
+def _region_rows(
+    cur, rel: dict, ufs: list[str], crop: str, metric: str, source: str, extra: tuple[str, list]
+) -> list[dict]:
+    """A region's yearly totals: the sum of its states' rows of `biomass_by_unit`.
+
+    A year in which no state has a value has no row. The states' ranges are not
+    added up: bbp gives no range for a region.
+    """
+    frm, params = _from(cur, rel, "biomass_by_unit")
+    cur.execute(
+        "SELECT year, sum(value_ref) AS value_ref, NULL::float8 AS value_min, "
+        "NULL::float8 AS value_max, min(rule) AS rule, 'sum_of_municipal' AS aggregation, "
+        f"min(residue_basis) AS residue_basis {frm} AND scale = %s AND unit = ANY(%s) "
+        f"AND crop = %s AND {_BBU_METRIC_SQL[metric]} AND {_BBU_SOURCE_SQL[source]}"
+        f"{extra[0]} GROUP BY year HAVING count(value_ref) > 0 ORDER BY year",
+        params + [_BBU_SCALE["uf"], ufs, crop] + list(extra[1]),
+    )
+    return cur.fetchall()
+
+
+def get_place_crops(cur, release: str | None, ufs: list[str]) -> dict:
+    """What a state or a region grows: each crop's years with a value there, of either source
+    and of each one apart, and its declared area in the last final year.
+    A crop it never had is `null`, never 0.
+    """
+    rel = resolve_release(cur, release)
+    if not _published(cur, rel, "biomass_by_unit"):
+        raise _not_in_release("the crops of a place")
+    prelim = set(_preliminary_years(cur, rel))
+    final = [y for y in range(rel["year_start"], rel["year_end"] + 1) if y not in prelim]
+    year = final[-1] if final else rel["year_end"]
+    frm, params = _from(cur, rel, "biomass_by_unit")
+    by_source = " ".join(
+        f"min(year) FILTER (WHERE {sql})::int AS {source}_first, "
+        f"max(year) FILTER (WHERE {sql})::int AS {source}_last,"
+        for source, sql in _BBU_SOURCE_SQL.items()
+    )
+    cur.execute(
+        f"SELECT crop, min(year)::int AS first, max(year)::int AS last, {by_source} "
+        "sum(value_ref) FILTER (WHERE source = 'pam' AND year = %s) AS area_ha "
+        f"{frm} AND scale = %s AND unit = ANY(%s) AND {_BBU_METRIC_SQL['area']} "
+        "AND value_ref > 0 GROUP BY crop",
+        [year] + params + [_BBU_SCALE["uf"], ufs],
+    )
+    found = {r["crop"]: r for r in cur.fetchall()}
+
+    def span(row: dict | None, prefix: str = "") -> list[int] | None:
+        first = row and row[f"{prefix}first"]
+        return [first, row[f"{prefix}last"]] if row and first is not None else None
+
+    return {
+        **envelope(rel),
+        "year": year,
+        "crops": [
+            {
+                "code": crop,
+                "years": span(found.get(crop)),
+                "sources": {s: span(found.get(crop), f"{s}_") for s in ("pam", "mapbiomas")},
+                "area_ha": found[crop]["area_ha"] if crop in found else None,
+            }
+            for crop in CROPS
+        ],
+    }
 
 
 def _bbu_any(cur, rel: dict, crop: str, metric: str) -> dict | None:
@@ -685,20 +756,28 @@ def get_timeseries(
         raise MonitorError(400, "bad_param", "crop is required")
     if crop not in CROPS:
         raise MonitorError(404, "unknown_crop", f"no crop {crop}")
-    level = _validate_level(level)
+    ufs: list[str] | None = None
+    if level == "region":
+        # A region has no rows of its own: its totals are the sum of its states'.
+        ufs = region_ufs(code)
+        if ufs is None:
+            raise MonitorError(404, "unknown_area", f"no region with code {code}")
+    else:
+        level = _validate_level(level)
     if metric not in METRICS:
         raise MonitorError(400, "bad_param", f"metric must be one of {', '.join(METRICS)}")
     y0, y1 = _year(year_from, "year_from"), _year(year_to, "year_to")
     if y0 is not None and y1 is not None and y0 > y1:
         raise MonitorError(400, "bad_param", "year_from is after year_to")
-    code = _check_area(cur, rel, level, code)
+    if ufs is None:
+        code = _check_area(cur, rel, level, code)
 
     bbu = _published(cur, rel, "biomass_by_unit")
     if not bbu:
         if metric == "residue":
             raise _not_in_release("residue")
-        if level == "brazil":
-            raise _not_in_release("Brazil totals")
+        if level in ("brazil", "region"):
+            raise _not_in_release("Brazil totals" if level == "brazil" else "region totals")
         if metric == "production" and level != "municipality":
             raise _not_in_release(f"production at {level} level")
 
@@ -730,9 +809,11 @@ def get_timeseries(
     aggregation = "none" if level == "municipality" else "sum_of_municipal"
 
     def bbu_series(source: str, rule: str, label_key: str) -> dict:
-        rows = _bbu_rows(
-            cur, rel, level, crop, metric, source, code=code, extra=(yr_sql, yr_params)
-        )
+        extra = (yr_sql, yr_params)
+        if ufs is not None:
+            rows = _region_rows(cur, rel, ufs, crop, metric, source, extra)
+        else:
+            rows = _bbu_rows(cur, rel, level, crop, metric, source, code=code, extra=extra)
         return _bbu_series(rows, source, rule, label_key, prelim, aggregation, metric == "residue")
 
     if metric == "residue":
@@ -802,7 +883,7 @@ def get_timeseries(
                 "points": [],
                 "unavailable": "not_in_release",
             }
-    elif bbu:  # area or production at uf, rgint or brazil
+    elif bbu:  # area or production at uf, region, rgint or brazil
         obs_rule = "mapbiomas_zonal_sum" if metric == "area" else "obs_area_x_dec_yield"
         obs_label = "observed" if metric == "area" else "obs_area_x_yield"
         obs = bbu_series("mapbiomas", obs_rule, obs_label)
@@ -833,8 +914,8 @@ def get_timeseries(
         obs["unavailable"] = "no_class"
     out["series"] = [obs, dec]
 
-    # bbp computes no ratio for Brazil as a whole, so it stays null there.
-    if metric == "area" and level != "brazil":
+    # bbp computes no ratio for Brazil as a whole or a region, so it stays null there.
+    if metric == "area" and level not in ("brazil", "region"):
         ufrm, uparams = _from(cur, rel, "unit_ratios")
         cur.execute(
             f"SELECT year, ratio {ufrm} AND scale = %s AND unit = %s AND crop = %s"
@@ -1051,6 +1132,16 @@ def _built_geometry(cur, level: str) -> bool:
     return bool(row and row["ok"])
 
 
+def _release_outlines(cur) -> bool:
+    """True when bbp.municipality_geom exists and the API may read it (see _built_geometry).
+
+    `bbp load` writes it only with --with-geometry.
+    """
+    cur.execute("SELECT has_table_privilege(to_regclass('bbp.municipality_geom'), 'SELECT') AS t")
+    found = cur.fetchone()
+    return bool(found and found["t"])
+
+
 def _built_geometry_sql(level: str, frm: str) -> tuple[str, tuple[str, ...]]:
     """The query on the built outlines, joined to the release's codes and names."""
     geojson = "ST_AsGeoJSON(m.geom, %s, 0)::json AS geometry"
@@ -1083,7 +1174,8 @@ def get_geometry(cur, release: str | None, level: str | None, kind: str | None =
     (GEOJSON_DECIMALS). Either way the units are the release's municipality
     attributes, joined on their codes.
     kind=point (municipality only) gives one point per municipality,
-    ST_PointOnSurface of the unsimplified outline, so it always falls
+    ST_PointOnSurface of bbp's outline (or of the built one in a database
+    loaded without bbp's), so it always falls
     inside the unit (a centroid can fall outside a concave one).
     """
     kind = kind or "outline"
@@ -1096,9 +1188,16 @@ def get_geometry(cur, release: str | None, level: str | None, kind: str | None =
     frm, params = _from(cur, rel, "municipality_attributes")
     join = f"FROM bbp.municipality_geom g JOIN (SELECT * {frm}) a USING (geocode)"
     if kind == "point":
+        g = "g"
+        if not _release_outlines(cur) and _built_geometry(cur, level):
+            g = "m"
+            join = (
+                f"FROM (SELECT * {frm}) a JOIN public.monitor_unit_geometry m "
+                "ON m.level = 'municipality' AND m.code = a.geocode::text"
+            )
         sql = (
             "SELECT a.geocode::text AS code, a.name, a.uf, a.cd_rgint::text AS rgint, "
-            "ST_AsGeoJSON(ST_PointOnSurface(g.geom), %s, 0)::json "
+            f"ST_AsGeoJSON(ST_PointOnSurface({g}.geom), %s, 0)::json "
             f"AS geometry {join} ORDER BY a.geocode"
         )
         props = ("code", "name", "uf", "rgint")

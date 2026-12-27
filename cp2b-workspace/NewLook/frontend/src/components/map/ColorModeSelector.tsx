@@ -96,15 +96,15 @@ export default function ColorModeSelector({
   const sizing =
     variant === 'mobile'
       ? 'flex min-h-11 w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-semibold'
-      : 'w-full py-1 px-2.5 rounded-md text-[11px] font-semibold text-left flex items-center justify-between';
+      : 'w-full min-h-9 py-1 px-2.5 rounded-md text-[0.8125rem] font-semibold text-left flex items-center justify-between';
 
   return (
     <div className={className}>
       <p
         className={
           variant === 'mobile'
-            ? 'mb-1.5 text-xs font-semibold uppercase tracking-wide text-ink-muted'
-            : 'mb-1 text-[10px] font-semibold uppercase tracking-wide text-ink-muted'
+            ? 'mb-1.5 text-xs font-semibold text-ink-muted'
+            : 'mb-1 text-[0.8125rem] font-semibold text-ink-muted'
         }
       >
         {label}
@@ -131,7 +131,7 @@ export default function ColorModeSelector({
                 {opt.label}
                 {opt.beta && (
                   <span
-                    className={`rounded px-1 py-0.5 text-[9px] font-bold uppercase tracking-wide ${
+                    className={`rounded px-1 py-0.5 text-xs font-bold ${
                       active ? 'bg-paper-raised/20 text-white' : 'bg-amber-100 text-amber-800'
                     }`}
                   >

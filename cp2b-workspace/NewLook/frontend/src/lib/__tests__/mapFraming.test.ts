@@ -27,6 +27,12 @@ describe('toolWindowPadding', () => {
     expect(toolWindowPadding(desktop, { windowWidth: 380 }).paddingBottomRight[0]).toBe(380 + 12 + 24)
   })
 
+  it('leaves a usable strip when the docked panel makes the map narrower than its window', () => {
+    // 1024 px screen with the panel open: a 600 px map.
+    const { paddingTopLeft, paddingBottomRight } = toolWindowPadding({ x: 420, y: 700 }, { landscape: true })
+    expect(420 - paddingTopLeft[0] - paddingBottomRight[0]).toBeGreaterThanOrEqual(120)
+  })
+
   it('falls back to the one-line row when the row has not been measured', () => {
     expect(toolWindowPadding(desktop).paddingTopLeft[1]).toBe(DEFAULT_TOP_CLEAR + 12)
   })

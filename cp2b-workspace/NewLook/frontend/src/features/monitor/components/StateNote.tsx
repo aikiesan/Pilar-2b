@@ -62,7 +62,7 @@ export default function StateNote({
   }
   const kind = errorKind(error)
   return (
-    <div role='status' className='border-l-[3px] border-ink bg-paper-sunken px-3 py-2 text-sm text-ink'>
+    <div role='status' className='rounded-lg bg-paper-sunken px-3 py-2 text-sm text-ink'>
       <strong className='flex items-center gap-2'>
         <Pictogram kind={PICTOGRAM[kind]} />
         {t(`${kind}_title`)}

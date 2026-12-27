@@ -17,6 +17,7 @@ from app.core.monitor_db import monitor_connection
 from app.core.response_cache import cached_json_response
 from app.services import monitor_service as svc
 from app.services.monitor_service import MonitorError
+from app.services.monitor_state import place_filter, region_ufs
 
 CACHE_TTL = 900
 RELEASES_TTL = 60
@@ -137,6 +138,28 @@ def timeseries(
     )
 
 
+@router.get("/place-crops")
+def place_crops(
+    request: Request,
+    uf: Optional[str] = None,
+    region: Optional[str] = None,
+    release: Optional[str] = None,
+):
+    asked = place_filter(uf, region)
+    if isinstance(asked, str) or not asked[0]:
+        why = asked if isinstance(asked, str) else "give uf or region"
+        return _error(MonitorError(400, "bad_param", why))
+    place = asked[0]
+    ufs = [place["uf"]] if "uf" in place else region_ufs(place["region"])
+    return _serve(
+        request,
+        "place-crops",
+        release,
+        place,
+        lambda cur: svc.get_place_crops(cur, release, ufs),
+    )
+
+
 @router.get("/coverage")
 def coverage(request: Request, release: Optional[str] = None):
     return _serve(
@@ -178,12 +201,34 @@ def map_values(
     source: Optional[str] = None,
     year: Optional[str] = None,
     level: Optional[str] = None,
+    uf: Optional[str] = None,
+    region: Optional[str] = None,
     release: Optional[str] = None,
 ):
+    asked = place_filter(uf, region)
+    if isinstance(asked, str):
+        return _error(MonitorError(400, "bad_param", asked))
+    place, narrow = asked
+    if place and level not in (None, "", "municipality"):
+        return _error(
+            MonitorError(400, "bad_param", "uf and region are for level=municipality only")
+        )
+
+    def build(cur):
+        return narrow(svc.get_map(cur, release, crop, metric, source, year, level))
+
+    # The place joins the cache key only when it is given.
     return _serve(
         request,
         "map",
         release,
-        {"crop": crop, "metric": metric, "source": source, "year": year, "level": level},
-        lambda cur: svc.get_map(cur, release, crop, metric, source, year, level),
+        {
+            "crop": crop,
+            "metric": metric,
+            "source": source,
+            "year": year,
+            "level": level,
+            **place,
+        },
+        build,
     )

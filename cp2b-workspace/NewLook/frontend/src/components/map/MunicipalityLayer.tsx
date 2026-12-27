@@ -24,6 +24,7 @@ import { createRoot } from 'react-dom/client';
 import type { MapValue } from '@/lib/mapValues';
 import { getMetricSpec, getMetricColor } from '@/lib/mapMetrics';
 import { isSaoPaulo, BETA_STYLE } from '@/lib/mapScope';
+import { DEFAULT_MAP_OPACITY, noDataOpacity } from '@/lib/mapOpacity';
 import { useCvdPalette } from '@/hooks/useCvdPalette';
 import { useMapPalette } from '@/hooks/useMapPalette';
 import { useFormat } from '@/hooks/useFormat';
@@ -79,17 +80,19 @@ interface MunicipalityLayerProps {
 // municipality", so a data gap can never be misread as a low value — the whole
 // reason the API stopped coercing null to 0 (migration 025). The legend labels it.
 export const NO_DATA_FILL = '#cbd5e1';
-const NO_DATA_STYLE = {
+const noDataStyle = (opacity: number) => ({
   fillColor: NO_DATA_FILL,
   weight: 0.5,
   opacity: 0.5,
   color: '#94a3b8',
-  fillOpacity: 0.55,
-} as const;
+  fillOpacity: noDataOpacity(opacity),
+});
+/** The edge between municipalities: thin and see-through, so the outlines do not darken the map. */
+const EDGE = { weight: 0.65, opacity: 0.45, color: '#4b5563' } as const;
 
 export default function MunicipalityLayer({
   data,
-  opacity = 0.7,
+  opacity = DEFAULT_MAP_OPACITY,
   biomassType = 'total',
   selectedResidues = [],
   displayMetric = 'biomass_tons',
@@ -175,8 +178,8 @@ export default function MunicipalityLayer({
     if (fillOverride) {
       const fill = overrideFill(feature.properties as MunicipalityProperties);
       if (fill === undefined) return { ...BETA_STYLE };
-      if (fill === null) return { ...NO_DATA_STYLE };
-      return { fillColor: fill, weight: 0.65, opacity: 0.75, color: '#4b5563', fillOpacity: opacity };
+      if (fill === null) return noDataStyle(opacity);
+      return { ...EDGE, fillColor: fill, fillOpacity: opacity };
     }
 
     // Scope check precedes every colour mode — including cluster and C/N. The
@@ -191,7 +194,7 @@ export default function MunicipalityLayer({
     // no_data is rendered as a distinct grey, never as a ramp value. This is where
     // the backend's null/coverage distinction becomes visible on the map.
     if (value === null || coverage === 'no_data') {
-      return { ...NO_DATA_STYLE };
+      return noDataStyle(opacity);
     }
 
     // SP and MG share the same quantitative ramp, so equal concentrations mean
@@ -199,9 +202,7 @@ export default function MunicipalityLayer({
     // outline to mark the pilot; its beta notice, legend and scope tag do that.
     return {
       fillColor: getMetricColor(value, metricSpec, daltonic, cvdPalette, scaleBreaks, mapPalette),
-      weight: 0.65,
-      opacity: 0.75,
-      color: '#4b5563',
+      ...EDGE,
       fillOpacity: opacity,
     };
     // getMapValue is recreated per render but only depends on the deps listed here,
@@ -312,7 +313,7 @@ export default function MunicipalityLayer({
             !(fillOverrideRef.current && overrideFill(feature.properties as MunicipalityProperties) === undefined);
           target.setStyle(
             foreground
-              ? { weight: 2, color: '#000000', fillOpacity: Math.min(opacityRef.current + 0.2, 1) }
+              ? { weight: 2, opacity: 0.8, color: '#000000', fillOpacity: opacityRef.current && Math.min(opacityRef.current + 0.2, 1) }
               : { weight: 1.2, color: '#475569', fillOpacity: 0.3 }
           );
           if (foreground) target.bringToFront();
@@ -332,8 +333,8 @@ export default function MunicipalityLayer({
               fill === undefined
                 ? BETA_STYLE
                 : fill === null
-                  ? NO_DATA_STYLE
-                  : { weight: 0.65, color: '#4b5563', fillOpacity: opacityRef.current, fillColor: fill }
+                  ? noDataStyle(opacityRef.current)
+                  : { ...EDGE, fillOpacity: opacityRef.current, fillColor: fill }
             );
             hoverRef.current?.(null);
             return;
@@ -345,14 +346,13 @@ export default function MunicipalityLayer({
           }
           const { value, coverage } = getMapValue(feature.properties as MunicipalityProperties);
           if (value === null || coverage === 'no_data') {
-            target.setStyle(NO_DATA_STYLE);
+            target.setStyle(noDataStyle(opacityRef.current));
             hoverRef.current?.(null);
             return;
           }
           const resetColor = getMetricColor(getMapValue(feature.properties as MunicipalityProperties).value ?? 0, metricSpec, daltonic, cvdPalette, scaleBreaks, mapPalette);
           target.setStyle({
-            weight: 1,
-            color: '#666666',
+            ...EDGE,
             fillOpacity: opacityRef.current,
             fillColor: resetColor,
           });

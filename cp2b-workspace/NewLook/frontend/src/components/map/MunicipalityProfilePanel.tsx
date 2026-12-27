@@ -279,7 +279,7 @@ export default function MunicipalityProfilePanel({
         aria-label={t('detail_aria', { name: props.name })}
         className={embedded
           ? 'flex flex-col bg-paper'
-          : `surface-light absolute z-[1101] map-window flex flex-col overflow-y-auto border-t-[5px] border-t-ochre-500 bg-paper
+          : `surface-light absolute z-[1101] map-window flex flex-col overflow-y-auto border-t border-line bg-paper
                    inset-x-0 bottom-[var(--map-bottom-bar,0px)] max-h-[55%]
                    landscape:inset-x-auto landscape:right-0 landscape:top-0 landscape:bottom-0 landscape:max-h-none landscape:w-[min(88vw,360px)] landscape:overflow-hidden landscape:border-l`}
       >
@@ -302,7 +302,7 @@ export default function MunicipalityProfilePanel({
               <button
                 type="button"
                 onClick={onMinimize}
-                className="flex h-9 w-9 shrink-0 items-center justify-center border border-ink text-ink transition-colors duration-100 hover:bg-paper-sunken"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line-strong text-ink transition-colors duration-100 hover:bg-paper-sunken"
                 title={tInfo('fold')}
                 aria-label={tInfo('fold')}
               >

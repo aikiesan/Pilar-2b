@@ -22,7 +22,7 @@ export default function GuideLayout({
     <div className="flex min-h-screen bg-paper">
       {/* Sidebar — md and up. Sticky inside the flow (it was position: fixed,
           which slid it over the footer at the end of every guide page). */}
-      <aside className="hidden md:block w-64 shrink-0 sticky top-16 self-start h-[calc(100dvh-4rem)] overflow-y-auto border-r border-line bg-paper-raised p-6">
+      <aside className="hidden md:block w-64 shrink-0 sticky top-header self-start h-[calc(100dvh-var(--header-height))] overflow-y-auto border-r border-line bg-paper-raised p-6">
         <h2 id="guide-nav-heading" className="text-xl text-ink mb-6 flex items-center gap-2">
           <BookOpen className="w-5 h-5 text-terra-600 dark:text-terra-400" aria-hidden="true" />
           {t('sidebar_heading')}
