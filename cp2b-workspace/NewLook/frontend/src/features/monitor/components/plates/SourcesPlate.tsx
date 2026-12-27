@@ -8,6 +8,7 @@
  * checks below. Nothing is shown as done that is not.
  */
 import { useTranslations } from 'next-intl'
+import { withBasePath } from '@/lib/basePath'
 import type { CoverageResponse, Crop, Release, SourceKey } from '../../api/types'
 import { useCoverage } from '../../api/queries'
 import { cropKey } from '../../lib/keys'
@@ -65,8 +66,8 @@ export default function SourcesPlate({ release, crops, current }: { release: num
                   t('plates.sources.files_pending')
                 ),
               ],
-              [t('plates.sources.api'), <code key='api' className='font-sans'>/api/v1/monitor</code>],
-              [t('plates.sources.ogc'), <code key='ogc' className='font-sans'>/api/v1/ogc</code>],
+              [t('plates.sources.api'), <code key='api' className='font-sans'>{withBasePath('/api/v1/monitor')}</code>],
+              [t('plates.sources.ogc'), <code key='ogc' className='font-sans'>{withBasePath('/api/v1/ogc')}</code>],
             ]}
           />
           <a href='#monitor-colophon' className='text-sm text-terra-600 underline underline-offset-2 focus-ring'>
