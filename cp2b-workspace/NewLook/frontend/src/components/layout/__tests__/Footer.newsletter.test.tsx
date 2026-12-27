@@ -27,6 +27,12 @@ async function submit(address: string) {
 
 beforeEach(() => subscribe.mockReset())
 
+it('has no button that would submit a form by accident', () => {
+  render(<Footer />)
+  const untyped = screen.getAllByRole('button').filter((b) => !b.hasAttribute('type'))
+  expect(untyped).toEqual([])
+})
+
 describe('Footer newsletter', () => {
   it('stores the address and says so', async () => {
     subscribe.mockResolvedValue('subscribed')

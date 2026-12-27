@@ -62,7 +62,7 @@ export default function CitePage() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-12">
-      <h1 className="mb-2 text-3xl font-bold text-gray-900">{t('title')}</h1>
+      <h1 className="mb-2 text-3xl font-bold text-ink">{t('title')}</h1>
       <p className="mb-8 text-sm text-gray-600 dark:text-slate-300">{t('subtitle')}</p>
 
       <div className="space-y-4">

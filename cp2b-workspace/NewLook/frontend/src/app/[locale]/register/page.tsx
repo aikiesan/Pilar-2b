@@ -142,7 +142,7 @@ export default function RegisterPage() {
           <p>{t('register.intro')}</p>
           <p className="mt-2">
             {t('register.already_have_account')}{' '}
-            <Link href="/login" className="font-medium text-terra-600 underline hover:text-terra-700">
+            <Link href="/login" className="font-medium text-terra-600 underline hover:text-terra-700 dark:text-terra-300 dark:hover:text-terra-200">
               {t('register.login')}
             </Link>
           </p>
@@ -313,11 +313,11 @@ export default function RegisterPage() {
           />
           <label htmlFor="terms" className="text-sm text-ink">
             {t('register.agree_to')}{' '}
-            <Link href="/terms" className="font-medium text-terra-600 underline hover:text-terra-700">
+            <Link href="/terms" className="font-medium text-terra-600 underline hover:text-terra-700 dark:text-terra-300 dark:hover:text-terra-200">
               {t('register.terms_of_service')}
             </Link>{' '}
             {t('register.and')}{' '}
-            <Link href="/privacy" className="font-medium text-terra-600 underline hover:text-terra-700">
+            <Link href="/privacy" className="font-medium text-terra-600 underline hover:text-terra-700 dark:text-terra-300 dark:hover:text-terra-200">
               {t('register.privacy_policy')}
             </Link>
           </label>
