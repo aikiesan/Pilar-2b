@@ -544,6 +544,8 @@ def _year(value: str | None, name: str) -> int | None:
 
 # SIDRA flags the contract passes through; anything else bbp writes is null.
 SIDRA_FLAGS = frozenset({"ok", "zero", "not_available", "not_applicable", "suppressed"})
+# The ones that say why there is no value.
+MISSING_FLAGS = SIDRA_FLAGS - {"ok", "zero"}
 # Read with to_jsonb(t): releases loaded before bbp kept the flags lack them.
 _FLAG_SQL = (
     "to_jsonb(t) ->> 'dec_flag' AS dec_flag, to_jsonb(t) ->> 'harv_flag' AS harv_flag, "
@@ -563,10 +565,12 @@ def _points(
     use_prelim: bool,
     flag_col: str | None = None,
 ) -> list[dict]:
+    """One point per year with a value, or with SIDRA's reason for having none (value null)."""
     pts = []
     for r in rows:
         v = r[col]
-        if v is None:
+        flag = _flag(r, flag_col)
+        if v is None and flag not in MISSING_FLAGS:
             continue
         pts.append(
             {
@@ -575,7 +579,7 @@ def _points(
                 "min": None,
                 "max": None,
                 "preliminary": use_prelim and int(r["year"]) in prelim,
-                "flag": _flag(r, flag_col),
+                "flag": flag,
             }
         )
     return pts
