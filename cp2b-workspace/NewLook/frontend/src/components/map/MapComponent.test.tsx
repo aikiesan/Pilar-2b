@@ -142,7 +142,7 @@ jest.mock('@/features/monitor/api/queries', () => {
   const maps = new Map<string, unknown>();
   const mapFor = (request: object) => {
     const key = JSON.stringify(request);
-    if (!maps.has(key)) maps.set(key, { ...map, ...request });
+    if (!maps.has(key)) maps.set(key, { ...map, ...request, ...((request as { source?: string }).source === 'ratio' ? { unit: '1', breaks: [0.5, 0.8, 1.25, 2] } : {}) });
     return maps.get(key);
   };
   const served = (names: string[], data: () => unknown) =>
@@ -1741,6 +1741,23 @@ describe('MapComponent', () => {
       expect(screen.queryByRole('button', { name: /^Municípios/ })).not.toBeInTheDocument();
     });
 
+    it('has the source of the area and the way to the Monitor in the phone Mapa sheet, and the ratio’s own colours on the legend button', async () => {
+      mockMonitorEnabled = true;
+      window.history.replaceState(null, '', '/map?scope=br&crop=soybean');
+      render(<MapComponent />);
+      act(() => { jest.advanceTimersByTime(1500); });
+
+      const chip = () => screen.getByRole('button', { name: 'Legenda' }).querySelector('span')!.style.background;
+      fireEvent.click(await screen.findByRole('button', { name: /^Mapa$/ }));
+      const sources = within(await screen.findByRole('group', { name: 'Área segundo' }));
+      const amounts = chip();
+      fireEvent.click(sources.getByRole('button', { name: 'Razão' }));
+      await waitFor(() => expect(new URLSearchParams(window.location.search).get('source')).toBe('ratio'));
+      expect(screen.getByRole('link', { name: 'Abrir no Monitor de Biomassa' })).toHaveAttribute('href', expect.stringContaining('source=ratio'));
+      await waitFor(() => expect(chip()).not.toBe(amounts));
+      expect(chip()).toMatch(/rgb\(192, 97, 11\)|#C0610B/i);
+    });
+
     it.each(['br', 'pr', 'sul'])('offers the national layers and the opacity in the phone Camadas sheet (%s)', async (scope) => {
       mockMonitorEnabled = true;
       window.history.replaceState(null, '', `/map?scope=${scope}`);
@@ -2145,7 +2162,7 @@ describe('MapComponent', () => {
         ]),
         ['herd to herd', 'scope=sp&feed=bovino', 'suino_total', () => fireEvent.click(panel().getByRole('radio', { name: 'Suínos' })), /Suínos/],
         ['area to production', `scope=sp&${CANE}`, 'sugarcane/production', () => fireEvent.click(panel().getByRole('button', { name: 'Produção' })), /Cana-de-açúcar · Produção/],
-        ['declared to satellite', `scope=sp&${CANE}`, 'sugarcane/mapbiomas', () => fireEvent.click(panel().getByRole('switch', { name: /satélite/ })), /MapBiomas/],
+        ['declared to satellite', `scope=sp&${CANE}`, 'sugarcane/mapbiomas', () => fireEvent.click(panel().getByRole('button', { name: 'Satélite' })), /MapBiomas/],
       ])('keeps the paint and its own words until the next is in: %s', async (_what, query, next, change, after) => {
         const { arrive } = await show(query);
         await waitFor(() => expect(top()).toBeTruthy());
@@ -2190,6 +2207,35 @@ describe('MapComponent', () => {
         arrive();
         expect(legend()).toMatch(/Soja/);
         expect(new Set(mockPaints.slice(from)).size).toBe(2);
+      });
+
+      it.each(['sp', 'pr', 'br'])('paints the ratio in %s, with its own key, no total and no largest place, and links to it on the Monitor', async (place) => {
+        await show(`scope=${place}&${CANE}`);
+        await waitFor(() => expect(top()).toBeTruthy());
+        const before = mockPaints.at(-1);
+        fireEvent.click(panel().getByRole('button', { name: 'Razão' }));
+        await waitFor(() => expect(legend()).toMatch(/Cana-de-açúcar · Satélite ÷ IBGE · 2024/));
+        expect(mockPaints.at(-1)).not.toBe(before);
+        expect(legend()).toMatch(/MapBiomas e PAM \(IBGE\)/);
+        expect(screen.queryByTestId('monitor-total')).not.toBeInTheDocument();
+        expect(top()).toBeUndefined();
+        const link = panel().getByRole('link', { name: 'Abrir no Monitor de Biomassa' }).getAttribute('href') as string;
+        expect(Object.fromEntries(new URL(link, 'http://x').searchParams)).toMatchObject({ crop: 'sugarcane', qty: 'area', source: 'ratio', year: '2024', level: 'municipality' });
+      });
+
+      it.each(['sp', 'pr', 'br'])('leaves the change behind when the ratio is chosen in %s', async (place) => {
+        await show(`scope=${place}&${CANE}&change=1`);
+        await waitFor(() => expect(linkParams().get('change')).toBe('1'));
+        fireEvent.click(panel().getByRole('button', { name: 'Razão' }));
+        await waitFor(() => expect(linkParams().get('source')).toBe('ratio'));
+        expect(linkParams().has('change')).toBe(false);
+        fireEvent.click(panel().getByRole('button', { name: 'IBGE' }));
+        expect(linkParams().has('change')).toBe(false);
+      });
+
+      it('has no Monitor link for a herd, which that page does not have', async () => {
+        await show('scope=sp&feed=bovino');
+        expect(panel().queryByRole('link', { name: 'Abrir no Monitor de Biomassa' })).not.toBeInTheDocument();
       });
 
       it('forgets the crop when the map goes back to the potential', async () => {

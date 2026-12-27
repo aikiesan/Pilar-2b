@@ -12,11 +12,12 @@ jest.mock('next-intl', () => jest.requireActual('@/test/mocks/next-intl-real'));
 
 let mockSeries: Record<string, Partial<TimeseriesResponse> | undefined> = {};
 let mockLoading = false;
+let mockError: Error | null = null;
 jest.mock('@/features/monitor/api/queries', () => ({
   useTimeseries: (_release: number, request: { metric: string } | null) => ({
     data: request ? mockSeries[request.metric] : undefined,
     isLoading: mockLoading,
-    error: null,
+    error: mockError,
   }),
   useFeedstockSeries: (request: { code: string } | null) => ({
     data: request ? { points: [2014, 2015, 2024].map((year, i) => ({ year, value: 100 * (i + 1), with_value: 1, preliminary: false })) } : undefined,
@@ -50,6 +51,7 @@ const crop = (code: string, over = {}) => (
 describe('CropResult', () => {
   beforeEach(() => {
     mockLoading = false;
+    mockError = null;
     mockSeries = {
       area: pam('ha', [[2022, 100000], [2023, 120000], [2024, 150000], [2025, 1, true]]),
       production: pam('t', [[2023, 400000], [2024, 540000]]),
@@ -60,10 +62,10 @@ describe('CropResult', () => {
     const { rerender } = render(crop('5107909'));
     expect(screen.getByRole('heading', { name: 'Sinop, MT' })).toBeInTheDocument();
     expect(screen.getByText('2º de 2 municípios com valor em MT')).toBeInTheDocument();
-    expect(screen.getByText('Área em 2024').nextSibling).toHaveTextContent('150 mil ha');
-    expect(screen.queryByText('Produção em 2024')).not.toBeInTheDocument();
+    expect(screen.getByText('Área pelo IBGE, 2024').nextSibling).toHaveTextContent('150 mil ha');
+    expect(screen.queryByText('Produção pelo IBGE, 2024')).not.toBeInTheDocument();
     rerender(crop('5107909', { sheet: true }));
-    expect(screen.getByText('Produção em 2024').nextSibling).toHaveTextContent('540 mil t');
+    expect(screen.getByText('Produção pelo IBGE, 2024').nextSibling).toHaveTextContent('540 mil t');
   });
 
   it('draws the PAM series without the preliminary years, unless the view asks for them', () => {
@@ -76,9 +78,86 @@ describe('CropResult', () => {
   it('says so when there is no value, and never fills one in', () => {
     mockSeries = { area: pam('ha', []), production: pam('t', []) };
     render(crop('3509502', { sheet: true }));
-    expect(screen.getAllByText('zero ou não informado')).toHaveLength(2);
+    expect(screen.getAllByText('zero ou não informado')).toHaveLength(2); // IBGE's area and production; the satellite has a value
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
     expect(screen.queryByText(/º de/)).not.toBeInTheDocument();
+  });
+
+  describe('the two areas side by side', () => {
+    type Points = { year: number; value: number | null }[];
+    const both = (obs: Points, dec: Points, ratio: Points, over = {}) =>
+      ({ unit: 'ha', series: [{ source: 'mapbiomas', points: obs, ...over }, { source: 'pam', points: dec }], ratio: { unit: '1', rule: 'obs_over_dec', points: ratio } }) as unknown as TimeseriesResponse;
+    const y = (value: number | null) => [{ year: 2024, value }];
+
+    it.each([['IBGE', map], ['the satellite', { ...map, source: 'mapbiomas', values: { '5107909': 120000 } }], ['the ratio', { ...map, source: 'ratio', unit: '1', values: { '5107909': 0.79 } }]])(
+      'gives both for the year on screen, and the served ratio, while the map paints %s',
+      (_what, painted) => {
+        // 0.79 is not 120/150: the card shows what is served and divides nothing.
+        mockSeries = { area: both(y(120000), y(150000), [{ year: 2023, value: 0.5 }, ...y(0.79)]) };
+        render(crop('5107909', { map: painted, state: { ...state, source: (painted as MapResponse).source } }));
+        expect(screen.getByText('Área por satélite, 2024').nextSibling).toHaveTextContent('120 mil ha');
+        expect(screen.getByText('Área pelo IBGE, 2024').nextSibling).toHaveTextContent('150 mil ha');
+        expect(screen.getByText('Satélite ÷ IBGE: 0,79')).toBeInTheDocument();
+      },
+    );
+
+    it.each([
+      ['the satellite does not map the crop', both([], y(150000), [], { unavailable: 'no_class' }), 'Sem razão: o satélite não mapeia esta cultura.'],
+      ['IBGE has no area', both(y(5), y(0), []), 'Sem razão: o IBGE não tem área declarada neste ano.'],
+      ['the satellite has no value that year', both([], y(150000), []), 'Sem razão: não há valor do satélite neste ano.'],
+      ['the source leaves it out', both(y(120000), y(150000), []), 'Sem razão: as duas áreas não são comparáveis aqui.'],
+    ])('says why there is no ratio when %s', (_what, series, why) => {
+      mockSeries = { area: series };
+      render(crop('5107909', { map: { ...map, values: { '5107909': series.series[1].points[0].value } } }));
+      expect(screen.getByText(why)).toBeInTheDocument();
+      expect(screen.queryByText(/÷ IBGE:/)).not.toBeInTheDocument();
+    });
+
+    it('waits for the other source without a reason, and claims nothing when it failed', () => {
+      mockSeries = {};
+      const { rerender } = render(crop('5107909'));
+      expect(screen.getByText('Área por satélite, 2024').nextSibling).toHaveTextContent('carregando');
+      expect(screen.queryByText(/Sem razão/)).not.toBeInTheDocument();
+      mockError = new Error('down');
+      rerender(crop('5107909', { name: 'Sinop ' }));
+      expect(screen.queryByText('Área por satélite, 2024')).not.toBeInTheDocument();
+      expect(screen.getByText('Área em 2024').nextSibling).toHaveTextContent('150 mil ha');
+    });
+
+    it('keeps the ratio the map paints when the two areas did not load', () => {
+      mockSeries = {};
+      mockError = new Error('down');
+      const ratioMap = { ...map, source: 'ratio', unit: '1', values: { '5107909': 0.79 } };
+      const { rerender } = render(crop('5107909', { map: ratioMap, state: { ...state, source: 'ratio' } }));
+      expect(screen.getByText('Satélite ÷ IBGE em 2024').nextSibling).toHaveTextContent(/^0,79\s*$/);
+      rerender(crop('5107925', { map: ratioMap, state: { ...state, source: 'ratio' } }));
+      expect(screen.getByText('Satélite ÷ IBGE em 2024').nextSibling).toHaveTextContent(/^sem razão$/);
+    });
+
+    it('says the satellite has no map of a year it does not cover, not that it saw none', () => {
+      mockSeries = { area: both([{ year: 2024, value: 9 }], [{ year: 2025, value: 450000 }], []) };
+      const { rerender } = render(crop('5107909', { map: { ...map, year: 2025 }, satelliteYears: [2008, 2024] }));
+      expect(screen.getByText('Área por satélite, 2025').nextSibling).toHaveTextContent('sem mapa neste ano');
+      rerender(crop('5107909', { map: { ...map, year: 2025 }, satelliteYears: [2008, 2025] }));
+      expect(screen.getByText('Área por satélite, 2025').nextSibling).toHaveTextContent('zero ou não informado');
+    });
+
+    it('gives the declared production, and names it, beside the satellite’s area', () => {
+      mockSeries = { area: both(y(120000), y(150000), y(0.8)), production: pam('t', [[2024, 540000]]) };
+      render(crop('5107909', { sheet: true, map: { ...map, source: 'mapbiomas', values: { '5107909': 120000 } } }));
+      // 999 is the production modelled on the satellite's area.
+      expect(screen.getByText('Produção pelo IBGE, 2024').nextSibling).toHaveTextContent('540 mil t');
+      expect(screen.queryByText(/999/)).not.toBeInTheDocument();
+    });
+
+    it('ranks nothing by the ratio, and shows one figure for the production', () => {
+      mockSeries = { area: both(y(1), y(2), y(0.5)), production: pam('t', [[2024, 540000]]) };
+      const { rerender } = render(crop('5107909', { map: { ...map, source: 'ratio', unit: '1', values: { '5107909': 0.5, '5107925': 1 } } }));
+      expect(screen.queryByText(/º de/)).not.toBeInTheDocument();
+      rerender(crop('5107909', { state: { ...state, qty: 'production' }, map: { ...map, metric: 'production', unit: 't', values: { '5107909': 540000 } } }));
+      expect(screen.getByText('Produção em 2024').nextSibling).toHaveTextContent('540 mil t');
+      expect(screen.queryByText(/satélite/i)).not.toBeInTheDocument();
+    });
   });
 
   it('ranks a state among the states', () => {

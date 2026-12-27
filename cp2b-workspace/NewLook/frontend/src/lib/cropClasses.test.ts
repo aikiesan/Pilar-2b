@@ -1,4 +1,5 @@
 import type { MapResponse } from '@/features/monitor/api/types';
+import { CLASS_COLOR } from '@/features/monitor/lib/classes';
 import { CVD_PALETTES, MAP_PALETTES, NO_DATA_FILL, ZERO_FILL } from '@/lib/mapMetrics';
 import { cropClassColors, cropFillFor, cropLegendRows, spreadStops } from './cropClasses';
 
@@ -48,6 +49,11 @@ describe('cropFillFor', () => {
     expect(fill('missing')).toBe(NO_DATA_FILL);
     expect(fill('absent')).toBe(NO_DATA_FILL);
     expect(ZERO_FILL).not.toBe(NO_DATA_FILL);
+  });
+
+  it('paints a ratio with the two-way colours, a 0 as the lowest and a missing one as no data', () => {
+    const fill = cropFillFor(map({ zero: 0, near: 1, over: 3, none: null }, { unit: '1', breaks: [0.5, 0.8, 1.25, 2] }), colors)!;
+    expect(['zero', 'near', 'over', 'none'].map(fill)).toEqual([CLASS_COLOR.d1, CLASS_COLOR.d3, CLASS_COLOR.d5, NO_DATA_FILL]);
   });
 
   it('paints nothing until the values are in, or when the API says unavailable', () => {

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useCallback, type ReactNode } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { Building2, Map as MapIcon, Layers, ChevronDown, ChevronUp, X } from 'lucide-react';
 import { MIN_MAP_OPACITY } from '@/lib/mapOpacity';
@@ -54,6 +54,8 @@ interface MobileBottomSheetProps {
   municipalitiesOn?: boolean;
   /** Open from the start, for a link to the ranking. */
   initialSheet?: 'municipalities';
+  /** Goes up each time the reader picks a place. */
+  picks?: number;
   scopeUf?: 'SP' | 'MG';
   /**
    * The Filters tab's content in place of the CP2B filters: the view controls of
@@ -87,7 +89,7 @@ export default function MobileBottomSheet({
   residueBreakdownAvailable = true,
   availableResidueCategories,
   scenario, onScenarioChange, daltonic, onToggleDaltonic, scopeUf = 'SP',
-  filters, municipalities, municipalitiesOn, onOpenTab, onLeaveMunicipalities, initialSheet,
+  filters, municipalities, municipalitiesOn, onOpenTab, onLeaveMunicipalities, initialSheet, picks = 0,
 }: MobileBottomSheetProps) {
   const t = useTranslations('Map');
   const metricText = useMetricText();
@@ -125,6 +127,26 @@ export default function MobileBottomSheet({
     if (activeSheet === 'municipalities') onLeaveMunicipalities?.();
     setActiveSheet(null);
   };
+  const sheetId = useId();
+  /** Closed from inside: the focus goes back to the open tab. */
+  const closeToTab = () => {
+    closeSheet();
+    document.getElementById(`${sheetId}-${activeSheet}`)?.focus();
+  };
+  // A place's card opens over the map, under this sheet: the sheet makes room for it.
+  const seenPicks = useRef(picks);
+  useEffect(() => {
+    if (seenPicks.current === picks) return;
+    seenPicks.current = picks;
+    closeSheet();
+  });
+  const tabProps = (tab: 'filters' | 'municipalities' | 'layers') => ({
+    id: `${sheetId}-${tab}`,
+    type: 'button' as const,
+    'aria-expanded': openSheet === tab,
+    'aria-controls': sheetId,
+    onClick: () => toggleSheet(tab),
+  });
   const toggleSheet = (tab: 'filters' | 'municipalities' | 'layers') => {
     if (activeSheet === tab) { closeSheet(); return; }
     if (activeSheet === 'municipalities') onLeaveMunicipalities?.();
@@ -136,9 +158,17 @@ export default function MobileBottomSheet({
   const getLayerName = (layer: Layer) => layer.name;
 
   return (
-    <div className="surface-light fixed bottom-0 left-0 right-0 z-[1200] flex flex-col md:hidden">
+    <div
+      className="surface-light fixed bottom-0 left-0 right-0 z-[1200] flex flex-col md:hidden"
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || !openSheet) return;
+        event.stopPropagation();
+        closeToTab();
+      }}
+    >
       {/* Content sheet — slides up when a tab is active */}
       <div
+        id={sheetId}
         className={`surface-light bg-paper overflow-y-auto ${
           openSheet ? 'h-[min(60vh,32rem)] border-t border-line' : 'h-0 overflow-hidden'
         }`}
@@ -152,7 +182,7 @@ export default function MobileBottomSheet({
               </span>
               <button
                 type="button"
-                onClick={closeSheet}
+                onClick={closeToTab}
                 aria-label={openSheet === 'filters' ? t('mobile.close_map') : openSheet === 'municipalities' ? t('mobile.close_municipalities') : t('mobile.close_layers')}
                 className="flex h-11 w-11 items-center justify-center text-ink-muted hover:bg-paper-sunken"
               >
@@ -406,6 +436,7 @@ export default function MobileBottomSheet({
                     <input
                       type="range" min={MIN_MAP_OPACITY} max="1" step="0.05" value={opacity}
                       aria-label={t('opacity.label')}
+                      aria-valuetext={`${Math.round(opacity * 100)}%`}
                       onChange={e => onOpacityChange(parseFloat(e.target.value))}
                       className="flex-1 h-2 bg-line appearance-none cursor-pointer accent-terra-600"
                     />
@@ -449,7 +480,7 @@ export default function MobileBottomSheet({
       <div ref={tabBarRef} data-tour="map-mobile-tabs" className="surface-light min-h-14 flex flex-shrink-0 items-stretch border-t border-line bg-paper pb-[env(safe-area-inset-bottom)]">
         {/* Mapa */}
         <button
-          onClick={() => toggleSheet('filters')}
+          {...tabProps('filters')}
           className={`flex-1 flex flex-col items-center justify-center gap-0.5 transition-colors ${
             openSheet === 'filters' ? 'text-terra-700 bg-terra-50' : 'text-ink-muted hover:bg-paper-sunken'
           }`}
@@ -464,7 +495,7 @@ export default function MobileBottomSheet({
         {/* Municípios */}
         {!ownFilters && municipalities && (
           <button
-            onClick={() => toggleSheet('municipalities')}
+            {...tabProps('municipalities')}
             className={`flex-1 flex flex-col items-center justify-center gap-0.5 transition-colors border-l border-line ${
               openSheet === 'municipalities' ? 'text-terra-700 bg-terra-50' : 'text-ink-muted hover:bg-paper-sunken'
             }`}
@@ -476,12 +507,12 @@ export default function MobileBottomSheet({
 
         {/* Camadas */}
         <button
-          onClick={() => toggleSheet('layers')}
+          {...tabProps('layers')}
           className={`flex-1 flex flex-col items-center justify-center gap-0.5 transition-colors border-l border-line ${
             openSheet === 'layers' ? 'text-terra-700 bg-terra-50' : 'text-ink-muted hover:bg-paper-sunken'
           }`}
         >
-          <Layers className="w-5 h-5" />
+          <Layers className="w-5 h-5" aria-hidden="true" />
           <span className="text-[10px] font-semibold">
             {t('panels.layers')}
             {/* SP and MG open with one layer on, the municipalities. */}

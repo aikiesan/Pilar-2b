@@ -8,7 +8,7 @@
  */
 import { useId } from 'react';
 import { useTranslations } from 'next-intl';
-import type { Metric } from '@/features/monitor/api/types';
+import type { MapSource, Metric } from '@/features/monitor/api/types';
 import Segmented from '@/features/monitor/components/Segmented';
 import YearStepper from '@/features/monitor/components/YearStepper';
 import { cropKey } from '@/features/monitor/lib/keys';
@@ -16,7 +16,7 @@ import { MAP_PALETTES } from '@/lib/mapMetrics';
 import { useMapPalette } from '@/hooks/useMapPalette';
 import { FEEDSTOCK_GROUPS, feedstockSource, feedstockUnit, isFeedstock, type FeedstockGroup, type FeedstockVariable } from '@/lib/feedstock';
 import MonitorTotal from './MonitorTotal';
-import { SwitchRow } from './panelParts';
+import MonitorLink from './MonitorLink';
 import type { CropPick } from './useCropMap';
 import type { FeedstockOff, FeedstockPick } from './useFeedstockView';
 import type { MonitorYears } from './useMonitorYears';
@@ -32,6 +32,10 @@ export interface MonitorBinding {
   allowNone: boolean;
   /** The satellite counts the picked crop's area. */
   hasSatellite?: boolean;
+  /** Its two sources share a year. */
+  hasRatio?: boolean;
+  /** The same view on the Monitor's own page; none for what that page does not have. */
+  monitorHref?: string;
   loading?: boolean;
   /** The reader opened the controls: in SP and MG, the Monitor's first request. */
   onOpen: () => void;
@@ -54,12 +58,34 @@ export interface MonitorBinding {
 
 const QUANTITIES: readonly Metric[] = ['area', 'production', 'residue'];
 
+/** Where a crop's area can come from, in the order the controls offer them. */
+export const AREA_SOURCES: readonly MapSource[] = ['pam', 'mapbiomas', 'ratio'];
+/** Each one's name as a source, in Map.monitor_bar. */
+export const MONITOR_SOURCE = { pam: 'source', mapbiomas: 'sources.mapbiomas', ratio: 'sources.ratio' } as const satisfies Record<MapSource, string>;
+
 /** The words for each reason, in Map.panel. */
 export const WHY_OFF = { sign_in: 'sign_in_to_see', pending: 'access_pending', scope: 'only_sp_mg' } as const satisfies Record<FeedstockOff, string>;
 
 /** Whether the Monitor paints the map now. */
 export const isPainted = ({ pick, feed }: Pick<MonitorBinding, 'pick' | 'feed'>) =>
   pick.crop !== null || (feed?.pick.variable ?? null) !== null;
+
+/** On phones: whose area the map paints. */
+export function AreaSourceField({ value, hasRatio, onChange }: { value: MapSource; hasRatio: boolean; onChange: (source: MapSource) => void }) {
+  const t = useTranslations('Map.panel');
+  return (
+    <div>
+      <span className="mb-1 block text-[0.8125rem] text-ink-muted">{t('area_from')}</span>
+      <Segmented<MapSource>
+        label={t('area_from')}
+        value={value}
+        onChange={onChange}
+        options={AREA_SOURCES.map((s) => ({ value: s, label: t(`area_sources.${s}`), disabled: s === 'ratio' && !hasRatio, reason: t('ratio_off') }))}
+      />
+      {!hasRatio && <p className="mt-1 text-[0.8125rem] text-ink-muted">{t('ratio_off')}</p>}
+    </div>
+  );
+}
 
 export function PaletteRadios() {
   const tPalettes = useTranslations('Map.palettes');
@@ -109,7 +135,7 @@ export function PaletteRadios() {
 }
 
 export default function MonitorControls({
-  crops, missingCrops, pick, years, preliminaryYears, allowNone, hasSatellite = false, loading = false, onChange, onClear, feed, time,
+  crops, missingCrops, pick, years, preliminaryYears, allowNone, hasSatellite = false, hasRatio = true, monitorHref, loading = false, onChange, onClear, feed, time,
 }: Omit<MonitorBinding, 'onOpen'>) {
   const t = useTranslations('Map.monitor_bar');
   const tm = useTranslations('monitor');
@@ -209,12 +235,13 @@ export default function MonitorControls({
       )}
       {time?.info.partial && painted && <p className="text-[0.8125rem] text-ink-muted">{ty('snis_note')}</p>}
       {hasSatellite && !feedVar && (
-        <SwitchRow label={tPanel('satellite')} on={pick.satellite} onToggle={() => onChange({ satellite: !pick.satellite })} />
+        <AreaSourceField value={pick.source} hasRatio={hasRatio} onChange={(source) => onChange({ source })} />
       )}
       <p className="text-[0.8125rem] text-ink-muted">
         {t('source_label')}:{' '}
-        <span className="font-semibold text-ink">{feedVar ? t(`sources.${feedstockSource(feedVar)}`) : t(pick.satellite ? 'sources.mapbiomas' : 'source')}</span>
+        <span className="font-semibold text-ink">{feedVar ? t(`sources.${feedstockSource(feedVar)}`) : t(MONITOR_SOURCE[pick.source])}</span>
       </p>
+      {monitorHref && <MonitorLink href={monitorHref} />}
     </div>
   );
 }
