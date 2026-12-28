@@ -1,6 +1,6 @@
 /**
  * Response types of the Biomass Monitor API, copied from
- * docs/monitor/api-contract.md v0.5. No field here that the
+ * docs/monitor/api-contract.md v0.6. No field here that the
  * contract does not name; a missing field is a contract request, not a guess.
  */
 
@@ -40,6 +40,7 @@ export type ErrorCode = 'bad_param' | 'unknown_area' | 'unknown_crop' | 'unknown
 export interface Envelope {
   release_id: number
   release_label: string
+  release_version: string
 }
 
 export interface Release {

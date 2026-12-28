@@ -1,6 +1,7 @@
 {
   "release_id": 4,
   "release_label": "SYNTHETIC B, Brazil (test data, not real)",
+  "release_version": "0.1.0",
   "release": {
     "version": "0.1.0",
     "git_commit": "64344b0",

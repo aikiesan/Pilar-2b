@@ -10,6 +10,7 @@ import type {
   ChecksResponse,
   CoverageResponse,
   CropsResponse,
+  Envelope,
   FeedstockMapResponse,
   FeedstockSeriesResponse,
   GeometryResponse,
@@ -156,9 +157,7 @@ export function useTimeseries(
   return useReleaseQuery<TimeseriesResponse>('timeseries', release, { ...(request ?? {}) }, request !== null)
 }
 
-export interface AreasResponse {
-  release_id: number
-  release_label: string
+export interface AreasResponse extends Envelope {
   areas: { level: string; code: string; name: string | null; uf?: string; cd_uf?: string; rgint?: string }[]
 }
 

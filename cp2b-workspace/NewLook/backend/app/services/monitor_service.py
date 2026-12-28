@@ -196,7 +196,12 @@ def _preliminary_years(cur, rel: dict) -> list[int]:
 
 
 def envelope(rel: dict) -> dict:
-    return {"release_id": rel["release_id"], "release_label": rel["label"]}
+    """The release an answer was read from: every answer with bbp data carries these three."""
+    return {
+        "release_id": rel["release_id"],
+        "release_label": rel["label"],
+        "release_version": rel["version"],
+    }
 
 
 def get_releases(cur) -> dict:

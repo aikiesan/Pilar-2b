@@ -5,7 +5,7 @@ import pytest
 from app.services import monitor_service as svc
 from app.services.monitor_service import MonitorError
 
-REL = {"release_id": 2, "label": "SYNTHETIC B", "is_current": True}
+REL = {"release_id": 2, "label": "SYNTHETIC B", "version": "0.1.0", "is_current": True}
 
 
 @pytest.fixture(autouse=True)

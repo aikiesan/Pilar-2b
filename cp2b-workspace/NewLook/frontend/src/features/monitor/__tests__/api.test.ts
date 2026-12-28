@@ -42,7 +42,7 @@ describe('requests', () => {
   })
 
   it('returns the body unchanged when the request succeeds', async () => {
-    const body = { release_id: 4, release_label: 'x', values: { '1100015': 12492.037794546437 } }
+    const body = { release_id: 4, release_label: 'x', release_version: '0.1.0', values: { '1100015': 12492.037794546437 } }
     global.fetch = jest.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve(body) }) as jest.Mock
     await expect(fetchMonitor('map', {})).resolves.toBe(body)
   })

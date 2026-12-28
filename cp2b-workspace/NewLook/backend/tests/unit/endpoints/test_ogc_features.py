@@ -50,7 +50,9 @@ def client(monkeypatch, seen, sql):
 
     monkeypatch.setattr(settings, "MONITOR_ENABLED", True)
     monkeypatch.setattr(ep, "monitor_connection", connection)
-    monkeypatch.setattr(ep, "resolve_release", lambda cur, r: {"release_id": 7, "label": "R7"})
+    monkeypatch.setattr(
+        ep, "resolve_release", lambda cur, r: {"release_id": 7, "label": "R7", "version": "0.2.0"}
+    )
     monkeypatch.setattr(
         ep.ogc,
         "summary",
@@ -236,3 +238,23 @@ def test_links_use_the_configured_public_address(client, monkeypatch):
 def test_links_follow_the_public_address(client):
     r = client.get(ROOT, headers={"host": "example.org"})
     assert _links(r.json())["self"]["href"] == f"http://example.org{ROOT}"
+
+
+@pytest.mark.parametrize(
+    "path", ["/collections", "/collections/soybean", "/collections/soybean/items", None]
+)
+def test_answers_with_data_name_their_release(client, path):
+    body = client.get(f"{ITEMS}/1-2024" if path is None else ROOT + path).json()
+    assert (body["release_id"], body["release_label"], body["release_version"]) == (
+        7,
+        "R7",
+        "0.2.0",
+    )
+
+
+def test_the_api_definition_declares_the_release_fields(client):
+    schemas = client.get(f"{ROOT}/api").json()["components"]["schemas"]
+    for name in ("collections", "collection", "featureCollection", "feature"):
+        assert {"release_id", "release_label", "release_version"} <= set(
+            schemas[name]["properties"]
+        )
