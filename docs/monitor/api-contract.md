@@ -7,7 +7,8 @@ frontend builds against this file. A change here means a new version number, reg
 
 Changes from v0.5: every answer that reads bbp also carries `release_version`. A failed check of severity `info` is
 neither an error nor a warning in `/checks`. A release loaded by a newer bbp keeps the municipal rows IBGE marks
-`not_available`.
+`not_available`. `flag` gains `no_record`: a municipal `/timeseries` keeps those PAM years, with a `null` value (empty
+in the CSV).
 
 Changes from v0.4: the API reads the bbp Monitor tables (bbp PR #7) when the release has them:
 `biomass_by_unit` (residue, production at every level, Brazil totals), `map_breaks` (`breaks_source: "bbp"`),
@@ -86,7 +87,7 @@ ratio) is a modelled value, so it is neither mapped nor charted.
 | `residue_basis` | `dry_matter`, `wet`, `as_received` |
 | `unavailable` | `no_class` (MapBiomas has no class for the crop), `no_residue_ratio`, `not_in_release` |
 | `note_key` (coverage) | `no_class`, `no_residue_ratio`, `not_in_release`, `modelled_obs_area_x_yield`, `ends_2024_second_crop_raster` |
-| `flag` | bbp's SIDRA flags: `ok`, `zero`, `not_available`, `not_applicable`, `suppressed`, or `null` where bbp has none |
+| `flag` | bbp's SIDRA flags: `ok`, `zero`, `not_available`, `not_applicable`, `suppressed`; bbp's own `no_record` (IBGE has no row for that municipality, crop and year), always with a `null` value; or `null` where bbp has none |
 | `source_key` | `mapbiomas_area`, `pam_planted`, `pam_harvested`, `pam_production`, `residue` |
 | `severity` | `error`, `warn` |
 | `group` | `ingest`, `harmonise`, `reconcile`, `inventory`, `reach`, `monitor`, `publish` (bbp's order). The stages `plants` and `scale` are in group `reach`. In a release without the `checks` table the group equals the stage |

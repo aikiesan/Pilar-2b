@@ -4212,7 +4212,8 @@
         "zero": "reported zero in {years}",
         "not_available": "not available in {years}",
         "not_applicable": "not applicable in {years}",
-        "suppressed": "withheld in {years}"
+        "suppressed": "withheld in {years}",
+        "no_record": "IBGE has no record for {years}"
       }
     },
     "panel": {

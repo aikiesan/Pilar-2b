@@ -167,7 +167,14 @@ def test_timeseries_csv_matches_json_rows():
         "spatial_unit": "municipality",
         "series": [
             {"source": "mapbiomas", "rule": "mapbiomas_zonal_sum", "points": [pt]},
-            {"source": "pam", "rule": "pam_declared", "points": [{**pt, "preliminary": True}]},
+            {
+                "source": "pam",
+                "rule": "pam_declared",
+                "points": [
+                    {**pt, "preliminary": True},
+                    {**pt, "year": 2023, "value": None, "flag": "no_record"},
+                ],
+            },
         ],
         "harvested": {"source": "pam", "rule": "pam_declared", "points": [pt]},
         "ratio": {
@@ -178,11 +185,13 @@ def test_timeseries_csv_matches_json_rows():
     }
     lines = svc.timeseries_csv(payload).strip().split("\n")
     assert lines[0] == ",".join(svc.TIMESERIES_CSV)
-    assert len(lines) == 5
+    assert len(lines) == 6
     # v0.5 appends aggregation and residue_basis, empty where the series has none.
     assert lines[2].endswith(",2024,1.5,,,true,,,")
-    assert ",area_harvested,pam," in lines[3]
-    assert ",ratio,,obs_over_dec,municipality,1,2024,0.9," in lines[4]
+    # A year IBGE has no record of: an empty value and its flag.
+    assert lines[3].endswith(",2023,,,,false,no_record,,")
+    assert ",area_harvested,pam," in lines[4]
+    assert ",ratio,,obs_over_dec,municipality,1,2024,0.9," in lines[5]
 
 
 def test_view_refuses_a_table_outside_the_list():
@@ -206,8 +215,8 @@ def test_points_keep_a_missing_value_with_its_flag():
         {"year": 2019, "v": None, "f": "suppressed"},
         {"year": 2020, "v": None, "f": "not_applicable"},
         {"year": 2021, "v": None, "f": "not_available"},
-        # No reason to pass on: these years stay out, as before.
         {"year": 2022, "v": None, "f": "no_record"},
+        # No reason to pass on: these years stay out.
         {"year": 2023, "v": None, "f": None},
         {"year": 2024, "v": None, "f": "ok"},
     ]
@@ -216,6 +225,7 @@ def test_points_keep_a_missing_value_with_its_flag():
         (2019, None, "suppressed"),
         (2020, None, "not_applicable"),
         (2021, None, "not_available"),
+        (2022, None, "no_record"),
     ]
     # MapBiomas has no flag column: a year it does not have is not a point.
     assert svc._points(rows, "v", set(), False) == []

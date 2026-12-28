@@ -4212,7 +4212,8 @@
         "zero": "zero declarado em {years}",
         "not_available": "não disponível em {years}",
         "not_applicable": "não se aplica em {years}",
-        "suppressed": "sigilo em {years}"
+        "suppressed": "sigilo em {years}",
+        "no_record": "O IBGE não tem registro para {years}"
       }
     },
     "panel": {

@@ -549,8 +549,8 @@ def _year(value: str | None, name: str) -> int | None:
 
 # SIDRA flags the contract passes through; anything else bbp writes is null.
 SIDRA_FLAGS = frozenset({"ok", "zero", "not_available", "not_applicable", "suppressed"})
-# The ones that say why there is no value.
-MISSING_FLAGS = SIDRA_FLAGS - {"ok", "zero"}
+# The ones that say why there is no value, and bbp's own `no_record`: IBGE has no row at all.
+MISSING_FLAGS = (SIDRA_FLAGS - {"ok", "zero"}) | {"no_record"}
 # Read with to_jsonb(t): releases loaded before bbp kept the flags lack them.
 _FLAG_SQL = (
     "to_jsonb(t) ->> 'dec_flag' AS dec_flag, to_jsonb(t) ->> 'harv_flag' AS harv_flag, "
@@ -560,7 +560,7 @@ _FLAG_SQL = (
 
 def _flag(r: dict, col: str | None) -> str | None:
     v = r.get(col) if col else None
-    return v if v in SIDRA_FLAGS else None
+    return v if v in SIDRA_FLAGS | MISSING_FLAGS else None
 
 
 def _points(
@@ -570,13 +570,15 @@ def _points(
     use_prelim: bool,
     flag_col: str | None = None,
 ) -> list[dict]:
-    """One point per year with a value, or with SIDRA's reason for having none (value null)."""
+    """One point per year with a value, or with the reason for having none (value null)."""
     pts = []
     for r in rows:
         v = r[col]
         flag = _flag(r, flag_col)
         if v is None and flag not in MISSING_FLAGS:
             continue
+        if v is not None and flag == "no_record":
+            flag = None  # a value is a record
         pts.append(
             {
                 "year": int(r["year"]),
