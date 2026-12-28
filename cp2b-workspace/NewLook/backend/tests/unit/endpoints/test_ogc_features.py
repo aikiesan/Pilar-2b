@@ -258,3 +258,10 @@ def test_the_api_definition_declares_the_release_fields(client):
         assert {"release_id", "release_label", "release_version"} <= set(
             schemas[name]["properties"]
         )
+
+
+def test_the_api_definition_declares_the_sidra_flag(client):
+    schemas = client.get(f"{ROOT}/api").json()["components"]["schemas"]
+    flag = schemas["feature"]["properties"]["properties"]["properties"]["area_ibge_flag"]
+    assert flag["type"] == "string" and flag["nullable"] is True
+    assert "not_available" in flag["description"]

@@ -238,10 +238,11 @@ def _rows(cur, rel: dict, crop: str, page: str, page_params: list) -> list[dict]
     cur.execute(
         f"""
         WITH page AS MATERIALIZED (
-            SELECT geocode, crop, year::int AS year, a_obs_ha, a_dec_ha, dec_preliminary {page}
+            SELECT geocode, crop, year::int AS year, a_obs_ha, a_dec_ha, dec_preliminary,
+                   to_jsonb(t) ->> 'dec_flag' AS dec_flag {page}
         )
         SELECT p.geocode::text AS code, p.crop, p.year, p.a_obs_ha, p.a_dec_ha,
-               p.dec_preliminary, a.name, a.uf,
+               p.dec_preliminary, p.dec_flag, a.name, a.uf,
                ST_AsGeoJSON(ST_ForcePolygonCCW({shape}), %s, 0)::json AS geometry
         FROM page p
         JOIN (SELECT geocode, name, uf {places}) a ON a.geocode = p.geocode
@@ -280,6 +281,7 @@ def _feature(r: dict) -> dict:
             "year": r["year"],
             "area_satellite_ha": r["a_obs_ha"],
             "area_ibge_ha": r["a_dec_ha"],
+            "area_ibge_flag": r["dec_flag"],
             "area_ibge_preliminary": bool(r["dec_preliminary"]),
             "ratio_satellite_to_ibge": r["ratio"],
         },

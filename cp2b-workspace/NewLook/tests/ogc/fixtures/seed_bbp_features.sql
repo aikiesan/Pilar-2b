@@ -32,6 +32,7 @@ CREATE VIEW bbp.v_crop_area AS
 SELECT g.geocode, c.crop, y.year,
        CASE WHEN c.crop = 'soybean' THEN 90.0 + (g.geocode - 9900000) END AS a_obs_ha,
        CASE WHEN g.geocode = 9900001 THEN NULL ELSE 100.0 END AS a_dec_ha,
+       CASE WHEN g.geocode = 9900001 THEN 'not_available' ELSE 'ok' END AS dec_flag,
        300.0 AS prod_t,
        y.year = 2024 AS dec_preliminary
 FROM bbp.municipality_geom g

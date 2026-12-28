@@ -390,6 +390,12 @@ def _openapi(root: str, crops: list[str]) -> dict:
             year=whole,
             area_satellite_ha={**number_or_null, "description": "MapBiomas, hectares"},
             area_ibge_ha={**number_or_null, "description": "IBGE PAM, declared, hectares"},
+            area_ibge_flag={
+                **text,
+                "nullable": True,
+                "description": "What IBGE's SIDRA says of the declared area: ok, zero (a measured "
+                "zero), not_available (IBGE has no value to give), suppressed or no_record",
+            },
             area_ibge_preliminary={"type": "boolean"},
             ratio_satellite_to_ibge={
                 **number_or_null,
