@@ -48,12 +48,15 @@ describe('rankWithin', () => {
   const uf: Record<string, string> = { a: 'MT', b: 'MT', c: 'MT', d: 'GO', e: 'MT' }
   const values = { a: 5, b: null, c: 9, d: 100, e: 0 }
 
-  it('orders one state by value and leaves units without a value out', () => {
+  it('orders one state by value and leaves units without a value or with a 0 out', () => {
     expect(rankWithin(values, code => uf[code], 'MT')).toEqual([
       { code: 'c', value: 9, rank: 1 },
       { code: 'a', value: 5, rank: 2 },
-      { code: 'e', value: 0, rank: 3 },
     ])
+  })
+
+  it('keeps a 0 of the ratio, which is a value: nothing observed where area is declared', () => {
+    expect(rankWithin(values, code => uf[code], 'MT', '1').map(r => r.code)).toEqual(['c', 'a', 'e'])
   })
 
   it('keeps the selected unit in the short list when it ranks low', () => {

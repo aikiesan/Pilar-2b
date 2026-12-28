@@ -68,7 +68,7 @@ export default function SidePanel({
   const ranked = useMemo(
     () =>
       map && !map.unavailable && state.level !== 'uf' && area.uf
-        ? rankWithin(map.values, code => unitsByCode.get(code)?.uf, area.uf)
+        ? rankWithin(map.values, code => unitsByCode.get(code)?.uf, area.uf, map.unit)
         : [],
     [map, state.level, area.uf, unitsByCode],
   )

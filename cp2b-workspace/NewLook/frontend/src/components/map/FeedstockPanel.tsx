@@ -87,9 +87,12 @@ export default function FeedstockPanel({ variable, data, area, place, unitsByCod
       {ranked.length > 0 && area.uf && (
         <>
           <h3 className="text-base font-bold">{t('within', { uf: area.uf })}</h3>
-          <p className="text-[0.8125rem] text-ink-muted">
-            {own ? t('rank', { rank: own.rank, n: ranked.length, uf: area.uf }) : t('rank_none', { n: ranked.length, uf: area.uf })}
-          </p>
+          {/* A 0 has a value and no rank: neither sentence is true of it. */}
+          {(own || value !== 0) && (
+            <p className="text-[0.8125rem] text-ink-muted">
+              {own ? t('rank', { rank: own.rank, n: ranked.length, uf: area.uf }) : t('rank_none', { n: ranked.length, uf: area.uf })}
+            </p>
+          )}
           <ol className="m-0 flex list-none flex-col gap-0.5 p-0 text-[0.8125rem]">
             {shortList(ranked, area.code).map((row) => {
               const active = row.code === area.code;
