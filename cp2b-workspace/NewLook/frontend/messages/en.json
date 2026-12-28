@@ -4150,7 +4150,6 @@
       "between": "{a} to {b}",
       "over": "{v} and over",
       "no_breaks": "Too few values to draw classes",
-      "zero": "0",
       "novalue": "zero or not reported",
       "blank": "no ratio (source missing, zero or not comparable)",
       "quality": "{n} of {total} {units} with a value above zero",

@@ -146,6 +146,13 @@ describe('map styles', () => {
     expect(polygonStyle(map('1', { b: null }), 'b', { thin: 0.3, display: 'fill', hidden: none }).fillColor).toBe(CLASS_COLOR.blank)
   })
 
+  it('draws a zero exactly as a missing value, so the two never look different', () => {
+    const m = map('ha', { a: 35, z: 0, n: null })
+    const fill = { thin: 0.3, display: 'fill' as const, hidden: none }
+    expect(polygonStyle(m, 'z', fill)).toEqual(polygonStyle(m, 'n', fill))
+    expect(polygonStyle(m, 'z', { ...fill, opacity: 0.7 })).toEqual(polygonStyle(m, 'n', { ...fill, opacity: 0.7 }))
+  })
+
   it('draws a hidden class as paper', () => {
     expect(polygonStyle(map('ha', { a: 35 }), 'a', { thin: 0.3, display: 'fill', hidden: new Set(['q4'] as const) }).fillColor).toBe(PAPER)
   })

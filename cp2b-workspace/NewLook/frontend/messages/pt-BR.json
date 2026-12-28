@@ -4150,7 +4150,6 @@
       "between": "{a} a {b}",
       "over": "{v} ou mais",
       "no_breaks": "Poucos valores para desenhar classes",
-      "zero": "0",
       "novalue": "zero ou não informado",
       "blank": "sem razão (fonte ausente, zero ou não comparável)",
       "quality": "{n} de {total} {units} com valor acima de zero",

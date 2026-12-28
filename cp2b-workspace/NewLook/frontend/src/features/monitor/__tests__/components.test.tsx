@@ -99,12 +99,13 @@ describe('MunicipalitySearch', () => {
 
 describe('LegendCard', () => {
   const legendProps = { hidden: new Set<ClassKey>(), onToggleClass: jest.fn(), onShowAll: jest.fn(), collapsed: false, onCollapsedChange: jest.fn() }
-  it('prints each class with its range beside the swatch, the zero and no-value swatches, and the counts', async () => {
+  it('prints each class with its range beside the swatch, one swatch for zero or not reported, and the counts', async () => {
     const { container } = render(<LegendCard state={STATE} map={PAM} loading={false} error={null} {...legendProps} />)
     expect(screen.getByRole('heading', { name: 'Soja, área, 2024' })).toBeInTheDocument()
     expect(screen.getAllByRole('checkbox')).toHaveLength(5)
     expect(screen.getByRole('checkbox', { name: /abaixo de 107/ })).toBeChecked()
     expect(screen.getByText('zero ou não informado')).toBeInTheDocument()
+    expect(screen.queryByText('0')).not.toBeInTheDocument()
     expect(screen.getByText(/1\.676 de 5\.571 municípios com valor/)).toBeInTheDocument()
     expect(screen.getByText(/quantis, provisórios/)).toBeInTheDocument()
     expect(screen.getByText(/pam_declared/)).toBeInTheDocument()
@@ -208,6 +209,23 @@ describe('SidePanel', () => {
     expect(onHover).toHaveBeenCalled()
     fireEvent.click(second)
     expect(onSelect).toHaveBeenCalled()
+  })
+
+  it.each(['pam', 'mapbiomas'] as const)('reads the same for a 0 and for a missing value of %s, as the map draws them', source => {
+    const text = (value: number | null) => {
+      const { container, unmount } = wrap(<SidePanel {...base} map={{ ...PAM, source, values: { ...PAM.values, '5102504': value } }} />)
+      expect(screen.getByText('Sem valor: zero ou não informado.')).toBeInTheDocument()
+      expect(screen.queryByText(/^Posição/)).not.toBeInTheDocument()
+      const all = container.textContent
+      unmount()
+      return all
+    }
+    expect(text(0)).toBe(text(null))
+  })
+
+  it('keeps a ratio of 0 as a figure', () => {
+    wrap(<SidePanel {...base} state={{ ...base.state, source: 'ratio' }} map={{ ...RATIO, values: { ...RATIO.values, '5102504': 0 } }} />)
+    expect(screen.queryByText(/^Sem razão/)).not.toBeInTheDocument()
   })
 
   it('says "no ratio" for a blank unit instead of showing a figure', () => {

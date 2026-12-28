@@ -167,12 +167,6 @@ export default function LegendCard({
           <p className='text-sm text-ink-muted'>{t('legend.no_breaks')}</p>
         )}
         <ul className='m-0 flex list-none flex-col gap-1 p-0 text-sm'>
-          {!ratio && (
-            <li className='flex items-center gap-2'>
-              <Swatch color={CLASS_COLOR.zero} />
-              {t('legend.zero')}
-            </li>
-          )}
           <li className='flex items-center gap-2'>
             <Swatch color={ratio ? CLASS_COLOR.blank : CLASS_COLOR.novalue} dashed={ratio} />
             {ratio ? t('legend.blank') : t('legend.novalue')}

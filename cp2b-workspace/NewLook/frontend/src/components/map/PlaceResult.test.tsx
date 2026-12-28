@@ -83,6 +83,13 @@ describe('CropResult', () => {
     expect(screen.queryByText(/º de/)).not.toBeInTheDocument();
   });
 
+  it('reads a 0 of either source as zero or not reported, as the crop map draws it', () => {
+    mockSeries = { area: { ...pam('ha', [[2024, 0]]), series: [{ source: 'mapbiomas', points: [{ year: 2024, value: 0 }] }, { source: 'pam', points: [{ year: 2024, value: 0 }] }] } as unknown as TimeseriesResponse };
+    render(crop('5107909', { map: { ...map, values: { ...map.values, '5107909': 0 } } }));
+    expect(screen.getAllByText('zero ou não informado')).toHaveLength(2);
+    expect(screen.queryByText(/º de/)).not.toBeInTheDocument();
+  });
+
   describe('the two areas side by side', () => {
     type Points = { year: number; value: number | null }[];
     const both = (obs: Points, dec: Points, ratio: Points, over = {}) =>
