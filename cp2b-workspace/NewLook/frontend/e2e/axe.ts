@@ -8,6 +8,13 @@ import type { Page } from '@playwright/test';
 const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 export async function axeViolations(page: Page): Promise<string[]> {
+  // A fade in progress reads as low contrast, and one can start again while axe runs. Show
+  // every element at its settled style, as the reduced-motion rule in globals.css does.
+  await page.addStyleTag({
+    content:
+      '*, *::before, *::after { animation-delay: 0s !important; animation-duration: 0.001ms !important; ' +
+      'animation-iteration-count: 1 !important; transition-delay: 0s !important; transition-duration: 0.001ms !important; }',
+  });
   await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') });
   return page.evaluate(async (tags) => {
     // next dev only: the TanStack Query button sits on top of the phone tab bar.
