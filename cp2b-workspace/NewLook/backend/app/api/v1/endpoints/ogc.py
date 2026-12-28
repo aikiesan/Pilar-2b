@@ -141,9 +141,14 @@ def _collection(root: str, crop: str, rel: dict, summary: dict) -> dict:
         "id": crop,
         "title": f"{CROP_NAMES.get(crop, crop)}: area by municipality and year",
         "description": (
-            f"{ABOUT} One feature per municipality and year. A null area is zero or not "
-            "reported, or the satellite does not map the crop; a null ratio means the two areas "
-            f"cannot be compared. Release {rel['release_id']}, version {rel['version']} "
+            f"{ABOUT} One feature per municipality and year; where there is none, both "
+            "areas are zero or not reported. area_ibge_flag says why area_ibge_ha is null: "
+            "not_available means IBGE publishes no value for it, suppressed means IBGE "
+            "withholds it, and no_record means IBGE has no row for that municipality, crop and "
+            "year. None of them is a zero, which is served as 0 with the flag zero. The flag is "
+            "null in a release without flags. A null area_satellite_ha means the satellite does "
+            "not map that crop or year. A null ratio means the two areas cannot be compared. "
+            f"Release {rel['release_id']}, version {rel['version']} "
             f"({rel['label']})."
         ),
         "attribution": "PILAR-2b (UNICAMP), from MapBiomas and IBGE (PAM)",
@@ -394,7 +399,8 @@ def _openapi(root: str, crops: list[str]) -> dict:
                 **text,
                 "nullable": True,
                 "description": "What IBGE's SIDRA says of the declared area: ok, zero (a measured "
-                "zero), not_available (IBGE has no value to give), suppressed or no_record",
+                "zero), not_available (IBGE has no value to give), not_applicable, suppressed or "
+                "no_record (IBGE has no row for that municipality, crop and year)",
             },
             area_ibge_preliminary={"type": "boolean"},
             ratio_satellite_to_ibge={

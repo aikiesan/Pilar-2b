@@ -29,11 +29,12 @@ One collection per crop. One feature per municipality and year, with the id `<IB
 |---|---|
 | `area_satellite_ha` | Area counted in satellite images (MapBiomas), hectares |
 | `area_ibge_ha` | Area declared to IBGE (PAM), hectares |
-| `area_ibge_flag` | What SIDRA says of that area: `ok`, `zero` (measured), `not_available` (IBGE's `...`), `suppressed` or `no_record`; null where the release has no flags |
+| `area_ibge_flag` | What SIDRA says of that area: `ok`, `zero` (measured), `not_available` (IBGE's `...`), `suppressed` or `no_record` (IBGE has no row for that municipality, crop and year); null where the release has no flags |
 | `area_ibge_preliminary` | IBGE's value for that year is preliminary |
 | `ratio_satellite_to_ibge` | bbp's ratio of the two, passed on and never computed here |
 
-A null area is zero or not reported, or the satellite does not map the crop. A null ratio means the areas cannot be
+A municipality and year without a feature is zero or not reported in both sources. A null `area_ibge_ha` has its reason in
+`area_ibge_flag`; a null `area_satellite_ha` means the satellite does not map that crop or year. A null ratio means the areas cannot be
 compared; both areas may still be there. A municipality IBGE marks `not_available` is listed with a null
 `area_ibge_ha` and that flag; its satellite area is as measured, 0 included.
 

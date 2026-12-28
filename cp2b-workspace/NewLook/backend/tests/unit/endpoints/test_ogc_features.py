@@ -265,3 +265,9 @@ def test_the_api_definition_declares_the_sidra_flag(client):
     flag = schemas["feature"]["properties"]["properties"]["properties"]["area_ibge_flag"]
     assert flag["type"] == "string" and flag["nullable"] is True
     assert "not_available" in flag["description"]
+
+
+def test_the_collection_explains_a_null_declared_area(client):
+    text = client.get(f"{ROOT}/collections/soybean").json()["description"]
+    for word in ("area_ibge_flag", "not_available", "no_record"):
+        assert word in text
