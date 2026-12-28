@@ -992,7 +992,8 @@ def _checks_from_table(cur, rel: dict) -> tuple[list[dict], list[dict]]:
     """Stages (one per stage and group) and findings (failed checks) from bbp's `checks`.
 
     A row's `severity` is the level the check has when it fails, so a passing
-    check counts as a pass whatever its severity.
+    check counts as a pass whatever its severity. A failed `info` check is a
+    note: neither an error nor a warning, and not a finding.
     """
     frm, params = _from(cur, rel, "checks")
     cur.execute(
@@ -1008,6 +1009,8 @@ def _checks_from_table(cur, rel: dict) -> tuple[list[dict], list[dict]]:
         )
         if r["passed"]:
             c["pass"] += 1
+            continue
+        if r["severity"] == "info":
             continue
         c["warn" if r["severity"] == "warn" else "error"] += 1
         findings.append(

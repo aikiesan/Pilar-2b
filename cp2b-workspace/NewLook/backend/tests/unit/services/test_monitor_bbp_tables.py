@@ -662,3 +662,22 @@ def test_every_answer_names_its_release(build):
         "SYNTHETIC B",
         "0.1.0",
     )
+
+
+def test_a_failed_info_check_is_neither_an_error_nor_a_warning():
+    def row(name, passed, severity):
+        return {
+            "stage": "ingest",
+            "group": "ingest",
+            "name": name,
+            "passed": passed,
+            "severity": severity,
+            "detail": None,
+        }
+
+    rows = [row("i1", False, "info"), row("i2", True, "info"), row("e1", True, "error")]
+    out = svc.get_checks(SqlCur(NEW_TABLES, checks=rows), None)
+    assert out["stages"] == [
+        {"stage": "ingest", "group": "ingest", "pass": 2, "warn": 0, "error": 0}
+    ]
+    assert out["findings"] == []
