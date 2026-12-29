@@ -14,8 +14,8 @@ class TestMainApplication:
 
     def test_app_creation(self, test_app):
         """Test that FastAPI app is created properly"""
-        assert test_app.title == "PILAR-2b V3 API"
-        assert test_app.version == "3.1.0"
+        assert test_app.title == "PILAR-2b API"
+        assert test_app.version == "4.0.0"
         assert test_app.docs_url == "/docs"
         assert test_app.redoc_url == "/redoc"
 
@@ -31,8 +31,8 @@ class TestMainApplication:
         for field in expected_fields:
             assert field in data
 
-        assert data["message"] == "PILAR-2b V3 API"
-        assert data["version"] == "3.1.0"
+        assert data["message"] == "PILAR-2b API"
+        assert data["version"] == "4.0.0"
         assert data["docs"] == "/docs"
         assert data["status"] == "running"
 
@@ -75,8 +75,8 @@ class TestMainApplication:
         assert "paths" in schema
 
         # Verify basic schema structure
-        assert schema["info"]["title"] == "PILAR-2b V3 API"
-        assert schema["info"]["version"] == "3.1.0"
+        assert schema["info"]["title"] == "PILAR-2b API"
+        assert schema["info"]["version"] == "4.0.0"
 
     def test_nonexistent_endpoint(self, client: TestClient):
         """Test 404 handling for non-existent endpoints"""

@@ -12,7 +12,7 @@ def test_import_app():
     from app.main import app
 
     assert app is not None
-    assert app.title == "PILAR-2b V3 API"
+    assert app.title == "PILAR-2b API"
 
 
 def test_basic_test_framework():
@@ -34,5 +34,5 @@ def test_app_instance():
     # Check app properties
     assert hasattr(app, "title")
     assert hasattr(app, "version")
-    assert app.title == "PILAR-2b V3 API"
-    assert app.version == "3.1.0"
+    assert app.title == "PILAR-2b API"
+    assert app.version == "4.0.0"

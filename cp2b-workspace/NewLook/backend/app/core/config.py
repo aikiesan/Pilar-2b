@@ -17,8 +17,8 @@ class Settings(BaseSettings):
     """Application settings loaded from environment variables"""
 
     # App settings
-    APP_NAME: str = "PILAR-2b V3 API"
-    VERSION: str = "3.1.0"
+    APP_NAME: str = "PILAR-2b API"
+    VERSION: str = "4.0.0"
     APP_ENV: str = "development"  # development, staging, production
     DEBUG: bool = False  # Default to False for security - can be overridden by env var
     HOST: str = "0.0.0.0"

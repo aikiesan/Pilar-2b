@@ -1,6 +1,170 @@
 {
-  "_comment": "Patch notes, newest first. Each entry carries its own pt-BR and en text, deliberately OUTSIDE messages/*.json: the catalogs are gated by check-i18n-parity.mjs, and threading one release note through two catalogs per deploy makes writing a note a chore nobody does. scripts/check-patch-notes.mjs enforces that both locales are present here instead. `date` is ISO 8601 WITH offset -- it is rendered in the reader's locale, so a bare date would drift a day across timezones. `kind` must be one of: added, changed, fixed, security, data.",
+  "_comment": "Patch notes, newest first. Each entry carries its own pt-BR and en text, deliberately OUTSIDE messages/*.json: the catalogs are gated by check-i18n-parity.mjs, and threading one release note through two catalogs per deploy makes writing a note a chore nobody does. scripts/check-patch-notes.mjs enforces that both locales are present here instead. `date` is ISO 8601 WITH offset -- it is rendered in the reader's locale, so a bare date would drift a day across timezones. `kind` must be one of: added, changed, fixed, security, data. `stage`, optional, is the period a change reached main: changes that share one follow each other, oldest first, under one heading.",
   "entries": [
+    {
+      "version": "4.0.0",
+      "date": "2027-01-04T12:00:00-03:00",
+      "title": {
+        "pt-BR": "Monitor de Biomassa para o Brasil inteiro e um mapa novo",
+        "en": "A Biomass Monitor for all of Brazil and a new map"
+      },
+      "changes": [
+        {
+          "stage": {
+            "pt-BR": "23 de novembro de 2026",
+            "en": "23 November 2026"
+          },
+          "kind": "added",
+          "text": {
+            "pt-BR": "Com uma conta aprovada, o mapa tem ferramentas para ver o uso do solo em volta de um ponto, comparar dois municípios, juntar resíduos em volta de um ponto, achar municípios parecidos e ver até onde um caminhão chega.",
+            "en": "With an approved account, the map has tools to see the land around a point, compare two municipalities, gather residues around a point, find similar municipalities and see how far a truck can reach."
+          }
+        },
+        {
+          "stage": {
+            "pt-BR": "23 de novembro de 2026",
+            "en": "23 November 2026"
+          },
+          "kind": "added",
+          "text": {
+            "pt-BR": "O pedido de conta é feito no próprio site, com confirmação por e-mail e aprovação da equipe.",
+            "en": "You can ask for an account on the site, with e-mail confirmation and approval by the team."
+          }
+        },
+        {
+          "stage": {
+            "pt-BR": "23 de novembro de 2026",
+            "en": "23 November 2026"
+          },
+          "kind": "changed",
+          "text": {
+            "pt-BR": "Pontos e círculos, coloridos pela origem do resíduo, tomam o lugar do mapa de calor e das bolhas.",
+            "en": "Dots and circles, coloured by the residue's origin, replace the heat map and the bubbles."
+          }
+        },
+        {
+          "stage": {
+            "pt-BR": "28 de novembro a 3 de dezembro de 2026",
+            "en": "28 November to 3 December 2026"
+          },
+          "kind": "changed",
+          "text": {
+            "pt-BR": "A página de cada município foi refeita: onde fica, quem vive lá, o uso do solo, a produção e a energia dos resíduos.",
+            "en": "Each municipality's page was rebuilt: where it is, who lives there, land use, production and the energy in its residues."
+          }
+        },
+        {
+          "stage": {
+            "pt-BR": "28 de novembro a 3 de dezembro de 2026",
+            "en": "28 November to 3 December 2026"
+          },
+          "kind": "added",
+          "text": {
+            "pt-BR": "Há uma lista de todos os municípios, páginas por região e um ranking de São Paulo.",
+            "en": "There is a list of all municipalities, pages by region and a ranking for São Paulo."
+          }
+        },
+        {
+          "stage": {
+            "pt-BR": "8 a 11 de dezembro de 2026",
+            "en": "8 to 11 December 2026"
+          },
+          "kind": "added",
+          "text": {
+            "pt-BR": "O Monitor de Biomassa mostra, ano a ano, a área das culturas em todo o Brasil por duas fontes: o satélite (MapBiomas) e o que foi declarado ao IBGE (PAM). Mostra também a produção e o resíduo.",
+            "en": "The Biomass Monitor shows, year by year, crop areas across Brazil from two sources: the satellite (MapBiomas) and what was declared to IBGE (PAM). It also shows production and residue."
+          }
+        },
+        {
+          "stage": {
+            "pt-BR": "8 a 11 de dezembro de 2026",
+            "en": "8 to 11 December 2026"
+          },
+          "kind": "changed",
+          "text": {
+            "pt-BR": "O mapa passou a ocupar a tela toda e a pintar também culturas, rebanhos, aquicultura e resíduos urbanos de todo o país.",
+            "en": "The map now fills the screen and also paints crops, herds, aquaculture and urban waste for the whole country."
+          }
+        },
+        {
+          "stage": {
+            "pt-BR": "23 a 26 de dezembro de 2026",
+            "en": "23 to 26 December 2026"
+          },
+          "kind": "changed",
+          "text": {
+            "pt-BR": "Um só painel ao lado do mapa reúne potencial, camadas, análises e fontes, e uma só busca leva ao Brasil, a uma região, a um estado ou a um município.",
+            "en": "One panel beside the map holds potential, layers, analyses and sources, and one search reaches Brazil, a region, a state or a municipality."
+          }
+        },
+        {
+          "stage": {
+            "pt-BR": "23 a 26 de dezembro de 2026",
+            "en": "23 to 26 December 2026"
+          },
+          "kind": "changed",
+          "text": {
+            "pt-BR": "O mapa abre mais rápido na primeira visita.",
+            "en": "The map opens faster on the first visit."
+          }
+        },
+        {
+          "stage": {
+            "pt-BR": "23 a 26 de dezembro de 2026",
+            "en": "23 to 26 December 2026"
+          },
+          "kind": "data",
+          "text": {
+            "pt-BR": "A licença dos dados aparece como CC BY-NC 4.0: uso livre com citação, sem fins comerciais.",
+            "en": "The data licence is stated as CC BY-NC 4.0: free to use with credit, not for commercial purposes."
+          }
+        },
+        {
+          "stage": {
+            "pt-BR": "27 a 29 de dezembro de 2026",
+            "en": "27 to 29 December 2026"
+          },
+          "kind": "added",
+          "text": {
+            "pt-BR": "No mapa, a ficha de cada lugar mostra a área do satélite e a do IBGE lado a lado, com a razão entre elas. Quando falta um valor, ela diz por quê.",
+            "en": "On the map, each place's card shows the satellite's area and IBGE's side by side, with the ratio between them. Where a value is missing, it says why."
+          }
+        },
+        {
+          "stage": {
+            "pt-BR": "27 a 29 de dezembro de 2026",
+            "en": "27 to 29 December 2026"
+          },
+          "kind": "added",
+          "text": {
+            "pt-BR": "As áreas por município também saem por um serviço no padrão OGC API - Features, que programas de mapas podem ler direto.",
+            "en": "The areas by municipality are also served in the OGC API - Features standard, which mapping software can read directly."
+          }
+        },
+        {
+          "stage": {
+            "pt-BR": "27 a 29 de dezembro de 2026",
+            "en": "27 to 29 December 2026"
+          },
+          "kind": "fixed",
+          "text": {
+            "pt-BR": "Textos e botões mais fáceis de ler e de usar no tema escuro, no celular, com o teclado e com leitores de tela.",
+            "en": "Text and buttons are easier to read and use in the dark theme, on phones, with the keyboard and with screen readers."
+          }
+        },
+        {
+          "stage": {
+            "pt-BR": "Versão 4.0.0",
+            "en": "Version 4.0.0"
+          },
+          "kind": "changed",
+          "text": {
+            "pt-BR": "Esta versão reúne essas etapas e dá sequência às atualizações de setembro e outubro, abaixo. A partir dela, o número é o mesmo nas novidades, na citação e no GitHub. As versões 3.2.0 a 3.8.5 são anteriores à 3.1.0 publicada no GitHub em novembro de 2026.",
+            "en": "This version brings those stages together and follows the September and October updates below. From here on, the number is the same in the news, the citation and GitHub. Versions 3.2.0 to 3.8.5 are older than the 3.1.0 published on GitHub in November 2026."
+          }
+        }
+      ]
+    },
     {
       "version": "3.8.5",
       "date": "2026-10-21T12:00:00-03:00",
