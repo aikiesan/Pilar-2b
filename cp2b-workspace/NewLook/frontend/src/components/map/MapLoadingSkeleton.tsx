@@ -112,7 +112,7 @@ export default function MapLoadingSkeleton() {
     <div
       role="status"
       aria-live="polite"
-      className="w-full h-full bg-gray-50 flex items-center justify-center px-4"
+      className="w-full h-full bg-paper flex items-center justify-center px-4"
     >
       <div className="biogas-loader-enter flex flex-col items-center text-center max-w-sm">
         <DigesterDrawing />
