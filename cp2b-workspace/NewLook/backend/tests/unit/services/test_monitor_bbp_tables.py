@@ -45,6 +45,9 @@ class SqlCur:
 
     def execute(self, sql, params=None):
         self.sql.append((sql, list(params or [])))
+        if "has_table_privilege" in sql:  # the built outlines: this fake has none
+            self._rows = []
+            return
         if "to_regclass" in sql:
             name = params[0].removeprefix("bbp.v_").removesuffix("_all")
             self._rows = [{"v": params[0] if name in self.published else None}]
@@ -629,3 +632,52 @@ def test_years_in_range_pass_through():
     assert svc._year("1985", "year") == 1985
     assert svc._year("2025", "year_to") == 2025
     assert svc._year(None, "year") is None
+
+
+# ---------------------------------------------------------------------------
+# Release identity and check severities
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "build",
+    [
+        svc.get_releases,
+        lambda cur: svc.get_crops(cur, None),
+        lambda cur: svc.get_coverage(cur, None),
+        lambda cur: svc.get_areas(cur, None, "brazil", None, None),
+        lambda cur: svc.get_areas(cur, None, "uf", None, None),
+        lambda cur: svc.get_place_crops(cur, None, ["SP"]),
+        lambda cur: svc.get_timeseries(cur, None, "soybean", "uf", "SP", "area", None, None),
+        lambda cur: svc.get_checks(cur, None),
+        lambda cur: svc.get_geometry(cur, None, "uf"),
+        lambda cur: svc.get_map(cur, None, "soybean", "area", "pam", "2024", "municipality"),
+    ],
+    ids="releases crops coverage brazil areas place-crops timeseries checks geometry map".split(),
+)
+def test_every_answer_names_its_release(build):
+    out = build(SqlCur(NEW_TABLES, crop_area=_ca([])))
+    assert (out["release_id"], out["release_label"], out["release_version"]) == (
+        2,
+        "SYNTHETIC B",
+        "0.1.0",
+    )
+
+
+def test_a_failed_info_check_is_neither_an_error_nor_a_warning():
+    def row(name, passed, severity):
+        return {
+            "stage": "ingest",
+            "group": "ingest",
+            "name": name,
+            "passed": passed,
+            "severity": severity,
+            "detail": None,
+        }
+
+    rows = [row("i1", False, "info"), row("i2", True, "info"), row("e1", True, "error")]
+    out = svc.get_checks(SqlCur(NEW_TABLES, checks=rows), None)
+    assert out["stages"] == [
+        {"stage": "ingest", "group": "ingest", "pass": 2, "warn": 0, "error": 0}
+    ]
+    assert out["findings"] == []

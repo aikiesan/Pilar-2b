@@ -48,12 +48,15 @@ describe('rankWithin', () => {
   const uf: Record<string, string> = { a: 'MT', b: 'MT', c: 'MT', d: 'GO', e: 'MT' }
   const values = { a: 5, b: null, c: 9, d: 100, e: 0 }
 
-  it('orders one state by value and leaves units without a value out', () => {
+  it('orders one state by value and leaves units without a value or with a 0 out', () => {
     expect(rankWithin(values, code => uf[code], 'MT')).toEqual([
       { code: 'c', value: 9, rank: 1 },
       { code: 'a', value: 5, rank: 2 },
-      { code: 'e', value: 0, rank: 3 },
     ])
+  })
+
+  it('keeps a 0 of the ratio, which is a value: nothing observed where area is declared', () => {
+    expect(rankWithin(values, code => uf[code], 'MT', '1').map(r => r.code)).toEqual(['c', 'a', 'e'])
   })
 
   it('keeps the selected unit in the short list when it ranks low', () => {
@@ -141,6 +144,13 @@ describe('map styles', () => {
     const ratio = polygonStyle(map('1', { a: 1, b: null }), 'a', { thin: 0.3, display: 'fill', hidden: none })
     expect(ratio).toMatchObject({ fillColor: CLASS_COLOR.d3, color: DRAWN_EDGE })
     expect(polygonStyle(map('1', { b: null }), 'b', { thin: 0.3, display: 'fill', hidden: none }).fillColor).toBe(CLASS_COLOR.blank)
+  })
+
+  it('draws a zero exactly as a missing value, so the two never look different', () => {
+    const m = map('ha', { a: 35, z: 0, n: null })
+    const fill = { thin: 0.3, display: 'fill' as const, hidden: none }
+    expect(polygonStyle(m, 'z', fill)).toEqual(polygonStyle(m, 'n', fill))
+    expect(polygonStyle(m, 'z', { ...fill, opacity: 0.7 })).toEqual(polygonStyle(m, 'n', { ...fill, opacity: 0.7 }))
   })
 
   it('draws a hidden class as paper', () => {

@@ -4150,7 +4150,6 @@
       "between": "{a} to {b}",
       "over": "{v} and over",
       "no_breaks": "Too few values to draw classes",
-      "zero": "0",
       "novalue": "zero or not reported",
       "blank": "no ratio (source missing, zero or not comparable)",
       "quality": "{n} of {total} {units} with a value above zero",
@@ -4213,7 +4212,8 @@
         "zero": "reported zero in {years}",
         "not_available": "not available in {years}",
         "not_applicable": "not applicable in {years}",
-        "suppressed": "withheld in {years}"
+        "suppressed": "withheld in {years}",
+        "no_record": "IBGE has no record for {years}"
       }
     },
     "panel": {

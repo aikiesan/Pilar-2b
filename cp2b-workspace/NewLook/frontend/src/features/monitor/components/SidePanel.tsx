@@ -11,6 +11,7 @@ import { ChevronsRight } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import type { AreaProps, MapResponse } from '../api/types'
 import { useTimeseries } from '../api/queries'
+import { shownValue } from '../lib/classes'
 import { rankWithin, shortList } from '../lib/rank'
 import type { MonitorState } from '../lib/state'
 import { viewTitle } from './LegendCard'
@@ -55,7 +56,7 @@ export default function SidePanel({
   const t = useTranslations('monitor')
   const f = useMonitorFormat()
   const series = useTimeseries(release, { crop: state.crop, level: state.level, code: area.code, metric: state.qty })
-  const value = map && !map.unavailable ? map.values[area.code] : undefined
+  const value = map && !map.unavailable ? shownValue(map.values[area.code], map.unit) : null
   const name = area.name ?? (t.has(`uf.${ufKey(area.code)}`) ? t(`uf.${ufKey(area.code)}`) : area.code)
   const place =
     state.level === 'uf'
@@ -68,7 +69,7 @@ export default function SidePanel({
   const ranked = useMemo(
     () =>
       map && !map.unavailable && state.level !== 'uf' && area.uf
-        ? rankWithin(map.values, code => unitsByCode.get(code)?.uf, area.uf)
+        ? rankWithin(map.values, code => unitsByCode.get(code)?.uf, area.uf, map.unit)
         : [],
     [map, state.level, area.uf, unitsByCode],
   )
@@ -109,7 +110,7 @@ export default function SidePanel({
 
       {map && !map.unavailable && (
         <div>
-          {value === null || value === undefined ? (
+          {value === null ? (
             <p className='rounded-lg bg-paper-sunken px-3 py-2 text-sm'>
               {map.unit === '1' ? t('panel.no_ratio') : t('panel.no_value')}
             </p>

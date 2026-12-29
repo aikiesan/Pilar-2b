@@ -4,6 +4,7 @@
  * The Monitor's queries are stubbed with the captured synthetic samples.
  */
 import { act, renderHook } from '@testing-library/react';
+import type { MapResponse } from '@/features/monitor/api/types';
 import { useBrazilView } from './useBrazilView';
 
 jest.mock('next-intl', () => jest.requireActual('@/test/mocks/next-intl-real'));
@@ -115,6 +116,16 @@ describe('useBrazilView', () => {
     act(() => result.current.update({ area: null }));
     expect(result.current.selectedCode).toBeNull();
     expect(new URLSearchParams(window.location.search).has('area')).toBe(false);
+  });
+
+  it('names a 0 of a crop as zero or not reported on hover, as it is drawn, and keeps a ratio of 0', () => {
+    const { result } = renderHook(() => useBrazilView(true, 'scope=br&level=uf'));
+    const map = (unit: string) => ({ unit, values: { SP: 0, MT: null, PR: 5 } }) as unknown as MapResponse;
+    const said = (code: string, unit = 'ha') => result.current.tooltip(code, map(unit)).split(': ')[1];
+    expect(said('SP')).toBe('zero ou não informado');
+    expect(said('SP')).toBe(said('MT'));
+    expect(said('PR')).toBe('5 ha');
+    expect(said('SP', '1')).toMatch(/^0/);
   });
 
   it('never selects a code the geometry does not have', () => {

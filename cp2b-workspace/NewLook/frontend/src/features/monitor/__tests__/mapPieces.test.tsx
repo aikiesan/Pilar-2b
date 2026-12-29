@@ -105,6 +105,35 @@ describe('SeriesChart SIDRA flags', () => {
     expect(screen.getByText('SIDRA: não disponível em 2020; sigilo em 2019')).toBeInTheDocument()
   })
 
+  it('names the years IBGE has no record of in their own note, apart from the SIDRA symbols', () => {
+    const noRecord: TimeseriesResponse = {
+      ...flagged,
+      series: flagged.series.map(s =>
+        s.source !== 'pam'
+          ? s
+          : {
+              ...s,
+              points: s.points.map(p =>
+                p.year === 2019 || p.year === 2020 ? { ...p, value: null, flag: 'no_record' as const }
+                  : p.year === 2021 ? { ...p, value: null, flag: 'suppressed' as const }
+                    : p
+              ),
+            }
+      ),
+    }
+    render(<SeriesChart data={noRecord} preliminaryYears={[2025]} showPreliminary={false} compact />)
+    expect(screen.getByText('O IBGE não tem registro para 2019, 2020')).toBeInTheDocument()
+    expect(screen.getByText('SIDRA: sigilo em 2021')).toBeInTheDocument()
+  })
+
+  it('gives the reason even when there is no line to draw', () => {
+    const point = (year: number) => ({ year, value: null, min: null, max: null, preliminary: false, flag: 'no_record' as const })
+    const empty: TimeseriesResponse = { ...base, ratio: undefined, series: base.series.map(s => ({ ...s, points: s.source === 'pam' ? [2008, 2009].map(point) : [] })) }
+    render(<SeriesChart data={empty} preliminaryYears={[]} showPreliminary={false} compact />)
+    expect(screen.getByText('O IBGE não tem registro para 2008, 2009')).toBeInTheDocument()
+    expect(screen.queryByText(/SIDRA:/)).not.toBeInTheDocument()
+  })
+
   it('has no flag line when no point carries a flag', () => {
     render(<SeriesChart data={base} preliminaryYears={[2025]} showPreliminary={false} compact />)
     expect(screen.queryByText(/SIDRA:/)).not.toBeInTheDocument()

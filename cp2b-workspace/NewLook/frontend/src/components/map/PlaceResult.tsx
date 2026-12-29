@@ -98,9 +98,10 @@ export function CropResult({ release, state, area, name, map, failed = false, un
       : t('rank_state', { rank: own.rank, n: ranked.length, units: tm(`levels_plural.${state.level}`), uf: area.uf ?? '' })
     : undefined;
 
-  const figure = (metric: Metric, value: number | null | undefined, unit: string, year: number | null): ResultFigure => ({
+  // Amounts only: a 0 reads as the map draws it, "zero or not reported". undefined is still loading.
+  const figure = (metric: Metric, served: number | null | undefined, unit: string, year: number | null): ResultFigure => ({
     label: year === null ? tm(`metrics.${metric}`) : t('in_year', { metric: tm(`metrics.${metric}`), year }),
-    value: typeof value === 'number' ? format.compact(value) : value,
+    value: served ? format.compact(served) : served === undefined ? undefined : null,
     unit,
     noValue: tm('legend.novalue'),
   });

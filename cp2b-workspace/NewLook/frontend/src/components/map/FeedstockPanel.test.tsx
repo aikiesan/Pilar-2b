@@ -50,8 +50,8 @@ describe('FeedstockPanel', () => {
     expect(screen.getByText('60.000')).toBeInTheDocument();
     expect(screen.getByText('mil m³')).toBeInTheDocument();
     expect(screen.getByText('SNIS, 2022, como publicado')).toBeInTheDocument();
-    // A served zero ranks; a missing value does not.
-    expect(screen.getByText('2º de 3 municípios com valor em SP')).toBeInTheDocument();
+    // Neither a served zero nor a missing value ranks.
+    expect(screen.getByText('2º de 2 municípios com valor em SP')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /São Paulo/ }));
     expect(onSelect).toHaveBeenCalledWith('3550308');
   });
@@ -59,13 +59,15 @@ describe('FeedstockPanel', () => {
   it('says "sem dado" for a municipality without an answer, never zero', () => {
     renderPanel('3516606');
     expect(screen.getByText(/Sem dado: o município não respondeu/)).toBeInTheDocument();
-    expect(screen.getByText('3 municípios em SP têm valor; este não')).toBeInTheDocument();
+    expect(screen.getByText('2 municípios em SP têm valor; este não')).toBeInTheDocument();
   });
 
   it('shows a served zero as 0', () => {
     renderPanel('3548500');
-    // The headline value (the ranked list shows the same 0 on Santos's row).
-    expect(screen.getAllByText('0')[0]).toHaveClass('text-[2.0625rem]');
+    // The headline value only: a 0 has no row in the ranked list.
+    expect(screen.getByText('0')).toHaveClass('text-[2.0625rem]');
     expect(screen.queryByText(/Sem dado/)).not.toBeInTheDocument();
+    // It has a value, so it is not said to have none; it just has no rank.
+    expect(screen.queryByText(/municípios (em SP têm|com) valor/)).not.toBeInTheDocument();
   });
 });

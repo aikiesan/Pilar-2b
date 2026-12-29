@@ -1,9 +1,14 @@
-# Biomass Monitor API contract (v0.5)
+# Biomass Monitor API contract (v0.6)
 
-Status: **v0.5, 2026-12-09.** Implemented in `backend/app/api/v1/endpoints/monitor.py` and
+Status: **v0.6, 2026-12-28.** Implemented in `backend/app/api/v1/endpoints/monitor.py` and
 `backend/app/services/monitor_service.py`, behind `MONITOR_ENABLED` (every route answers 404 while it is off). The
 frontend builds against this file. A change here means a new version number, regenerated fixtures
 (`backend/scripts/monitor_capture_fixtures.py`) and a note in the frontend PR.
+
+Changes from v0.5: every answer that reads bbp also carries `release_version`. A failed check of severity `info` is
+neither an error nor a warning in `/checks`. A release loaded by a newer bbp keeps the municipal rows IBGE marks
+`not_available`. `flag` gains `no_record`: a municipal `/timeseries` keeps those PAM years, with a `null` value (empty
+in the CSV).
 
 Changes from v0.4: the API reads the bbp Monitor tables (bbp PR #7) when the release has them:
 `biomass_by_unit` (residue, production at every level, Brazil totals), `map_breaks` (`breaks_source: "bbp"`),
@@ -31,7 +36,10 @@ ratio) is a modelled value, so it is neither mapped nor charted.
 ## Conventions
 
 - **Base:** `/api/v1/monitor`. Production: `https://cp2b.unicamp.br/pilar2b/api/v1/monitor`.
-- **Every response** carries `release_id` (int) and `release_label` (string).
+- **Every response** carries `release_id` (int), `release_label` (string) and `release_version` (string, the version of
+  the bbp pipeline that made the release). Two exceptions: errors, and the feedstock routes at the end of this file,
+  which do not read bbp. The CSV downloads carry `release_id` in every row. The OGC API at `/api/v1/ogc` carries the
+  same three fields in its collections and features. The examples below leave `release_version` out.
 - **`release` param:** a `release_id`. Omitted means the current release (`bbp.release.is_current`). The response
   always says which release it used. bbp's `v_*` views hold the current release only, so another release reads
   `bbp.v_<table>_all` when bbp publishes it and answers `404 not_in_release` until then.
@@ -54,7 +62,9 @@ ratio) is a modelled value, so it is neither mapped nor charted.
 - **`residue_basis`** on residue: `dry_matter | wet | as_received`, one per crop. Residue is never summed across
   crops because the basis differs. Session B labels them through i18n `monitor.rules.<rule>` and shows the raw code too.
 - **Missing values:** `null`, never `0`. A zero from the source is `0`. bbp drops rows whose values are all zero
-  or null, so a municipality with no row is `null` and reads as "zero or not reported", never as a made-up 0. `flag` passes through bbp's flag where it
+  or null, so a municipality with no row is `null` and reads as "zero or not reported", never as a made-up 0. The
+  exception is a municipal area or production cell IBGE marks `...`: bbp keeps its row, so its PAM value is `null` with
+  the flag `not_available`, and its MapBiomas area is served as measured, 0 included. `flag` passes through bbp's flag where it
   exists.
 - **`format=csv`** on `/timeseries` and `/coverage` returns the same rows flattened, one row per value, with the header in the
   field order given below. File name: `monitor_<route>_r<release_id>.csv`. Encoding UTF-8, separator `,`, decimal
@@ -77,7 +87,7 @@ ratio) is a modelled value, so it is neither mapped nor charted.
 | `residue_basis` | `dry_matter`, `wet`, `as_received` |
 | `unavailable` | `no_class` (MapBiomas has no class for the crop), `no_residue_ratio`, `not_in_release` |
 | `note_key` (coverage) | `no_class`, `no_residue_ratio`, `not_in_release`, `modelled_obs_area_x_yield`, `ends_2024_second_crop_raster` |
-| `flag` | bbp's SIDRA flags: `ok`, `zero`, `not_available`, `not_applicable`, `suppressed`, or `null` where bbp has none |
+| `flag` | bbp's SIDRA flags: `ok`, `zero`, `not_available`, `not_applicable`, `suppressed`; bbp's own `no_record` (IBGE has no row for that municipality, crop and year), always with a `null` value; or `null` where bbp has none |
 | `source_key` | `mapbiomas_area`, `pam_planted`, `pam_harvested`, `pam_production`, `residue` |
 | `severity` | `error`, `warn` |
 | `group` | `ingest`, `harmonise`, `reconcile`, `inventory`, `reach`, `monitor`, `publish` (bbp's order). The stages `plants` and `scale` are in group `reach`. In a release without the `checks` table the group equals the stage |
@@ -185,7 +195,8 @@ preliminary, flag, aggregation, residue_basis` (the last two added in v0.5, empt
  "findings": [{"stage": "reconcile", "name": "…", "severity": "warn", "detail": null}]}
 ```
 - From `v_checks`: one `stages` row per (stage, group), in bbp's group order. `pass` counts passed checks; `warn` and
-  `error` count failed checks by their severity (a row's severity is the level it has when it fails).
+  `error` count failed checks by their severity (a row's severity is the level it has when it fails). A failed `info`
+  check is a note: it is in neither count and not in `findings`.
 - `findings` lists the failed checks, with bbp's `detail` text.
 - `release.inputs` comes from `bbp.release.manifest`.
 - **A release without the `checks` table:** stages and findings come from `bbp.release.manifest.checks`, `group`
@@ -367,7 +378,7 @@ Added 2026-12-10 for the Biomass Monitor bar's Rebanhos, Aquicultura and Urbano 
 `backend/app/api/v1/endpoints/monitor_feedstock.py` and `backend/app/services/feedstock_map.py`, behind the same
 `MONITOR_ENABLED` flag. Unlike every route above, it does not read bbp: it reads `public.municipality_timeseries`
 (the promoted PPM and SNIS series) through the app's own pool, in a read-only transaction. So it carries no
-`release_id` or `release_label`, and it takes no `release` param.
+`release_id`, `release_label` or `release_version`, and it takes no `release` param.
 
 ### `GET /feedstock-map?variable=&year=&uf=`
 ```json

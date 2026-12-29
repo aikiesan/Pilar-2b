@@ -36,6 +36,7 @@ import { useAreas, useCrops, useGeometry, usePlaceCrops, useReleases } from '@/f
 import { parseState, resolveState, serializeState, type MonitorState } from '@/features/monitor/lib/state';
 import { useMonitorFormat } from '@/features/monitor/components/useMonitorFormat';
 import { isSynthetic } from '@/features/monitor/components/SyntheticBanner';
+import { shownValue } from '@/features/monitor/lib/classes';
 import { ufKey } from '@/features/monitor/lib/keys';
 import { offersSource, onPlaceYear, sourceHere, yearsIn } from '@/lib/placeYears';
 import { STILL, useYearMaps, type YearMotion } from './useYearMaps';
@@ -199,8 +200,8 @@ export function useBrazilView(enabled: boolean, initialSearch: string, motion: Y
       const unit = unitsByCode.get(code);
       const name = areaName(unit, code) + (unit?.uf && state.level !== 'uf' ? ` (${unit.uf})` : '');
       if (!map || map.unavailable) return name;
-      const v = map.values[code];
-      if (v === null || v === undefined) return `${name}: ${map.unit === '1' ? t('legend.blank') : t('legend.novalue')}`;
+      const v = shownValue(map.values[code], map.unit);
+      if (v === null) return `${name}: ${map.unit === '1' ? t('legend.blank') : t('legend.novalue')}`;
       return `${name}: ${f.value(v, map.unit)}${map.unit === '1' ? '' : ` ${map.unit}`}`;
     },
     [unitsByCode, areaName, state.level, t, f],

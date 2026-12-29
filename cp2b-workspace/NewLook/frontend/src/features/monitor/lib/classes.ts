@@ -30,8 +30,11 @@ export const CLASS_COLOR: Record<ClassKey, string> = {
   d3: '#E6EAEC',
   d4: '#9CBFDC',
   d5: '#1F6AA5',
-  zero: '#FFFFFF',
-  /** Magnitude maps: zero or not reported (bbp drops all-zero rows). */
+  /**
+   * Magnitude maps: zero or not reported, one colour. bbp drops all-zero rows, so a
+   * served 0 and a missing row can be the same case and must look the same.
+   */
+  zero: '#E1E7EA',
   novalue: '#E1E7EA',
   /** Ratio maps: no ratio, left as the map's own paper. */
   blank: '#F4F7F8',
@@ -55,6 +58,14 @@ export function classFor(
   const index = below === -1 ? 5 : below + 1
   return `${ratio ? 'd' : 'q'}${index}` as ClassKey
 }
+
+/**
+ * A crop value as the words beside the map show it: a 0 reads as "zero or not
+ * reported", like the class it is drawn in. A ratio of 0 is a figure. Not for
+ * herds and waste, whose zeros are reported.
+ */
+export const shownValue = (value: number | null | undefined, unit: Unit): number | null =>
+  value === undefined || (value === 0 && unit !== '1') ? null : value
 
 /** The five class keys of a map, lowest first. */
 export const classKeys = (unit: Unit): ClassKey[] =>

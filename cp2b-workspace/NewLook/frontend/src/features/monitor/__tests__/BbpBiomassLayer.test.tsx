@@ -105,6 +105,7 @@ const geometry = (level: 'rgint' | 'uf', codes: string[]): GeometryResponse =>
   ({
     release_id: 4,
     release_label: 'test',
+    release_version: '0.1.0',
     level,
     kind: 'outline',
     crs: 'EPSG:4674',

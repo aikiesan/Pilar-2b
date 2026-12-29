@@ -21,7 +21,7 @@ from app.core.config import settings
 from app.core.json_default import json_default
 from app.core.monitor_db import monitor_connection
 from app.services import ogc_features as ogc
-from app.services.monitor_service import MonitorError, resolve_release
+from app.services.monitor_service import MonitorError, envelope, resolve_release
 
 JSON = "application/json"
 GEOJSON = "application/geo+json"
@@ -137,12 +137,19 @@ def _collection(root: str, crop: str, rel: dict, summary: dict) -> dict:
     spatial = {"spatial": {"bbox": [summary["bbox"]], "crs": CRS84}} if summary["bbox"] else {}
     href = f"{root}/collections/{crop}"
     return {
+        **envelope(rel),
         "id": crop,
         "title": f"{CROP_NAMES.get(crop, crop)}: area by municipality and year",
         "description": (
-            f"{ABOUT} One feature per municipality and year. A null area is zero or not "
-            "reported, or the satellite does not map the crop; a null ratio means the two areas "
-            f"cannot be compared. Release {rel['release_id']} ({rel['label']})."
+            f"{ABOUT} One feature per municipality and year; where there is none, both "
+            "areas are zero or not reported. area_ibge_flag says why area_ibge_ha is null: "
+            "not_available means IBGE publishes no value for it, suppressed means IBGE "
+            "withholds it, and no_record means IBGE has no row for that municipality, crop and "
+            "year. None of them is a zero, which is served as 0 with the flag zero. The flag is "
+            "null in a release without flags. A null area_satellite_ha means the satellite does "
+            "not map that crop or year. A null ratio means the two areas cannot be compared. "
+            f"Release {rel['release_id']}, version {rel['version']} "
+            f"({rel['label']})."
         ),
         "attribution": "PILAR-2b (UNICAMP), from MapBiomas and IBGE (PAM)",
         "itemType": "feature",
@@ -201,6 +208,7 @@ def collections(request: Request):
         return _with_data(
             lambda cur, rel, summary: (
                 {
+                    **envelope(rel),
                     "links": [_link(f"{root}/collections", "self", JSON, "This document")],
                     "collections": [_collection(root, c, rel, summary) for c in summary["crops"]],
                 },
@@ -255,6 +263,7 @@ def items(request: Request, crop: str):
             return (
                 {
                     "type": "FeatureCollection",
+                    **envelope(rel),
                     "numberMatched": matched,
                     "numberReturned": len(features),
                     "timeStamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -284,7 +293,7 @@ def item(request: Request, crop: str, feature_id: str):
                 _link(f"{up}/items/{feature['id']}", "self", GEOJSON, "This feature"),
                 _link(up, "collection", JSON, "The collection"),
             ]
-            return {**feature, "links": links}, GEOJSON
+            return {**feature, **envelope(rel), "links": links}, GEOJSON
 
         return _with_data(reply)
 
@@ -363,6 +372,11 @@ def _openapi(root: str, crops: list[str]) -> dict:
     text, whole = {"type": "string"}, {"type": "integer"}
     links = {"type": "array", "items": ref("schemas", "link")}
     number_or_null = {"type": "number", "nullable": True}
+    release = {
+        "release_id": {**whole, "description": "The bbp release the data come from"},
+        "release_label": text,
+        "release_version": {**text, "description": "Version of the pipeline that made the release"},
+    }
 
     def obj(required: list[str], **properties) -> dict:
         schema = {"type": "object", "properties": properties}
@@ -381,6 +395,13 @@ def _openapi(root: str, crops: list[str]) -> dict:
             year=whole,
             area_satellite_ha={**number_or_null, "description": "MapBiomas, hectares"},
             area_ibge_ha={**number_or_null, "description": "IBGE PAM, declared, hectares"},
+            area_ibge_flag={
+                **text,
+                "nullable": True,
+                "description": "What IBGE's SIDRA says of the declared area: ok, zero (a measured "
+                "zero), not_available (IBGE has no value to give), not_applicable, suppressed or "
+                "no_record (IBGE has no row for that municipality, crop and year)",
+            },
             area_ibge_preliminary={"type": "boolean"},
             ratio_satellite_to_ibge={
                 **number_or_null,
@@ -501,6 +522,7 @@ def _openapi(root: str, crops: list[str]) -> dict:
                 ),
                 "collection": obj(
                     ["id", "links"],
+                    **release,
                     id=text,
                     title=text,
                     description=text,
@@ -512,12 +534,14 @@ def _openapi(root: str, crops: list[str]) -> dict:
                 ),
                 "collections": obj(
                     ["links", "collections"],
+                    **release,
                     links=links,
                     collections={"type": "array", "items": ref("schemas", "collection")},
                 ),
-                "feature": obj(["type", "geometry", "properties"], **feature_parts),
+                "feature": obj(["type", "geometry", "properties"], **feature_parts, **release),
                 "featureCollection": obj(
                     ["type", "features"],
+                    **release,
                     type={"type": "string", "enum": ["FeatureCollection"]},
                     features={"type": "array", "items": ref("schemas", "feature")},
                     links=links,

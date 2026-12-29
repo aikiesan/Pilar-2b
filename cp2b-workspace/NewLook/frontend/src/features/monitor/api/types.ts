@@ -1,6 +1,6 @@
 /**
  * Response types of the Biomass Monitor API, copied from
- * docs/monitor/api-contract.md v0.5. No field here that the
+ * docs/monitor/api-contract.md v0.6. No field here that the
  * contract does not name; a missing field is a contract request, not a guess.
  */
 
@@ -31,8 +31,8 @@ export type NoteKey =
   | 'not_in_release'
   | 'modelled_obs_area_x_yield'
   | 'ends_2024_second_crop_raster'
-/** SIDRA's flag on a timeseries point, as the API passes it on; `null` when SIDRA sent none. */
-export type SidraFlag = 'ok' | 'zero' | 'not_available' | 'not_applicable' | 'suppressed'
+/** bbp's flag on a timeseries point, as the API passes it on: a SIDRA symbol, or `no_record` where IBGE has no row at all; `null` when bbp has none. */
+export type SidraFlag = 'ok' | 'zero' | 'not_available' | 'not_applicable' | 'suppressed' | 'no_record'
 export type SourceKey = 'mapbiomas_area' | 'pam_planted' | 'pam_harvested' | 'pam_production' | 'residue'
 export type Severity = 'error' | 'warn'
 export type ErrorCode = 'bad_param' | 'unknown_area' | 'unknown_crop' | 'unknown_release' | 'not_in_release'
@@ -40,6 +40,7 @@ export type ErrorCode = 'bad_param' | 'unknown_area' | 'unknown_crop' | 'unknown
 export interface Envelope {
   release_id: number
   release_label: string
+  release_version: string
 }
 
 export interface Release {

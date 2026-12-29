@@ -66,6 +66,8 @@ def test_both_areas_and_the_served_ratio(cur):
 def test_missing_values_stay_null_and_no_ratio_is_made_up(cur):
     by_id = {f["id"]: f["properties"] for f in _items(cur, year=2024, limit=1000)[0]}
     assert by_id["9900001-2024"]["area_ibge_ha"] is None
+    assert by_id["9900001-2024"]["area_ibge_flag"] == "not_available"
+    assert by_id["9900003-2024"]["area_ibge_flag"] == "ok"
     both = by_id["9900002-2024"]
     assert both["area_satellite_ha"] and both["area_ibge_ha"]
     assert both["ratio_satellite_to_ibge"] is None
@@ -168,3 +170,9 @@ def test_no_rows_ask_for_no_ratios(cur):
 
     assert ogc.get_item(Seen(), resolve_release(cur, None), "soybean", "1234567-2024") is None
     assert not any("ratio " in sql for sql in Seen.ran)
+
+
+def test_a_release_without_sidra_flags_serves_a_null_flag(cur):
+    cur.execute("ALTER VIEW bbp.v_crop_area RENAME COLUMN dec_flag TO not_a_flag")
+    features, _ = _items(cur, year=2024)
+    assert {f["properties"]["area_ibge_flag"] for f in features} == {None}

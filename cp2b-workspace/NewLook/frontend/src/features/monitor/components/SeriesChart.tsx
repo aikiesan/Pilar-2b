@@ -13,6 +13,7 @@ import { SOURCE_COLOR } from '../lib/classes'
 import { useMonitorFormat } from './useMonitorFormat'
 
 type FlagNote = Exclude<PointFlag, 'ok'>
+/** The SIDRA symbols, in the order they are named. `no_record` is not one: it has its own note. */
 const FLAG_ORDER: readonly FlagNote[] = ['zero', 'not_available', 'not_applicable', 'suppressed']
 
 const niceTop = (v: number) => {
@@ -90,21 +91,26 @@ export default function SeriesChart({
       flagged.set(p.flag, years)
     })
   )
-  const flagNotes = FLAG_ORDER.filter(flag => flagged.has(flag)).map(flag =>
+  const flagNote = (flag: FlagNote) =>
     t(`chart.flags.${flag}`, { years: (flagged.get(flag) as number[]).sort((a, b) => a - b).join(', ') })
-  )
+  const sidraNotes = FLAG_ORDER.filter(flag => flagged.has(flag)).map(flagNote)
 
-  const flagLine = flagNotes.length > 0 && (
-    <p className='text-[0.8125rem] text-ink-muted'>
-      {t('chart.flags.lead')} {flagNotes.join('; ')}
-    </p>
+  const flagLines = (
+    <>
+      {sidraNotes.length > 0 && (
+        <p className='text-[0.8125rem] text-ink-muted'>
+          {t('chart.flags.lead')} {sidraNotes.join('; ')}
+        </p>
+      )}
+      {flagged.has('no_record') && <p className='text-[0.8125rem] text-ink-muted'>{flagNote('no_record')}</p>}
+    </>
   )
   if (lines.length === 0) {
     // Nothing to draw, but the flags still say why (every year suppressed, say).
     return (
       <div className='flex flex-col gap-1'>
         <p className='text-sm text-ink-muted'>{t('chart.empty')}</p>
-        {flagLine}
+        {flagLines}
       </div>
     )
   }
@@ -187,7 +193,7 @@ export default function SeriesChart({
           <span className='text-ink-muted'>{t('chart.in_unit', { unit: t(`units.${data.unit}`) })}</span>
         </p>
       )}
-      {flagLine}
+      {flagLines}
       {ratio.length > 0 && (
         <>
           <p className='text-[0.8125rem]'>

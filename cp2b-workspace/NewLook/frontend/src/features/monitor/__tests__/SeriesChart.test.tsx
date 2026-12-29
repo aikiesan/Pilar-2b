@@ -14,6 +14,7 @@ const point = (year: number, value: number | null) => ({ year, value, min: null,
 const response = (pam: [number, number | null][], ratio: [number, number | null][]): TimeseriesResponse => ({
   release_id: 4,
   release_label: 'test',
+  release_version: '0.1.0',
   crop: 'soybean',
   level: 'municipality',
   code: '5102504',

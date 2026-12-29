@@ -196,7 +196,12 @@ def _preliminary_years(cur, rel: dict) -> list[int]:
 
 
 def envelope(rel: dict) -> dict:
-    return {"release_id": rel["release_id"], "release_label": rel["label"]}
+    """The release an answer was read from: every answer with bbp data carries these three."""
+    return {
+        "release_id": rel["release_id"],
+        "release_label": rel["label"],
+        "release_version": rel["version"],
+    }
 
 
 def get_releases(cur) -> dict:
@@ -544,8 +549,8 @@ def _year(value: str | None, name: str) -> int | None:
 
 # SIDRA flags the contract passes through; anything else bbp writes is null.
 SIDRA_FLAGS = frozenset({"ok", "zero", "not_available", "not_applicable", "suppressed"})
-# The ones that say why there is no value.
-MISSING_FLAGS = SIDRA_FLAGS - {"ok", "zero"}
+# The ones that say why there is no value, and bbp's own `no_record`: IBGE has no row at all.
+MISSING_FLAGS = (SIDRA_FLAGS - {"ok", "zero"}) | {"no_record"}
 # Read with to_jsonb(t): releases loaded before bbp kept the flags lack them.
 _FLAG_SQL = (
     "to_jsonb(t) ->> 'dec_flag' AS dec_flag, to_jsonb(t) ->> 'harv_flag' AS harv_flag, "
@@ -555,7 +560,7 @@ _FLAG_SQL = (
 
 def _flag(r: dict, col: str | None) -> str | None:
     v = r.get(col) if col else None
-    return v if v in SIDRA_FLAGS else None
+    return v if v in SIDRA_FLAGS | MISSING_FLAGS else None
 
 
 def _points(
@@ -565,13 +570,15 @@ def _points(
     use_prelim: bool,
     flag_col: str | None = None,
 ) -> list[dict]:
-    """One point per year with a value, or with SIDRA's reason for having none (value null)."""
+    """One point per year with a value, or with the reason for having none (value null)."""
     pts = []
     for r in rows:
         v = r[col]
         flag = _flag(r, flag_col)
         if v is None and flag not in MISSING_FLAGS:
             continue
+        if v is not None and flag == "no_record":
+            flag = None  # a value is a record
         pts.append(
             {
                 "year": int(r["year"]),
@@ -987,7 +994,8 @@ def _checks_from_table(cur, rel: dict) -> tuple[list[dict], list[dict]]:
     """Stages (one per stage and group) and findings (failed checks) from bbp's `checks`.
 
     A row's `severity` is the level the check has when it fails, so a passing
-    check counts as a pass whatever its severity.
+    check counts as a pass whatever its severity. A failed `info` check is a
+    note: neither an error nor a warning, and not a finding.
     """
     frm, params = _from(cur, rel, "checks")
     cur.execute(
@@ -1003,6 +1011,8 @@ def _checks_from_table(cur, rel: dict) -> tuple[list[dict], list[dict]]:
         )
         if r["passed"]:
             c["pass"] += 1
+            continue
+        if r["severity"] == "info":
             continue
         c["warn" if r["severity"] == "warn" else "error"] += 1
         findings.append(
