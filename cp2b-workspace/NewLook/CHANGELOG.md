@@ -9,7 +9,7 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
 
 ---
 
-## [4.0.0] - 2027-01-01
+## [4.0.0] - 2027-01-04
 
 Closes the work merged into `main` from 23 November to 29 December 2026, in five stages, listed below
 in order. The dates are those of the merges; no version was released between 3.1.0 and this one.
