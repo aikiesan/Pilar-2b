@@ -162,12 +162,13 @@ fi
 # ── 5. Frontend (Node, direct) ───────────────────────────────────────────────
 section "5. Páginas ($FRONT_URL)"
 for page in /pt-BR /en /pt-BR/map /pt-BR/data /pt-BR/municipalities /pt-BR/compare /pt-BR/calculator \
-  /pt-BR/proximity /pt-BR/guide /pt-BR/cite /pt-BR/patch-notes /pt-BR/method/science-base; do
+  /pt-BR/guide /pt-BR/cite /pt-BR/patch-notes /pt-BR/method/science-base; do
   expect 200 "$B$page" "$FRONT_URL$B$page"
 done
 # Readable municipality address: the Node server resolves it through the API.
 expect 200 "$B/pt-BR/municipalities/campinas-sp (página do município)" "$FRONT_URL$B/pt-BR/municipalities/campinas-sp"
 expect_redirect "$B/pt-BR/municipality/3509502 (endereço antigo)" "$FRONT_URL$B/pt-BR/municipality/3509502" "/pt-BR/municipalities/campinas-sp"
+expect_redirect "$B/pt-BR/proximity (agora no mapa)" "$FRONT_URL$B/pt-BR/proximity" "/pt-BR/map?tool=land"
 expect_redirect "$B/pt-BR/mapa" "$FRONT_URL$B/pt-BR/mapa" "/pt-BR/map"
 expect_redirect "$B/pt-BR/dashboard/compare" "$FRONT_URL$B/pt-BR/dashboard/compare" "/pt-BR/compare"
 # "Sobre" lives on the CP2b site now; the old address sends visitors there.
@@ -194,15 +195,14 @@ else
   done <<<"$assets"
   [[ $total -gt 0 ]] || fail "a página não referencia nenhum $B/_next/static"
   [[ $total -gt 0 && $bad == 0 ]] && pass "$total CSS/JS da página servidos pelo Apache"
-  # The redesign's fonts (Fraunces, Inter, JetBrains Mono) are self-hosted.
+  # The fonts (Figtree, JetBrains Mono) are self-hosted.
   fonts=0
-  for f in "$FRONTEND"/.next/standalone/.next/static/media/{fraunces,inter,jetbrains}*latin-wght-normal*.woff2 \
-           "$FRONTEND"/.next/standalone/.next/static/media/fraunces-latin-opsz-normal*.woff2; do
+  for f in "$FRONTEND"/.next/standalone/.next/static/media/{figtree,jetbrains}*latin-wght-normal*.woff2; do
     [[ -f "$f" ]] || continue
     fonts=$((fonts + 1))
     expect 200 "fonte ${f##*/}" "$APACHE_URL$B/_next/static/media/${f##*/}" "${H[@]}"
   done
-  [[ $fonts -gt 0 ]] || fail "nenhuma fonte do redesign (Fraunces/Inter) em .next/standalone/.next/static/media"
+  [[ $fonts -gt 0 ]] || fail "nenhuma fonte (Figtree/JetBrains Mono) em .next/standalone/.next/static/media"
   expect 200 "$B/images/cp2b-logo-negativo.svg (logo novo)" "$APACHE_URL$B/images/cp2b-logo-negativo.svg" "${H[@]}"
 fi
 
