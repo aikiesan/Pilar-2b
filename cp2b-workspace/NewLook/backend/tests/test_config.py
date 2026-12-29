@@ -104,7 +104,7 @@ class TestSettings:
 
         settings = Settings()
 
-        assert settings.APP_NAME == "PILAR-2b V3 API"
+        assert settings.APP_NAME == "PILAR-2b API"
         assert settings.APP_ENV == "development"
         assert settings.DEBUG is False  # Default is False for security; set DEBUG=true to enable
         assert settings.PORT == 8000

@@ -44,7 +44,7 @@ class TestHealthEndpoints:
         assert response.status_code == 200
         assert elapsed < LATENCY_LIMIT
         body = response.json()
-        assert body.get("message") == "PILAR-2b V3 API"
+        assert body.get("message") == "PILAR-2b API"
         assert body.get("status") == "running"
 
     def test_health_check_returns_200(self, client: TestClient):

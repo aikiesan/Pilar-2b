@@ -29,3 +29,13 @@ it.each(Object.entries(STATED))('%s states the version in package.json', (path, 
 it('the newest news entry is this version', () => {
   expect(patchNotes.entries[0].version).toBe(pkg.version)
 })
+
+it('the citations give the year of the release', () => {
+  const year = /^date-released: "(\d{4})/m.exec(read('CITATION.cff'))![1]
+  const cite = read(`${NEWLOOK}/frontend/src/app/[locale]/cite/page.tsx`)
+  const stated = [
+    ...cite.matchAll(/NIPE-UNICAMP, (\d{4})\.|\((\d{4})\)\. |pilar2b_(\d{4})|year\s+= \{(\d{4})\}/g),
+    ...read('README.md').matchAll(/Aguiar, A\. B\. S\. \((\d{4})\)\.\s+> \*PILAR-2b/g),
+  ].map(match => match.slice(1).find(Boolean))
+  expect(stated).toEqual(Array(5).fill(year))
+})

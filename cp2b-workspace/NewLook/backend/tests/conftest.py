@@ -121,9 +121,9 @@ def create_test_app():
     from app.api.v1.api import api_router
 
     test_app = FastAPI(
-        title="PILAR-2b V3 API",  # Match production title for schema assertions
+        title="PILAR-2b API",  # Match production title for schema assertions
         description="Test version without middleware restrictions",
-        version="3.9.0",
+        version="4.0.0",
         docs_url="/docs",
         redoc_url="/redoc",
     )
@@ -135,8 +135,8 @@ def create_test_app():
     @test_app.get("/")
     async def root():
         return {
-            "message": "PILAR-2b V3 API",
-            "version": "3.9.0",
+            "message": "PILAR-2b API",
+            "version": "4.0.0",
             "docs": "/docs",
             "status": "running",
         }

@@ -13,9 +13,9 @@ def create_test_app():
     from app.api.v1.api import api_router
 
     test_app = FastAPI(
-        title="PILAR-2b V3 API - Test",
+        title="PILAR-2b API - Test",
         description="Test version without middleware restrictions",
-        version="3.1.0",
+        version="4.0.0",
     )
 
     # Include API routes without middleware

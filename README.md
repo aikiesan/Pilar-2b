@@ -141,9 +141,9 @@ follow the [Code of Conduct](./CODE_OF_CONDUCT.md).
 If you use PILAR-2b, please cite the software (GitHub's **Cite this repository** button reads
 [`CITATION.cff`](./CITATION.cff)) and, for the numbers, the dataset above.
 
-> Cerejo, L. N.; Lamparelli, R. A. C.; Moraes, B. S.; Aguiar, A. B. S. (2026).
+> Cerejo, L. N.; Lamparelli, R. A. C.; Moraes, B. S.; Aguiar, A. B. S. (2027).
 > *PILAR-2b: Plataforma Inteligente de Localização e Aproveitamento de Resíduos para Biogás e
-> Bioprodutos* (Version 3.9.0) [Computer software]. NIPE-UNICAMP. INPI BR512026003115-0.
+> Bioprodutos* (Version 4.0.0) [Computer software]. NIPE-UNICAMP. INPI BR512026003115-0.
 > https://github.com/aikiesan/Pilar-2b
 
 PILAR-2b was presented as a lightning talk in the Academic Track of

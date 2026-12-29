@@ -1,4 +1,4 @@
-# Changelog - PILAR-2b V3
+# Changelog - PILAR-2b
 
 Todas mudanças notáveis serão documentadas aqui.
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
@@ -9,22 +9,49 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
 
 ---
 
-## [3.9.0] - 2026-12-26
+## [4.0.0] - 2027-01-01
 
-The number skips 3.2 to 3.8: the news page used 3.2.0 to 3.8.5 for updates made between September and
+The number skips 3.2 to 3.9: the news page used 3.2.0 to 3.8.5 for updates made between September and
 October 2026, before the public repository. From here the release, the citation and the news page
-share one number. Full list: `git log v3.1.0..v3.9.0`.
+share one number. The API keeps its address, `/api/v1`. Full list: `git log v3.1.0..v4.0.0`.
 
-#### Features
-- Map tools: compare two places (#42), gather around a point (#46), find similar (#47), truck reach
-  (#49) and the four combined analyses (#43)
-- Municipality page rebuilt as a place page (#64, #67), with a directory (#68) and region pages (#69)
-- Sign-up with e-mail confirmation and approval (#56)
-- Biomass Monitor page, its API and the Brazil map, off until `MONITOR_ENABLED` is set (#72, #73, #80)
+#### Biomass Monitor
+- National page of crop areas, production and residue, by satellite (MapBiomas) and as declared to
+  IBGE (PAM), from a Biomass Brasil Pipeline release (#72, #73, #79, #81, #82). Needs
+  `MONITOR_ENABLED` and `NEXT_PUBLIC_MONITOR_ENABLED`
+- The same data on the map: Brasil as a place, crops, herds, aquaculture and urban waste (#80,
+  #84 to #87), both area sources and their ratio (#96)
+- Municipal areas as OGC API - Features, Part 1: Core (#97)
+- Every answer carries the release version; years IBGE has no record of say so; zeros leave the
+  rankings (#100, #101)
+
+#### Map
+- One side panel with tabs, one search for any place, a control row on one line (#93, #94, #95),
+  after a full-viewport redesign (#74, #88)
+- Tools for approved accounts: land around a point (#40), compare two places (#42), four combined
+  analyses (#43), gather around a point (#46), find similar (#47) and truck reach (#39, #49)
+- Dots and circles by origin replace heat and bubbles (#44); motion and one loader (#45, #52, #53)
+
+#### Municipality pages
+- Rebuilt as a page about the place (#61, #63, #64, #65, #67), with a directory (#68), region pages
+  and a São Paulo ranking (#69)
+
+#### Accounts
+- Sign-up with e-mail confirmation and approval (#56); analyses opened by access level (#55)
+
+#### Performance
+- The first map answers are ready at startup (#92); crawlers no longer push the national map out of
+  the cache (#70)
 
 #### Fixes
-- Request values kept out of SQL text and logs (#66); sign-in required for the truck reach list (#90)
+- Page language set before React runs; readable map loading screen in the dark theme (#102)
+- Contrast, target size and keyboard faults found with WCAG 2.2 checks in the browser (#98)
 - Data licence stated as CC BY-NC 4.0 (#91)
+- Request values kept out of SQL text and logs (#66); sign-in required for the truck reach list (#90)
+- 404 for a municipality that does not exist (#76); a shorter sitemap (#71)
+
+#### Repository
+- The API's name drops "V3"
 
 ---
 

@@ -2,18 +2,46 @@
   "_comment": "Patch notes, newest first. Each entry carries its own pt-BR and en text, deliberately OUTSIDE messages/*.json: the catalogs are gated by check-i18n-parity.mjs, and threading one release note through two catalogs per deploy makes writing a note a chore nobody does. scripts/check-patch-notes.mjs enforces that both locales are present here instead. `date` is ISO 8601 WITH offset -- it is rendered in the reader's locale, so a bare date would drift a day across timezones. `kind` must be one of: added, changed, fixed, security, data.",
   "entries": [
     {
-      "version": "3.9.0",
-      "date": "2026-12-26T12:00:00-03:00",
+      "version": "4.0.0",
+      "date": "2027-01-01T12:00:00-03:00",
       "title": {
-        "pt-BR": "Ferramentas no mapa e uma página para cada lugar",
-        "en": "Tools on the map and a page for each place"
+        "pt-BR": "Monitor de Biomassa para o Brasil inteiro e um mapa novo",
+        "en": "A Biomass Monitor for all of Brazil and a new map"
       },
       "changes": [
         {
           "kind": "added",
           "text": {
-            "pt-BR": "O mapa ganhou ferramentas para comparar dois municípios, juntar resíduos em volta de um ponto, achar municípios parecidos e ver até onde um caminhão chega.",
-            "en": "The map has new tools to compare two municipalities, gather residues around a point, find similar municipalities and see how far a truck can reach."
+            "pt-BR": "O Monitor de Biomassa mostra, ano a ano, a área das culturas em todo o Brasil por duas fontes: o satélite (MapBiomas) e o que foi declarado ao IBGE (PAM). Mostra também a produção, o resíduo e a razão entre as duas áreas.",
+            "en": "The Biomass Monitor shows, year by year, crop areas across Brazil from two sources: the satellite (MapBiomas) and what was declared to IBGE (PAM). It also shows production, residue and the ratio of the two areas."
+          }
+        },
+        {
+          "kind": "added",
+          "text": {
+            "pt-BR": "O mapa também pinta rebanhos, aquicultura e resíduos urbanos de todo o país, e uma só busca leva ao Brasil, a uma região, a um estado ou a um município.",
+            "en": "The map also paints herds, aquaculture and urban waste for the whole country, and one search reaches Brazil, a region, a state or a municipality."
+          }
+        },
+        {
+          "kind": "added",
+          "text": {
+            "pt-BR": "Com uma conta aprovada, o mapa ganha ferramentas para comparar dois municípios, juntar resíduos em volta de um ponto, achar municípios parecidos e ver até onde um caminhão chega. O pedido de conta é feito no próprio site.",
+            "en": "With an approved account, the map has tools to compare two municipalities, gather residues around a point, find similar municipalities and see how far a truck can reach. You can ask for an account on the site."
+          }
+        },
+        {
+          "kind": "added",
+          "text": {
+            "pt-BR": "As áreas por município também saem por um serviço no padrão OGC API - Features, que programas de mapas podem ler direto.",
+            "en": "The areas by municipality are also served in the OGC API - Features standard, which mapping software can read directly."
+          }
+        },
+        {
+          "kind": "changed",
+          "text": {
+            "pt-BR": "O mapa ocupa a tela toda, com um painel ao lado que reúne potencial, camadas, análises e fontes.",
+            "en": "The map fills the screen, with one side panel for potential, layers, analyses and sources."
           }
         },
         {
@@ -21,6 +49,20 @@
           "text": {
             "pt-BR": "A página de cada município foi refeita, e há uma lista de todos os municípios e páginas por região.",
             "en": "Each municipality's page was rebuilt, with a list of all municipalities and pages by region."
+          }
+        },
+        {
+          "kind": "fixed",
+          "text": {
+            "pt-BR": "Textos e botões mais fáceis de ler e de usar no tema escuro, no celular, com o teclado e com leitores de tela.",
+            "en": "Text and buttons are easier to read and use in the dark theme, on phones, with the keyboard and with screen readers."
+          }
+        },
+        {
+          "kind": "data",
+          "text": {
+            "pt-BR": "A licença dos dados aparece como CC BY-NC 4.0: uso livre com citação, sem fins comerciais.",
+            "en": "The data licence is stated as CC BY-NC 4.0: free to use with credit, not for commercial purposes."
           }
         },
         {
