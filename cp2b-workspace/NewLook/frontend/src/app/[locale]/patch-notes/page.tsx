@@ -12,6 +12,7 @@
  * is chrome, is fixed vocabulary, and does live in the catalogs.
  */
 
+import { Fragment } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Plus, Wrench, RefreshCw, ShieldCheck, Database } from 'lucide-react';
 import patchNotes from '@/data/patch-notes.json';
@@ -27,6 +28,8 @@ interface Localized {
 interface Change {
   kind: Kind;
   text: Localized;
+  /** When it reached main; a run of changes with the same one gets a heading. */
+  stage?: Localized;
 }
 
 interface Entry {
@@ -111,18 +114,27 @@ export default function PatchNotesPage() {
                 {entry.changes.map((change, index) => {
                   const meta = KIND_META[change.kind] ?? KIND_META.changed;
                   const Icon = meta.icon;
+                  const stage = change.stage && pick(change.stage, locale);
+                  const before = entry.changes[index - 1]?.stage;
                   return (
-                    <li key={index} className="flex items-start gap-3">
-                      <span
-                        className={`mt-0.5 inline-flex w-24 shrink-0 items-center gap-1.5 border border-current px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider ${meta.className}`}
-                      >
-                        <Icon className="h-3 w-3" aria-hidden="true" />
-                        {t(`kind.${change.kind}`)}
-                      </span>
-                      <p className="text-gray-700 dark:text-gray-300 leading-relaxed [overflow-wrap:anywhere]">
-                        {pick(change.text, locale)}
-                      </p>
-                    </li>
+                    <Fragment key={index}>
+                      {stage && stage !== (before && pick(before, locale)) && (
+                        <li className="pt-4 first:pt-0">
+                          <h4 className="font-semibold text-gray-800 dark:text-gray-100">{stage}</h4>
+                        </li>
+                      )}
+                      <li className="flex items-start gap-3">
+                        <span
+                          className={`mt-0.5 inline-flex w-24 shrink-0 items-center gap-1.5 border border-current px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider ${meta.className}`}
+                        >
+                          <Icon className="h-3 w-3" aria-hidden="true" />
+                          {t(`kind.${change.kind}`)}
+                        </span>
+                        <p className="text-gray-700 dark:text-gray-300 leading-relaxed [overflow-wrap:anywhere]">
+                          {pick(change.text, locale)}
+                        </p>
+                      </li>
+                    </Fragment>
                   );
                 })}
               </ul>

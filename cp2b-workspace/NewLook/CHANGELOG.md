@@ -11,47 +11,48 @@ Formato baseado em [Keep a Changelog](https://keepachangelog.com/).
 
 ## [4.0.0] - 2027-01-01
 
+Closes the work merged into `main` from 23 November to 29 December 2026, in five stages, listed below
+in order. The dates are those of the merges; no version was released between 3.1.0 and this one.
+
 The number skips 3.2 to 3.9: the news page used 3.2.0 to 3.8.5 for updates made between September and
 October 2026, before the public repository. From here the release, the citation and the news page
 share one number. The API keeps its address, `/api/v1`. Full list: `git log v3.1.0..v4.0.0`.
 
-#### Biomass Monitor
-- National page of crop areas, production and residue, by satellite (MapBiomas) and as declared to
-  IBGE (PAM), from a Biomass Brasil Pipeline release (#72, #73, #79, #81, #82). Needs
-  `MONITOR_ENABLED` and `NEXT_PUBLIC_MONITOR_ENABLED`
-- The same data on the map: Brasil as a place, crops, herds, aquaculture and urban waste (#80,
-  #84 to #87), both area sources and their ratio (#96)
-- Municipal areas as OGC API - Features, Part 1: Core (#97)
-- Every answer carries the release version; years IBGE has no record of say so; zeros leave the
-  rankings (#100, #101)
-
-#### Map
-- One side panel with tabs, one search for any place, a control row on one line (#93, #94, #95),
-  after a full-viewport redesign (#74, #88)
+### 23 November 2026: map tools and accounts
 - Tools for approved accounts: land around a point (#40), compare two places (#42), four combined
   analyses (#43), gather around a point (#46), find similar (#47) and truck reach (#39, #49)
 - Dots and circles by origin replace heat and bubbles (#44); motion and one loader (#45, #52, #53)
-
-#### Municipality pages
-- Rebuilt as a page about the place (#61, #63, #64, #65, #67), with a directory (#68), region pages
-  and a São Paulo ranking (#69)
-
-#### Accounts
 - Sign-up with e-mail confirmation and approval (#56); analyses opened by access level (#55)
 
-#### Performance
-- The first map answers are ready at startup (#92); crawlers no longer push the national map out of
-  the cache (#70)
+### 28 November to 3 December 2026: municipality pages
+- Rebuilt as a page about the place (#61, #63, #64, #65, #67), with a directory (#68), region pages
+  and a São Paulo ranking (#69)
+- Request values kept out of SQL text and logs (#66)
+- Crawlers no longer push the national map out of the cache (#70); a shorter sitemap (#71)
 
-#### Fixes
-- Page language set before React runs; readable map loading screen in the dark theme (#102)
+### 8 to 11 December 2026: Biomass Monitor and the national map
+- Biomass Monitor: national page of crop areas, production and residue, by satellite (MapBiomas) and
+  as declared to IBGE (PAM), from a Biomass Brasil Pipeline release (#72, #73, #79, #81, #82). Needs
+  `MONITOR_ENABLED` and `NEXT_PUBLIC_MONITOR_ENABLED`
+- Full-viewport map (#74, #88), with Brasil as a place (#80, #87) and crops, herds, aquaculture and
+  urban waste (#84, #85, #86)
+- 404 for a municipality that does not exist (#76)
+
+### 23 to 26 December 2026: one panel, one search
+- One side panel with tabs, one search for any place, a control row on one line (#93, #94, #95)
+- The first map answers are ready at startup (#92)
+- Data licence stated as CC BY-NC 4.0 (#91); sign-in required for the truck reach list (#90)
+
+### 27 to 29 December 2026: both sources, open standards and accessibility
+- Both area sources and their ratio on the map (#96)
+- Municipal areas as OGC API - Features, Part 1: Core (#97)
+- Every Monitor answer carries the release version; years IBGE has no record of say so; zeros leave
+  the rankings (#100, #101)
 - Contrast, target size and keyboard faults found with WCAG 2.2 checks in the browser (#98)
-- Data licence stated as CC BY-NC 4.0 (#91)
-- Request values kept out of SQL text and logs (#66); sign-in required for the truck reach list (#90)
-- 404 for a municipality that does not exist (#76); a shorter sitemap (#71)
+- Page language set before React runs; readable map loading screen in the dark theme (#102)
 
-#### Repository
-- The API's name drops "V3"
+### 4.0.0
+- One version number everywhere, kept by a test (#99); the API's name drops "V3"
 
 ---
 

@@ -92,6 +92,7 @@ entries.forEach((entry, index) => {
       problems.push(`${changeWhere}: unknown kind "${change.kind}" (expected ${[...KINDS].join(', ')})`);
     }
     checkLocalized(change.text, `${changeWhere}.text`);
+    if (change.stage !== undefined) checkLocalized(change.stage, `${changeWhere}.stage`);
   });
 });
 
