@@ -26,14 +26,18 @@ interface CnChoroLayerProps {
    * no-data, which is how MG renders while it has no corrected value.
    */
   cnByIbge: Record<string, number>;
+  /** How strongly the colours cover the basemap (0-1). */
+  opacity: number;
 }
 
 
-export default function CnChoroLayer({ geoJsonData, cnByIbge }: CnChoroLayerProps) {
+export default function CnChoroLayer({ geoJsonData, cnByIbge, opacity }: CnChoroLayerProps) {
   const map = useMap();
   const layerRef = useRef<L.GeoJSON | null>(null);
   // Fades in over the map once; after that each repaint cross-fades.
   const shown = useRef(false);
+  // The slider restyles the drawn layer (below); a rebuild starts from the current value.
+  const opacityRef = useRef(opacity);
 
   useEffect(() => {
     if (!geoJsonData?.features?.length || !Object.keys(cnByIbge).length) return;
@@ -54,7 +58,7 @@ export default function CnChoroLayer({ geoJsonData, cnByIbge }: CnChoroLayerProp
         const fill = value !== undefined ? cnColor(value) : CN_NO_DATA_COLOR;
         return {
           fillColor: fill,
-          fillOpacity: 0.75,
+          fillOpacity: opacityRef.current,
           weight: 0,
           stroke: false,
           interactive: false,
@@ -76,6 +80,11 @@ export default function CnChoroLayer({ geoJsonData, cnByIbge }: CnChoroLayerProp
       layerRef.current = null;
     };
   }, [map, geoJsonData, cnByIbge]);
+
+  useEffect(() => {
+    opacityRef.current = opacity;
+    layerRef.current?.setStyle({ fillOpacity: opacity });
+  }, [opacity]);
 
   return null;
 }

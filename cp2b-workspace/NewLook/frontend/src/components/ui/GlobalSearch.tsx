@@ -144,7 +144,7 @@ export default function GlobalSearch({ onDark = false }: { onDark?: boolean } = 
         ref={triggerRef}
         type="button"
         onClick={openSearch}
-        className={`flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 rounded border px-3 text-sm transition-colors sm:min-h-[36px] ${onDark ? 'border-white/30 bg-white/10 text-white hover:bg-white/20' : 'border-line bg-paper-sunken text-ink-muted hover:border-line-strong hover:text-ink'} ${open ? 'invisible' : ''}`}
+        className={`flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 rounded px-3 text-sm transition-colors sm:min-h-[36px] ${onDark ? 'text-white hover:bg-white/10' : 'text-ink-muted hover:bg-paper-sunken hover:text-ink'} ${open ? 'invisible' : ''}`}
         aria-label={t('trigger_aria')}
       >
         <Search className="h-4 w-4 shrink-0" aria-hidden="true" />

@@ -95,7 +95,7 @@ export default function LegendCard({
         onClick={() => onCollapsedChange(false)}
         aria-expanded={false}
         aria-controls='monitor-legend'
-        className='ml-auto flex min-h-10 items-center gap-2 border border-t-[3px] border-ink bg-paper px-3 text-sm text-ink focus-ring'
+        className='ml-auto flex min-h-10 items-center gap-2 rounded-xl border border-line bg-paper px-3 text-sm text-ink focus-ring'
       >
         <ChevronsLeft size={16} strokeWidth={1.5} aria-hidden='true' />
         {t('legend.open')}
@@ -108,7 +108,7 @@ export default function LegendCard({
   else if (!map) body = <StateNote loading={loading} />
   else if (map.unavailable) {
     body = (
-      <div role='status' className='border-l-[3px] border-ink bg-paper-sunken px-3 py-2 text-sm'>
+      <div role='status' className='rounded-lg bg-paper-sunken px-3 py-2 text-sm'>
         <strong className='flex items-center gap-2'>
           <Pictogram kind='gap' />
           {t(`legend.unavailable_title.${map.unavailable}`)}
@@ -127,7 +127,7 @@ export default function LegendCard({
           : i === 4
             ? t('legend.over', { v: f.short(b[3], map.unit) })
             : t('legend.between', { a: f.short(b[i - 1], map.unit), b: f.short(b[i], map.unit) })
-    const classing = map.classing === 'fixed' ? 'fixed' : map.breaks_source === 'api_interim' ? 'interim' : 'quantile'
+    const classing = map.classing === 'fixed' ? 'fixed' : map.breaks_source === 'api_interim' || map.breaks_source === 'api_state' ? 'interim' : 'quantile'
     body = (
       <>
         <ul className='m-0 grid list-none grid-cols-2 gap-x-3 gap-y-0.5 p-0 font-mono text-[0.75rem] text-ink' aria-label={t('legend.layers')}>
@@ -139,7 +139,7 @@ export default function LegendCard({
           <li>• {t('legend.release_id', { id: map.release_id })}</li>
         </ul>
         {b ? (
-          <fieldset className='m-0 border-0 border-t border-ink p-0 pt-2'>
+          <fieldset className='m-0 border-0 border-t border-line p-0 pt-2'>
             <legend className='sr-only'>{t('legend.filter')}</legend>
             <ul className='m-0 flex list-none flex-col gap-0.5 p-0 text-sm'>
               {classKeys(map.unit).map((key, i) => (
@@ -149,7 +149,7 @@ export default function LegendCard({
                       type='checkbox'
                       checked={!hidden.has(key)}
                       onChange={() => onToggleClass(key)}
-                      className='h-4 w-4 flex-none rounded-none border-ink text-ink focus-ring'
+                      className='h-4 w-4 flex-none rounded-sm border-line-strong text-ink focus-ring'
                     />
                     <Swatch color={CLASS_COLOR[key]} edge={ratio ? DRAWN_EDGE : undefined} />
                     <span className={`tabular-nums ${hidden.has(key) ? 'text-ink-muted line-through' : ''}`}>{range(i)}</span>
@@ -158,7 +158,7 @@ export default function LegendCard({
               ))}
             </ul>
             {hidden.size > 0 && (
-              <button type='button' onClick={onShowAll} className='mt-1 min-h-6 text-[0.8125rem] text-terra-600 underline underline-offset-2 focus-ring'>
+              <button type='button' onClick={onShowAll} className='mt-1 min-h-6 text-[0.8125rem] text-terra-600 underline underline-offset-2 dark:text-terra-300 focus-ring'>
                 {t('legend.show_all')}
               </button>
             )}
@@ -167,23 +167,17 @@ export default function LegendCard({
           <p className='text-sm text-ink-muted'>{t('legend.no_breaks')}</p>
         )}
         <ul className='m-0 flex list-none flex-col gap-1 p-0 text-sm'>
-          {!ratio && (
-            <li className='flex items-center gap-2'>
-              <Swatch color={CLASS_COLOR.zero} />
-              {t('legend.zero')}
-            </li>
-          )}
           <li className='flex items-center gap-2'>
             <Swatch color={ratio ? CLASS_COLOR.blank : CLASS_COLOR.novalue} dashed={ratio} />
             {ratio ? t('legend.blank') : t('legend.novalue')}
           </li>
         </ul>
-        <ul className='m-0 flex list-none flex-col gap-1 border-t border-ink p-0 pt-2 text-[0.8125rem]' aria-label={t('legend.lines')}>
+        <ul className='m-0 flex list-none flex-col gap-1 border-t border-line p-0 pt-2 text-[0.8125rem]' aria-label={t('legend.lines')}>
           <LineKey kind='selected' label={t('legend.line_selected')} />
           <LineKey kind='state' label={t('legend.line_state')} />
           <LineKey kind='grid' label={t('legend.line_grid')} />
         </ul>
-        <p className='border-t border-ink pt-2 text-sm'>
+        <p className='border-t border-line pt-2 text-sm'>
           {t(map.unit === '1' ? 'legend.quality_ratio' : 'legend.quality', {
             n: f.count(map.counts.with_value),
             total: f.count(map.counts.total),
@@ -204,7 +198,7 @@ export default function LegendCard({
     <section
       id='monitor-legend'
       aria-labelledby='monitor-legend-title'
-      className='flex flex-none flex-col gap-3 border border-t-[3px] border-ink bg-paper p-4'
+      className='flex flex-none flex-col gap-3 rounded-xl border border-line bg-paper p-4'
     >
       <div className='flex items-start justify-between gap-2'>
         <PlateNumber n={1} label={t('legend.plate_label')} />
@@ -228,12 +222,12 @@ export default function LegendCard({
         aria-expanded={about}
         aria-controls='monitor-about'
         onClick={() => setAbout(a => !a)}
-        className='min-h-8 self-start text-[0.8125rem] text-terra-600 underline underline-offset-2 hover:text-terra-700 focus-ring'
+        className='min-h-8 self-start text-[0.8125rem] text-terra-600 underline underline-offset-2 dark:text-terra-300 hover:text-terra-700 dark:hover:text-terra-200 focus-ring'
       >
         {t('legend.about')}
       </button>
       {about && (
-        <p id='monitor-about' className='border-l-[3px] border-ink pl-2 text-[0.8125rem] text-ink'>
+        <p id='monitor-about' className='rounded-lg pl-2 text-[0.8125rem] text-ink'>
           {t('legend.method')}
         </p>
       )}

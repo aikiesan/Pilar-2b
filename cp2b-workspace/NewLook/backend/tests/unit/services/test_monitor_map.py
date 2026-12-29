@@ -5,7 +5,7 @@ import pytest
 from app.services import monitor_service as svc
 from app.services.monitor_service import MonitorError
 
-REL = {"release_id": 2, "label": "SYNTHETIC B", "is_current": True}
+REL = {"release_id": 2, "label": "SYNTHETIC B", "version": "0.1.0", "is_current": True}
 
 
 @pytest.fixture(autouse=True)
@@ -149,11 +149,22 @@ def test_geometry_never_queries_a_table_it_cannot_read(monkeypatch, check):
     assert not any("FROM public.monitor_unit_geometry" in sql for sql in cur.sql)
 
 
-def test_geometry_points_ignore_built_outlines(monkeypatch):
-    cur = Cur([])
+def test_geometry_points_prefer_the_release_outlines(monkeypatch):
+    cur = Cur([{"t": True}], [])
     _geometry(monkeypatch, cur, "municipality", "point")
     assert not any("monitor_unit_geometry" in sql for sql in cur.sql)
+    assert "bbp.municipality_geom" in cur.sql[-1]
     assert "ST_PointOnSurface" in cur.sql[-1]
+
+
+@pytest.mark.parametrize("answer", [None, False], ids=["absent", "not-readable"])
+def test_geometry_points_use_built_outlines_without_the_release_ones(monkeypatch, answer):
+    # `bbp load` writes bbp.municipality_geom only with --with-geometry.
+    cur = Cur([{"t": answer}], TABLE_FOUND, [{"ok": True}], [])
+    _geometry(monkeypatch, cur, "municipality", "point")
+    assert "ST_PointOnSurface(m.geom)" in cur.sql[-1]
+    assert "FROM bbp.municipality_geom" not in cur.sql[-1]
+    assert cur.params[-1][0] == svc.POINT_DECIMALS
 
 
 class Cur:

@@ -66,7 +66,7 @@ flowchart LR
 | Frontend | Next.js 16 · React 19 · TypeScript · React Leaflet · Tailwind CSS · next-intl (en, pt-BR) |
 | Backend | FastAPI · SQLAlchemy 2 · GeoPandas · Shapely · PyProj · Rasterio |
 | Database | PostgreSQL + PostGIS (production: PostgreSQL 18, PostGIS 3.6) |
-| OGC services | GeoServer, optional (WMS, WFS) |
+| OGC services | OGC API - Features (Part 1: Core) · GeoServer, optional (WMS, WFS) |
 | Production | UNICAMP virtual machine · Apache 2 reverse proxy · PM2 |
 | Tests | Pytest · Jest · Playwright (e2e and accessibility) · OGC compliance workflow |
 

@@ -28,6 +28,7 @@ import ChecksColophon from './plates/ChecksColophon'
 import OverTimePlate from './plates/OverTimePlate'
 import ReachPlate from './plates/ReachPlate'
 import SourcesPlate from './plates/SourcesPlate'
+import { shownValue } from '../lib/classes'
 import { ufKey } from '../lib/keys'
 
 const MonitorMap = dynamic(() => import('./MonitorMap'), {
@@ -109,8 +110,8 @@ export default function MonitorClient() {
       const name = areaName(unit, code) + (unit?.uf && state.level !== 'uf' ? ` (${unit.uf})` : '')
       const map = values.data
       if (!map || map.unavailable) return name
-      const v = map.values[code]
-      if (v === null || v === undefined) return `${name}: ${map.unit === '1' ? t('legend.blank') : t('legend.novalue')}`
+      const v = shownValue(map.values[code], map.unit)
+      if (v === null) return `${name}: ${map.unit === '1' ? t('legend.blank') : t('legend.novalue')}`
       return `${name}: ${f.value(v, map.unit)}${map.unit === '1' ? '' : ` ${map.unit}`}`
     },
     [unitsByCode, areaName, state.level, values.data, t, f]
@@ -162,7 +163,7 @@ export default function MonitorClient() {
     <>
       <section
         aria-label={t('stage_label')}
-        className='relative h-[calc(100dvh-64px)] min-h-[600px] bg-paper max-lg:flex max-lg:h-auto max-lg:min-h-0 max-lg:flex-col max-lg:bg-paper'
+        className='relative h-[calc(100dvh-var(--header-height))] min-h-[600px] bg-paper max-lg:flex max-lg:h-auto max-lg:min-h-0 max-lg:flex-col max-lg:bg-paper'
       >
         <div className='absolute inset-0 max-lg:relative max-lg:order-2 max-lg:h-[68svh] max-lg:min-h-[360px]'>
           {geometry.data ? (
@@ -201,7 +202,7 @@ export default function MonitorClient() {
               onPickArea={code => update({ level: 'municipality', area: code })}
             />
           ) : (
-            <div className='border border-t-[3px] border-ink bg-paper p-4'>
+            <div className='rounded-xl border border-line bg-paper p-4'>
               <StateNote error={crops.error} loading={!crops.error} onRetry={() => crops.refetch()} />
             </div>
           )}

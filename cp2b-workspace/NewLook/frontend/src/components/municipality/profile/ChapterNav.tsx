@@ -6,7 +6,7 @@
 export default function ChapterNav({ label, items }: { label: string; items: { id: string; label: string }[] }) {
   if (items.length < 2) return null
   return (
-    <nav aria-label={label} className="sticky top-16 z-20 border-b border-line bg-paper/95 backdrop-blur">
+    <nav aria-label={label} className="sticky top-header z-20 border-b border-line bg-paper/95 backdrop-blur">
       <div className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4 sm:px-6 lg:px-8">
         {items.map((item) => (
           <a

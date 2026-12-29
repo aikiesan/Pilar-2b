@@ -138,7 +138,7 @@ export default function CodigestionDetailPanel({
     // screen reader can find it; the map stays usable while it is open.
     <section
       aria-labelledby={titleId}
-      className="surface-light absolute top-20 right-4 z-[500] w-80 max-h-[calc(100vh-120px)] flex flex-col bg-paper-raised/97 backdrop-blur-sm shadow-xl rounded-xl overflow-hidden border border-violet-200"
+      className="surface-light absolute top-20 right-4 z-[500] w-80 max-h-[calc(100vh-120px)] flex flex-col bg-paper-raised/97 shadow-xl rounded-xl overflow-hidden border border-violet-200"
     >
       {/* Header */}
       <div className="bg-gradient-to-r from-violet-700 to-purple-800 px-4 py-3 flex items-center justify-between flex-shrink-0">
@@ -160,7 +160,7 @@ export default function CodigestionDetailPanel({
       <div className="overflow-y-auto flex-1 p-3 space-y-4">
         {/* Top pair summary */}
         <div>
-          <div className="text-[10px] font-bold text-ink-muted uppercase tracking-wide mb-2">
+          <div className="text-[10px] font-bold text-ink-muted mb-2">
             {t('best_opportunity')}
           </div>
           <div className="bg-violet-50 border border-violet-200 rounded-lg p-3 space-y-2">
@@ -190,7 +190,7 @@ export default function CodigestionDetailPanel({
 
         {/* Municipalities */}
         <div>
-          <div className="text-[10px] font-bold text-ink-muted uppercase tracking-wide mb-2">
+          <div className="text-[10px] font-bold text-ink-muted mb-2">
             {t('municipalities', { count: cluster.municipality_count })}
           </div>
           <div className="space-y-1 max-h-36 overflow-y-auto">
@@ -211,7 +211,7 @@ export default function CodigestionDetailPanel({
             <button
               onClick={() => setShowAllPairs(o => !o)}
               aria-expanded={showAllPairs}
-              className="flex items-center justify-between w-full text-[10px] font-bold text-ink-muted uppercase tracking-wide mb-2 hover:text-ink transition-colors"
+              className="flex items-center justify-between w-full text-[10px] font-bold text-ink-muted mb-2 hover:text-ink transition-colors"
             >
               <span>{t('all_pairs', { count: cluster.all_qualifying_pairs.length })}</span>
               {showAllPairs ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}

@@ -1,7 +1,7 @@
 import React from 'react'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import ptBR from '../../../messages/pt-BR.json'
-import MapTour, { MapTourButton } from './MapTour'
+import MapTour, { MapTourButton, fittingAnchor } from './MapTour'
 import { saveConsent } from '@/lib/consent'
 
 jest.mock('next-intl', () => jest.requireActual('@/test/mocks/next-intl-real'))
@@ -111,5 +111,53 @@ describe('MapTour', () => {
       jest.advanceTimersByTime(500)
     })
     expect(tour()).toBeInTheDocument()
+  })
+
+  it('counts the steps in the closed tabs, and opens the tab each step talks about', async () => {
+    window.localStorage.setItem('pilar2b-map-tour-done', '1')
+    // jsdom lays nothing out: here an element shows when nothing above it is hidden.
+    const rects = jest
+      .spyOn(HTMLElement.prototype, 'getClientRects')
+      .mockImplementation(function (this: HTMLElement) {
+        return (this.closest('[hidden]') ? [] : [{}]) as unknown as DOMRectList
+      })
+    const onShowTab = jest.fn()
+    function Host() {
+      const [tab, setTab] = React.useState('layers')
+      return (
+        <>
+          <MapTourButton />
+          <aside data-map-dock="">
+            <div hidden={tab !== 'potential'}><div data-tour="map-metric" /></div>
+            <div hidden={tab !== 'analyses'}><div data-tour="map-tools" /></div>
+          </aside>
+          <MapTour onShowTab={(next) => { onShowTab(next); setTab(next) }} />
+        </>
+      )
+    }
+    render(<Host />)
+    await click(TOUR.open)
+    // welcome, metric, tools, click and the guide's own button.
+    expect(screen.getByText('1 de 5')).toBeInTheDocument()
+    await click(TOUR.next)
+    await act(async () => {
+      jest.advanceTimersByTime(500)
+    })
+    expect(onShowTab).toHaveBeenLastCalledWith('potential')
+    rects.mockRestore()
+  })
+
+  it('points at the tab\'s visible part when a control is taller than it', () => {
+    render(<div role="tabpanel"><div data-testid="control" /></div>)
+    const pane = screen.getByRole('tabpanel')
+    const control = screen.getByTestId('control')
+    const height = (el: HTMLElement, value: number) => {
+      el.getBoundingClientRect = () => ({ height: value }) as DOMRect
+    }
+    height(pane, 300)
+    height(control, 500)
+    expect(fittingAnchor(control)).toBe(pane)
+    height(control, 200)
+    expect(fittingAnchor(control)).toBe(control)
   })
 })

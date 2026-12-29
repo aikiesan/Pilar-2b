@@ -21,7 +21,7 @@ const result: GatherResult = {
   members: [member('3543402', 'Ribeirão Preto', 60_000_000), member('3113404', 'Capetinga', 40_000_000), member('3500002', 'Sem dado', null)],
   total: 100_000_000,
   bySource: { agricultural: 75_000_000, livestock: 5_000_000, urban: 20_000_000, unsplit: 0 },
-  top: [{ code: '3543402', name: 'Ribeirão Preto', share: 0.6 }, { code: '3113404', name: 'Capetinga', share: 0.4 }],
+  top: [{ code: '3543402', name: 'Ribeirão Preto', amount: 1, share: 0.6 }, { code: '3113404', name: 'Capetinga', amount: 1, share: 0.4 }],
   withoutData: 1,
   crossesBorder: true,
 }
@@ -37,16 +37,39 @@ function renderWindow(props: Partial<GatherWindowProps>) {
 describe('GatherWindow', () => {
   it('signed out: asks to sign in, back to this point, and offers no radius', () => {
     renderWindow({ access: 'sign_in', point })
-    expect(screen.getByText('Entre para usar o Reunir')).toBeInTheDocument()
+    expect(screen.getByText('Entre para usar Reunir biomassa')).toBeInTheDocument()
     const link = screen.getByRole('link', { name: 'Entrar' })
     expect(decodeURIComponent(link.getAttribute('href')!)).toContain('tool=gather&lat=-21.1800&lng=-47.8100&radius=50')
     expect(screen.queryByRole('group', { name: 'Raio' })).not.toBeInTheDocument()
   })
 
+  it('while the account is not known yet: only says it is loading, whatever the link brings', () => {
+    renderWindow({
+      access: 'loading', point, result,
+      choices: { amounts: result.bySource, sources: ['agricultural'], onSources: jest.fn(), take: 50, onTake: jest.fn() },
+    })
+    expect(screen.getByRole('status')).toHaveTextContent('carregando')
+    expect(screen.queryByRole('group')).not.toBeInTheDocument()
+    expect(screen.queryByText(/num raio de/)).not.toBeInTheDocument()
+    expect(screen.getAllByRole('button')).toHaveLength(1) // close
+  })
+
+  it('signed out on a link by municipality: sign-in comes back to that municipality', () => {
+    window.history.replaceState(null, '', '/map?scope=sp&tool=gather&hub=3543402&radius=50')
+    try {
+      renderWindow({ access: 'sign_in', point })
+      const href = decodeURIComponent(screen.getByRole('link', { name: 'Entrar' }).getAttribute('href')!)
+      expect(href).toContain('hub=3543402')
+      expect(href).not.toContain('lat=')
+    } finally {
+      window.history.replaceState(null, '', '/')
+    }
+  })
+
   it('idle: says to click the map, at the chosen radius', () => {
     renderWindow({ radius: 25 })
     expect(screen.getByText(/num raio de 25 km/)).toBeInTheDocument()
-    expect(screen.getByRole('heading', { name: 'Reunir' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Reunir biomassa' })).toBeInTheDocument()
   })
 
   it('changes the radius from the buttons, and not to the one already on', () => {
@@ -64,7 +87,7 @@ describe('GatherWindow', () => {
     // Reduced motion: the counter is whole at once.
     expect(screen.getAllByText('100 milhões de m³/ano')).toHaveLength(2)
     // 100 million m³ × 9.97 kWh × 0.38 / 8760 h ≈ 43 MW.
-    expect(screen.getByText(/Cerca de 43 MW/)).toBeInTheDocument()
+    expect(screen.getByText(/Cerca de 43,2 MW/)).toBeInTheDocument()
     expect(screen.getByRole('img', { name: /Agrícola 75%/ })).toBeInTheDocument()
     expect(screen.getByText('Os que mais contribuem')).toBeInTheDocument()
     expect(screen.getByText('60%')).toBeInTheDocument()
@@ -79,7 +102,7 @@ describe('GatherWindow', () => {
 
   it('closes', () => {
     const { onClose } = renderWindow({})
-    fireEvent.click(screen.getByRole('button', { name: 'Fechar Reunir' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar Reunir biomassa' }))
     expect(onClose).toHaveBeenCalled()
   })
 })

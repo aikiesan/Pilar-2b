@@ -47,11 +47,11 @@ export default function MapBiomasLegend({ visible = true }: MapBiomasLegendProps
   if (!visible) return null;
 
   return (
-    <div className="bg-white dark:bg-slate-800 border border-ink shadow-lg overflow-hidden max-w-[240px]">
+    <div className="surface-light bg-paper map-card rounded-xl border border-line overflow-hidden max-w-[240px]">
       {/* Header */}
       <button
         onClick={() => setIsExpanded(!isExpanded)}
-        className="w-full px-3 py-2 flex items-center justify-between bg-gradient-to-r from-terra-600 to-terra-700 text-white hover:from-terra-700 hover:to-terra-800 transition-colors"
+        className="w-full px-3 py-2 flex items-center justify-between border-b border-line bg-paper text-ink hover:bg-paper-sunken transition-colors"
         aria-expanded={isExpanded}
         aria-controls="mapbiomas-legend-content"
       >

@@ -234,7 +234,7 @@ export default function LoginPage() {
               <div className="text-sm">
                 <Link
                   href="/forgot-password"
-                  className="font-medium text-terra-800 dark:text-terra-400 hover:text-ochre-600 dark:hover:text-terra-300 underline focus:outline-none focus:ring-2 focus:ring-terra-800 dark:focus:ring-terra-500 rounded"
+                  className="font-medium text-terra-800 dark:text-terra-300 hover:text-ochre-600 dark:hover:text-terra-200 underline focus:outline-none focus:ring-2 focus:ring-terra-800 dark:focus:ring-terra-500 rounded"
                 >
                   {t('login.forgot_password')}
                 </Link>

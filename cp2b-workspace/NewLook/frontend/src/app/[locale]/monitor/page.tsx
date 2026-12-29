@@ -9,7 +9,7 @@ import MonitorClient from '@/features/monitor/components/MonitorClient'
 
 export default function MonitorPage() {
   return (
-    <Suspense fallback={<div className='h-[calc(100dvh-64px)] bg-paper-sunken' />}>
+    <Suspense fallback={<div className='h-[calc(100dvh-var(--header-height))] bg-paper-sunken' />}>
       <MonitorClient />
     </Suspense>
   )

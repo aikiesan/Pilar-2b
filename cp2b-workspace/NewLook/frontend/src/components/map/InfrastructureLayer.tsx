@@ -13,8 +13,9 @@ import L from 'leaflet';
 import { logger } from '@/lib/logger';
 import { useFormat } from '@/hooks/useFormat';
 import { useInfrastructureLayer } from '@/hooks/useGeospatialData';
-import { PLANT_LAYERS, BIOMETHANE_PLANT, type PlantTypeInfo } from '@/lib/plantLayers';
+import { layerLineStyle, symbolSvg } from '@/data/layerSymbols';
 import { escapeHtml } from '@/lib/html';
+import { placeFeatures, type PlaceOutline } from '@/lib/placeFeatures';
 import { useDataSources } from '@/hooks/useDataSources';
 import { layerSources, type DataSource } from '@/lib/dataSources';
 import { useRendererCleanup } from './useRendererCleanup';
@@ -55,6 +56,8 @@ interface InfrastructureLayerProps {
   /** Server-side bbox filter, for layers whose uf is NULL by design (lines and
    *  polygons that cross state borders). 'min_lng,min_lat,max_lng,max_lat'. */
   bbox?: string;
+  /** Draw only what this place holds of the layer; the caller gives each place its own `key`. */
+  within?: PlaceOutline;
   /**
    * Leaflet pane to draw into. Infrastructure must sit ABOVE the municipality
    * choropleth: that choropleth renders on a canvas in the default overlayPane
@@ -68,7 +71,7 @@ interface InfrastructureLayerProps {
 // Layer styling configurations
 const layerStyles: Record<string, any> = {
   railways: {
-    color: '#8B4513',
+    ...layerLineStyle('railways'),
     weight: 2,
     opacity: 0.7
   },
@@ -117,28 +120,25 @@ const layerStyles: Record<string, any> = {
   // ── National layers (migration 023) ──────────────────────────────────────
   // Line layers need a style; the point layers below fall through to markers.
   transmission_line: {
-    color: '#FFD700',
+    ...layerLineStyle('transmission_line'),
     weight: 2,
-    opacity: 0.7,
-    dashArray: '5, 5'
+    opacity: 0.7
   },
   gas_pipeline_transport: {
-    color: '#FF6B35',
+    ...layerLineStyle('gas_pipeline_transport'),
     weight: 3,
     opacity: 0.8
   },
   gas_pipeline_distribution: {
-    color: '#FFA07A',
+    ...layerLineStyle('gas_pipeline_distribution'),
     weight: 2,
-    opacity: 0.8,
-    dashArray: '4, 4'
+    opacity: 0.8
   },
   // Escoamento: mesma família cromática dos outros gasodutos, tom distinto.
   gas_pipeline_outflow: {
-    color: '#FF8C42',
+    ...layerLineStyle('gas_pipeline_outflow'),
     weight: 1.8,
-    opacity: 0.75,
-    dashArray: '2, 3'
+    opacity: 0.75
   },
   // Restrição de sítio — contorno visível, preenchimento discreto. São camadas
   // de contexto: precisam ser lidas como limite, não competir com o coroplético.
@@ -157,7 +157,7 @@ const layerStyles: Record<string, any> = {
     fillOpacity: 0.18
   },
   settlement: {
-    color: '#7C2D12',
+    color: '#B4532A',
     weight: 0.8,
     opacity: 0.6,
     fillColor: '#FB923C',
@@ -166,12 +166,12 @@ const layerStyles: Record<string, any> = {
   // Rodovias: finas e neutras. São referência de leitura para o resto do mapa,
   // nunca o dado em inspeção.
   highway_state: {
-    color: '#64748B',
+    ...layerLineStyle('highway_state'),
     weight: 0.8,
     opacity: 0.55
   },
   highway_federal: {
-    color: '#334155',
+    ...layerLineStyle('highway_federal'),
     weight: 1.2,
     opacity: 0.65
   },
@@ -183,141 +183,25 @@ const layerStyles: Record<string, any> = {
   substation: {}
 };
 
-// Custom icons for point features
-// Slaughterhouses are a national layer (frigorificos, 207 sites): they mark
-// concentrated livestock-residue supply, so they matter for co-location.
-const createSlaughterhouseIcon = () => {
-  return L.divIcon({
-    className: 'custom-slaughterhouse-icon',
-    html: `
-      <div style="
-        background-color: #B22222;
-        border: 2px solid #7F1414;
-        border-radius: 50%;
-        width: 16px;
-        height: 16px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-      ">
-        <span style="color: #fff; font-size: 10px; font-weight: bold;">🥩</span>
-      </div>
-    `,
-    iconSize: [16, 16],
-    iconAnchor: [8, 8]
-  });
-};
+/** A point layer's marker: the symbol its row has in the list (data/layerSymbols). One icon per layer, shared by its points. */
+const icons = new Map<string, L.DivIcon>();
+function symbolIcon(id: string): L.DivIcon {
+  let icon = icons.get(id);
+  if (!icon) {
+    icon = L.divIcon({ className: 'map-symbol', html: symbolSvg(id), iconSize: [18, 18], iconAnchor: [9, 9] });
+    icons.set(id, icon);
+  }
+  return icon;
+}
 
-// Nós da malha de gás: entrega (city gate), compressão e processamento.
-const GAS_NODE_COLORS: Record<string, [string, string]> = {
-  gas_delivery_point: ['#0EA5E9', '#075985'],
-  compression_station: ['#8B5CF6', '#5B21B6'],
-  gas_processing_unit: ['#14B8A6', '#0F766E'],
-};
-
-const createGasNodeIcon = (layerType: string) => {
-  const [fill, stroke] = GAS_NODE_COLORS[layerType] ?? ['#0EA5E9', '#075985'];
-  return L.divIcon({
-    className: 'custom-gas-node-icon',
-    html: `
-      <div style="
-        background-color: ${fill};
-        border: 2px solid ${stroke};
-        width: 12px;
-        height: 12px;
-        transform: rotate(45deg);
-      "></div>
-    `,
-    iconSize: [12, 12],
-    iconAnchor: [6, 6],
-  });
-};
-
-const createSubstationIcon = () => {
-  return L.divIcon({
-    className: 'custom-substation-icon',
-    html: `
-      <div style="
-        background-color: #FFD700;
-        border: 2px solid #FFA500;
-        border-radius: 50%;
-        width: 16px;
-        height: 16px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-      ">
-        <span style="color: #000; font-size: 10px; font-weight: bold;">⚡</span>
-      </div>
-    `,
-    iconSize: [16, 16],
-    iconAnchor: [8, 8]
-  });
-};
-
-/**
- * Marker for one plant type, built from the shared catalogue.
- *
- * These four icons used to be four near-identical literals here, with the
- * legend keeping its own copy of the same colours — so a plant type could be
- * drawn in one colour and explained in another. Both sides read
- * lib/plantLayers now.
- */
-const createPlantIcon = (type: PlantTypeInfo, className: string) => {
-  return L.divIcon({
-    className,
-    html: `
-      <div style="
-        background-color: ${type.color};
-        border: 2px solid ${type.borderColor};
-        border-radius: 50%;
-        width: 18px;
-        height: 18px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-      ">
-        <span style="color: white; font-size: 12px; font-weight: bold;">${type.icon}</span>
-      </div>
-    `,
-    iconSize: [18, 18],
-    iconAnchor: [9, 9]
-  });
-};
-
-const createEthanolPlantIcon = () =>
-  createPlantIcon(PLANT_LAYERS.ethanol_plant, 'custom-ethanol-plant-icon');
-const createBiogasPlantIcon = () =>
-  createPlantIcon(PLANT_LAYERS.biogas_plant, 'custom-biogas-plant-icon');
-const createBiomassUTEIcon = () =>
-  createPlantIcon(PLANT_LAYERS.biomass_thermal_plant, 'custom-biomass-ute-icon');
-const createBiodieselPlantIcon = () =>
-  createPlantIcon(PLANT_LAYERS.biodiesel_plant, 'custom-biodiesel-plant-icon');
-// Biometano is a SUBTIPO of the legacy SP layer, not a layer of its own.
-const createBiomethaneIcon = () =>
-  createPlantIcon(BIOMETHANE_PLANT, 'custom-biomethane-plant-icon');
-
-const createETEIcon = () => {
-  return L.divIcon({
-    className: 'custom-ete-icon',
-    html: `
-      <div style="
-        background-color: #4682B4;
-        border: 2px solid #1E3A8A;
-        border-radius: 50%;
-        width: 16px;
-        height: 16px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-      ">
-        <span style="color: white; font-size: 10px; font-weight: bold;">💧</span>
-      </div>
-    `,
-    iconSize: [16, 16],
-    iconAnchor: [8, 8]
-  });
-};
+/** The old São Paulo plants file holds four types in one layer, told apart by their subtype. */
+function legacyPlantSymbol(props: { SUBTIPO?: string; TIPO_PLANT?: string }): string {
+  const type = `${props.SUBTIPO ?? ''} ${props.TIPO_PLANT ?? ''}`.toLowerCase();
+  if (type.includes('etanol')) return 'ethanol_plant';
+  if (type.includes('biometano')) return 'biomethane';
+  if (/\bute\b|termel[ée]trica/.test(type)) return 'biomass_thermal_plant';
+  return 'biogas_plant';
+}
 
 /**
  * Popup markup is built as an HTML string because Leaflet's `bindPopup` takes
@@ -350,7 +234,7 @@ function popupSources(sources: DataSource[], label: string, unchecked: string): 
   return `<p style="margin: 6px 0 0; font-size: 11px; color: #6b7280;">${escapeHtml(label)} ${items}</p>`;
 }
 
-export default function InfrastructureLayer({ layerType, onStatus, uf, bbox, pane }: InfrastructureLayerProps) {
+export default function InfrastructureLayer({ layerType, onStatus, uf, bbox, within, pane }: InfrastructureLayerProps) {
   const t = useTranslations('Map.infrastructure');
   const tSources = useTranslations('dataSources');
   // Lines and areas draw as SVG in their pane, never on a canvas. With the
@@ -387,7 +271,11 @@ export default function InfrastructureLayer({ layerType, onStatus, uf, bbox, pan
     sources.current = layerSources(catalog, layerType);
   }, [catalog, layerType]);
   // Use React Query hook for automatic caching and background refetching
-  const { data, loading, error, isFetching } = useInfrastructureLayer(layerType, true, uf, bbox);
+  const { data: served, loading, error, isFetching } = useInfrastructureLayer(layerType, true, uf, bbox);
+  const data = useMemo(
+    () => (served && within && Array.isArray(served.features) ? placeFeatures(served, within.ufs, within.outlines) : served),
+    [served, within],
+  );
   const featureCount = Array.isArray(data?.features) ? data.features.length : 0;
 
   useEffect(() => {
@@ -454,61 +342,13 @@ export default function InfrastructureLayer({ layerType, onStatus, uf, bbox, pan
 
   // Point to layer function for point features (substations, biogas plants, ETEs)
   const pointToLayer = (feature: any, latlng: L.LatLng) => {
-    let icon: L.DivIcon;
-
-    if (layerType === 'substations' || layerType === 'substation') {
-      icon = createSubstationIcon();
-    } else if (layerType === 'biogas_plant') {
-      // National layer: one icon per layer, since the layer itself is the type.
-      icon = createBiogasPlantIcon();
-    } else if (layerType === 'ethanol_plant') {
-      icon = createEthanolPlantIcon();
-    } else if (layerType === 'biomass_thermal_plant') {
-      icon = createBiomassUTEIcon();
-    } else if (layerType === 'biodiesel_plant') {
-      icon = createBiodieselPlantIcon();
-    } else if (layerType === 'slaughterhouse') {
-      icon = createSlaughterhouseIcon();
-    } else if (layerType === 'biogas-plants') {
-      // Differentiate biomass plants by type
-      const props = feature.properties;
-      const subtype = props.SUBTIPO?.toLowerCase() || '';
-      const plantType = props.TIPO_PLANT?.toLowerCase() || '';
-
-      // Determine icon based on plant subtype or type
-      if (subtype.includes('etanol') || plantType.includes('etanol')) {
-        icon = createEthanolPlantIcon();
-      } else if (subtype.includes('biometano') || plantType.includes('biometano')) {
-        icon = createBiomethaneIcon();
-      } else if (subtype.includes('ute') || plantType.includes('ute') || subtype.includes('termelétrica') || subtype.includes('termeletrica')) {
-        icon = createBiomassUTEIcon();
-      } else if (subtype.includes('biogás') || subtype.includes('biogas') || plantType.includes('biogás') || plantType.includes('biogas')) {
-        icon = createBiogasPlantIcon();
-      } else {
-        // Default to biogas icon for unknown types
-        icon = createBiogasPlantIcon();
-      }
-    } else if (layerType === 'etes') {
-      icon = createETEIcon();
-    } else if (
-      layerType === 'gas_delivery_point' ||
-      layerType === 'compression_station' ||
-      layerType === 'gas_processing_unit'
-    ) {
-      // A rota do gás em um só registro visual: losango, para não se confundir
-      // com os círculos das usinas. A cor separa os três papéis — entrega,
-      // compressão, processamento — que é a leitura que interessa a quem
-      // pergunta "onde eu injeto o biometano que este município produz?".
-      icon = createGasNodeIcon(layerType);
-    } else {
-      // Default marker
-      icon = L.divIcon({
-        className: 'custom-default-icon',
-        html: '<div style="background-color: #999; width: 12px; height: 12px; border-radius: 50%;"></div>',
-        iconSize: [12, 12],
-        iconAnchor: [6, 6]
-      });
-    }
+    const symbol =
+      layerType === 'biogas-plants'
+        ? legacyPlantSymbol(feature.properties)
+        : layerType === 'substations'
+          ? 'substation'
+          : layerType;
+    const icon = symbolIcon(symbol);
 
     // Same pane as the paths so every infrastructure feature sits above the
     // municipality choropleth (markers default to markerPane, which is already

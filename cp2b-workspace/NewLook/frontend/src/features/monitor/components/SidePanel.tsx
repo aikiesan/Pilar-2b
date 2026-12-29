@@ -11,6 +11,7 @@ import { ChevronsRight } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import type { AreaProps, MapResponse } from '../api/types'
 import { useTimeseries } from '../api/queries'
+import { shownValue } from '../lib/classes'
 import { rankWithin, shortList } from '../lib/rank'
 import type { MonitorState } from '../lib/state'
 import { viewTitle } from './LegendCard'
@@ -55,7 +56,7 @@ export default function SidePanel({
   const t = useTranslations('monitor')
   const f = useMonitorFormat()
   const series = useTimeseries(release, { crop: state.crop, level: state.level, code: area.code, metric: state.qty })
-  const value = map && !map.unavailable ? map.values[area.code] : undefined
+  const value = map && !map.unavailable ? shownValue(map.values[area.code], map.unit) : null
   const name = area.name ?? (t.has(`uf.${ufKey(area.code)}`) ? t(`uf.${ufKey(area.code)}`) : area.code)
   const place =
     state.level === 'uf'
@@ -68,7 +69,7 @@ export default function SidePanel({
   const ranked = useMemo(
     () =>
       map && !map.unavailable && state.level !== 'uf' && area.uf
-        ? rankWithin(map.values, code => unitsByCode.get(code)?.uf, area.uf)
+        ? rankWithin(map.values, code => unitsByCode.get(code)?.uf, area.uf, map.unit)
         : [],
     [map, state.level, area.uf, unitsByCode],
   )
@@ -78,7 +79,7 @@ export default function SidePanel({
   return (
     <aside
       aria-labelledby={embedded?.headingId ?? 'monitor-panel-title'}
-      className={embedded ? 'flex flex-col gap-3 bg-paper p-4' : 'flex flex-none flex-col gap-3 border border-t-[3px] border-ink bg-paper p-4'}
+      className={embedded ? 'flex flex-col gap-3 bg-paper p-4' : 'flex flex-none flex-col gap-3 rounded-xl border border-line bg-paper p-4'}
     >
       <div className='flex items-baseline justify-between gap-2'>
         <h2
@@ -95,12 +96,12 @@ export default function SidePanel({
               onClick={embedded.onMinimize}
               aria-label={embedded.minimizeLabel}
               title={embedded.minimizeLabel}
-              className='flex h-8 w-8 items-center justify-center self-center border border-ink text-ink hover:bg-paper-sunken focus-ring'
+              className='flex h-8 w-8 items-center justify-center self-center rounded-lg border border-line-strong text-ink hover:bg-paper-sunken focus-ring'
             >
               <ChevronsRight size={16} strokeWidth={1.5} aria-hidden='true' />
             </button>
           )}
-          <button type='button' onClick={onClose} className='min-h-6 min-w-6 px-1 text-[0.8125rem] text-terra-600 underline underline-offset-2 focus-ring'>
+          <button type='button' onClick={onClose} className='min-h-6 min-w-6 px-1 text-[0.8125rem] text-terra-600 underline underline-offset-2 dark:text-terra-300 focus-ring'>
             {t('panel.close')}
           </button>
         </span>
@@ -109,8 +110,8 @@ export default function SidePanel({
 
       {map && !map.unavailable && (
         <div>
-          {value === null || value === undefined ? (
-            <p className='border-l-[3px] border-ink bg-paper-sunken px-3 py-2 text-sm'>
+          {value === null ? (
+            <p className='rounded-lg bg-paper-sunken px-3 py-2 text-sm'>
               {map.unit === '1' ? t('panel.no_ratio') : t('panel.no_value')}
             </p>
           ) : (
@@ -155,7 +156,7 @@ export default function SidePanel({
                     onFocus={() => onHover(row.code)}
                     onBlur={() => onHover(null)}
                     aria-current={active || undefined}
-                    className={`grid w-full grid-cols-[24px_minmax(0,1fr)_72px] items-center gap-2 rounded-none px-1 py-0.5 text-left hover:bg-paper-sunken focus-ring ${active ? 'bg-paper-sunken font-bold' : ''} ${hovered === row.code ? 'outline outline-2 outline-ink' : ''}`}
+                    className={`grid w-full grid-cols-[24px_minmax(0,1fr)_72px] items-center gap-2 rounded-md px-1 py-0.5 text-left hover:bg-paper-sunken focus-ring ${active ? 'bg-paper-sunken font-bold' : ''} ${hovered === row.code ? 'outline outline-2 outline-ink' : ''}`}
                   >
                     <span className='text-ink-muted'>{row.rank}</span>
                     <span className='min-w-0'>
@@ -175,7 +176,7 @@ export default function SidePanel({
         </>
       )}
       {!embedded && (
-        <a href='#monitor-plates' className='text-sm text-terra-600 underline underline-offset-2 focus-ring'>
+        <a href='#monitor-plates' className='text-sm text-terra-600 underline underline-offset-2 dark:text-terra-300 focus-ring'>
           {t('panel.full_view')}
         </a>
       )}

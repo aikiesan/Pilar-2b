@@ -1,8 +1,9 @@
-import { FEEDSTOCK_VARIABLES, feedstockGroup, feedstockSource, feedstockUnit, isFeedstock } from './feedstock';
+import { FEEDSTOCK_VARIABLES, PLANTED_FOREST, feedstockGroup, feedstockSource, feedstockUnit, isFeedstock } from './feedstock';
 
 describe('feedstock catalogue', () => {
-  it('is the route\'s whitelist: herd totals, aquaculture and SNIS, no subsets or products', () => {
-    expect(FEEDSTOCK_VARIABLES).toHaveLength(14);
+  it('is the route\'s whitelist (herd totals, aquaculture and SNIS, no subsets or products) and planted forest', () => {
+    expect(FEEDSTOCK_VARIABLES).toHaveLength(15);
+    expect(FEEDSTOCK_VARIABLES.filter((v) => v !== PLANTED_FOREST)).toHaveLength(14);
     expect(isFeedstock('bovino')).toBe(true);
     expect(isFeedstock('suino_matrizes')).toBe(false);
     expect(isFeedstock('leite')).toBe(false);
@@ -18,5 +19,6 @@ describe('feedstock catalogue', () => {
     expect(feedstockUnit('aquicultura_peixes')).toBe('kg');
     expect(feedstockUnit('esgoto_coletado')).toBe('mil_m3');
     expect(feedstockUnit('rdo_rpu_coletado')).toBe('t');
+    expect([feedstockGroup(PLANTED_FOREST), feedstockSource(PLANTED_FOREST), feedstockUnit(PLANTED_FOREST)]).toEqual(['forest', 'mapbiomas', 'ha']);
   });
 });

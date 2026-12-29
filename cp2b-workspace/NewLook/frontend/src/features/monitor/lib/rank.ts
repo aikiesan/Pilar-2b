@@ -1,7 +1,9 @@
 /**
  * The units of one state ordered by their value, for the side panel's ranked
- * list. Sorting only: the values are the API's, unchanged, and units without
- * a value are left out rather than counted as zero.
+ * list. Sorting only: the values are the API's, unchanged. Units without a
+ * value are left out, and so is a 0 of an amount, as in the API's `with_value`:
+ * bbp drops rows that are all zero, so which zeros are served depends on the
+ * other source. A 0 of the ratio (unit "1") is a value and stays.
  */
 export interface Ranked {
   code: string
@@ -12,10 +14,11 @@ export interface Ranked {
 export function rankWithin(
   values: Record<string, number | null>,
   ufOf: (code: string) => string | undefined,
-  uf: string
+  uf: string,
+  unit?: string
 ): Ranked[] {
   return Object.entries(values)
-    .filter((entry): entry is [string, number] => entry[1] !== null && ufOf(entry[0]) === uf)
+    .filter((entry): entry is [string, number] => entry[1] !== null && (entry[1] !== 0 || unit === '1') && ufOf(entry[0]) === uf)
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .map(([code, value], i) => ({ code, value, rank: i + 1 }))
 }

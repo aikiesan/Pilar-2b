@@ -9,6 +9,9 @@ into CI (`.github/workflows/ogc-compliance.yml`, runs on every PR to `main`).
 | **Acceptance** | `test_acceptance.py` | The layers actually *behave*: WMS GetMap returns a real **non-blank PNG**, WFS GetFeature returns features with the expected attributes (`municipality_name`, `total_biogas_m3_year`), correct CRS/bbox, and bad requests fail cleanly. | fast | blocking |
 | **CITE conformance** | `cite/run_cite.py` | Official **OGC compliance** (WMS 1.3.0, WFS 2.0) via TEAM Engine's Executable Test Suites → EARL reports. Gates on a **regression baseline**, not on zero failures. | heavy | non-blocking (one more cycle, then promote) |
 
+The platform's own OGC API - Features service (`/api/v1/ogc`) has its own job and runner,
+`cite/run_features.py`, which allows no failure: see `docs/OGC_API_FEATURES.md`.
+
 All tests are **real (no mocks)** — they hit a live GeoServer. Like the backend
 integration tests' `TEST_DATABASE_URL` gate, the pytest suites **skip** cleanly
 when no GeoServer is reachable, so they're safe to collect anywhere.

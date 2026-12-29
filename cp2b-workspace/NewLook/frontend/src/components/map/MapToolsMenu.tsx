@@ -8,7 +8,8 @@
  * is open the button is pressed (ink) and carries the tool's name, so the
  * visitor sees which tool will answer the next click on the map.
  *
- * Shown on phones too, as an icon. Who may USE a tool is not decided here: a
+ * Phones only: from md up the docked panel's Análises tab lists the same tools
+ * (AnalysesPanel). Who may USE a tool is not decided here: a
  * tool opens for everyone, and its window says what is needed.
  *
  * In the Brazil scope the tools have no data to work on (they read the CP2B
@@ -21,6 +22,7 @@ import { useTranslations } from 'next-intl';
 import { Check, ChevronDown, CircleDashed, Columns2, Grid3x3, MousePointerClick, Target, Truck, Waypoints } from 'lucide-react';
 import type { MapToolId } from '@/lib/mapTools';
 
+/** The mark of each tool in the menu. */
 const TOOL_ICONS: Record<MapToolId, ComponentType<{ className?: string; 'aria-hidden'?: boolean }>> = {
   land: CircleDashed,
   compare: Columns2,
@@ -92,11 +94,11 @@ export default function MapToolsMenu({ tools, active, onSelect, scopeLock }: Map
           type="button"
           onClick={scopeLock.onJump}
           title={scopeLock.action}
-          className={`flex min-h-11 min-w-11 items-center justify-center gap-1.5 border border-dashed border-ink bg-paper px-3 text-sm font-semibold transition-colors duration-100 hover:bg-paper-sunken active:bg-line/60 ${focusRing}`}
+          className={`flex min-h-11 min-w-11 items-center justify-center gap-1.5 map-btn border border-line bg-paper px-3 text-sm font-semibold transition-colors duration-100 hover:bg-paper-sunken active:bg-line/60 ${focusRing}`}
         >
           <MousePointerClick className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden />
           <span className="hidden truncate text-ink-muted sm:inline">{t('menu')}</span>
-          <span className="bg-paper-sunken px-1.5 py-0.5 text-[10px] font-bold text-ink">{scopeLock.label}</span>
+          <span className="rounded bg-paper-sunken px-1.5 py-0.5 text-xs text-ink-muted md:hidden min-[1400px]:inline">{scopeLock.label}</span>
           <span className="sr-only">{scopeLock.action}</span>
         </button>
       </div>
@@ -117,8 +119,8 @@ export default function MapToolsMenu({ tools, active, onSelect, scopeLock }: Map
         aria-label={active ? `${t('menu')}: ${name(active)}` : t('menu')}
         className={`flex min-h-11 min-w-11 max-w-[16rem] items-center justify-center gap-1.5 border px-3 text-sm font-semibold transition-colors duration-100 ${focusRing} ${
           pressed
-            ? 'border-ink bg-ink hover:bg-ink/90 active:bg-ink/80'
-            : 'border-ink bg-paper hover:bg-paper-sunken active:bg-line/60'
+            ? 'map-btn border-ink bg-ink hover:bg-ink/90 active:bg-ink/80'
+            : 'map-btn border-line bg-paper hover:bg-paper-sunken active:bg-line/60'
         }`}
       >
         <ActiveIcon className={`h-4 w-4 shrink-0 ${pressed ? 'text-paper' : 'text-terra-800'}`} aria-hidden />
@@ -138,7 +140,7 @@ export default function MapToolsMenu({ tools, active, onSelect, scopeLock }: Map
           ref={listRef}
           role="group"
           aria-label={t('menu_aria')}
-          className="map-pop absolute left-0 top-full z-20 mt-1 w-72 max-w-[calc(100vw-1.5rem)] border border-ink bg-paper py-1"
+          className="map-pop absolute left-0 top-full z-20 mt-1 w-72 max-w-[calc(100vw-1.5rem)] border border-line bg-paper py-1"
         >
           {tools.map((id) => {
             const isActive = active === id;

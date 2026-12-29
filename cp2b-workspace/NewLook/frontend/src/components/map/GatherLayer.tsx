@@ -50,6 +50,8 @@ interface GatherLayerProps {
   point: LatLng | null;
   radiusKm: number;
   result: GatherResult | null;
+  /** The map keeps its own colours (Projeto): members get an outline, not their source's fill. */
+  outlined?: boolean;
   /** Outlines of the members, by IBGE code. */
   features: readonly MunicipalityFeature[];
   onPick: (point: LatLng) => void;
@@ -74,7 +76,7 @@ function ensurePane(map: L.Map, name: string, z: number): HTMLElement {
   return pane;
 }
 
-export default function GatherLayer({ active, point, radiusKm, result, features, onPick, openedFromLink = false }: GatherLayerProps) {
+export default function GatherLayer({ active, point, radiusKm, result, outlined = false, features, onPick, openedFromLink = false }: GatherLayerProps) {
   const map = useMap();
 
   // A link frames the circle; a click keeps the view.
@@ -144,11 +146,11 @@ export default function GatherLayer({ active, point, radiusKm, result, features,
           renderer,
           interactive: false,
           style: {
-            color: SOURCE_COLORS[m.dominant as GatherSource],
-            weight: 1,
+            color: outlined ? INK : SOURCE_COLORS[m.dominant as GatherSource],
+            weight: outlined ? 1.2 : 1,
             opacity: reduced ? 0.8 : 0,
             fillColor: SOURCE_COLORS[m.dominant as GatherSource],
-            fillOpacity: reduced ? 0.28 : 0,
+            fillOpacity: reduced && !outlined ? 0.28 : 0,
           },
         } as L.GeoJSONOptions).addTo(map);
         layers.push(layer);
@@ -238,7 +240,7 @@ export default function GatherLayer({ active, point, radiusKm, result, features,
       for (const f of fills) {
         if (!f.shown && t >= f.at) {
           f.shown = true;
-          f.layer.setStyle({ opacity: 0.8, fillOpacity: 0.28 });
+          f.layer.setStyle({ opacity: 0.8, fillOpacity: outlined ? 0 : 0.28 });
         }
       }
       // Particles, in container pixels, the canvas held at the container's corner.
@@ -292,7 +294,7 @@ export default function GatherLayer({ active, point, radiusKm, result, features,
       canvas.remove();
       cleanup();
     };
-  }, [map, renderer, point, radiusKm, result, byCode]);
+  }, [map, renderer, point, radiusKm, result, outlined, byCode]);
 
   return null;
 }

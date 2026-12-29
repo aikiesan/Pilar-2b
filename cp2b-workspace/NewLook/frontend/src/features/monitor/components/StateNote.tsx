@@ -62,14 +62,14 @@ export default function StateNote({
   }
   const kind = errorKind(error)
   return (
-    <div role='status' className='border-l-[3px] border-ink bg-paper-sunken px-3 py-2 text-sm text-ink'>
+    <div role='status' className='rounded-lg bg-paper-sunken px-3 py-2 text-sm text-ink'>
       <strong className='flex items-center gap-2'>
         <Pictogram kind={PICTOGRAM[kind]} />
         {t(`${kind}_title`)}
       </strong>
       <span className='text-ink-muted'>{t(`${kind}_body`)}</span>
       {kind === 'error' && onRetry && (
-        <button type='button' onClick={onRetry} className='ml-2 min-h-6 text-terra-600 underline underline-offset-2 focus-ring'>
+        <button type='button' onClick={onRetry} className='ml-2 min-h-6 text-terra-600 underline underline-offset-2 dark:text-terra-300 focus-ring'>
           {t('retry')}
         </button>
       )}

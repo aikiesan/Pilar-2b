@@ -28,13 +28,16 @@ const RATIO = ratioMap as unknown as MapResponse
 const legend = { error: null, hidden: new Set<ClassKey>(), onToggleClass: jest.fn(), onShowAll: jest.fn() }
 
 describe('BbpLegend', () => {
-  it('titles the view and lists the five classes from the API breaks, zero, no value and the count', async () => {
+  it('titles the view and lists the five classes from the API breaks, highest first, one row for zero or no value, and the count', async () => {
     const { container } = render(<BbpLegend state={STATE} map={PAM} {...legend} />)
     expect(screen.getByRole('heading', { name: 'Soja, área, 2024' })).toBeInTheDocument()
-    expect(screen.getAllByRole('checkbox')).toHaveLength(5)
+    const classes = screen.getAllByRole('checkbox')
+    expect(classes).toHaveLength(5)
+    expect(classes[0]).toHaveAccessibleName(/ou mais/)
+    expect(classes[4]).toHaveAccessibleName(/abaixo de 107/)
     expect(screen.getByRole('checkbox', { name: /abaixo de 107/ })).toBeChecked()
     expect(screen.getByRole('checkbox', { name: /ou mais/ })).toBeChecked()
-    expect(screen.getByText('0')).toBeInTheDocument()
+    expect(screen.queryByText('0')).not.toBeInTheDocument()
     expect(screen.getByText('zero ou não informado')).toBeInTheDocument()
     // counts.with_value counts the positive values (PR #72), and the line says so.
     expect(screen.getByText('1.676 de 5.571 municípios com valor acima de zero')).toBeInTheDocument()
@@ -58,7 +61,8 @@ describe('BbpLegend', () => {
     render(<BbpLegend state={{ ...STATE, source: 'ratio' }} map={RATIO} {...legend} />)
     expect(screen.getByRole('heading', { name: /área observada ÷ declarada, 2024/ })).toBeInTheDocument()
     expect(screen.queryByText('0')).not.toBeInTheDocument()
-    expect(screen.getByText('sem razão (uma fonte falta ou é zero)')).toBeInTheDocument()
+    expect(screen.getAllByRole('checkbox')[0]).toHaveAccessibleName(/abaixo de/)
+    expect(screen.getByText('sem razão (fonte ausente, zero ou não comparável)')).toBeInTheDocument()
     expect(screen.getByText(/municípios com razão$/)).toBeInTheDocument()
   })
 
@@ -99,6 +103,35 @@ describe('SeriesChart SIDRA flags', () => {
   it('names the years bbp flags, and says nothing for ok or no flag', () => {
     render(<SeriesChart data={flagged} preliminaryYears={[2025]} showPreliminary={false} compact />)
     expect(screen.getByText('SIDRA: não disponível em 2020; sigilo em 2019')).toBeInTheDocument()
+  })
+
+  it('names the years IBGE has no record of in their own note, apart from the SIDRA symbols', () => {
+    const noRecord: TimeseriesResponse = {
+      ...flagged,
+      series: flagged.series.map(s =>
+        s.source !== 'pam'
+          ? s
+          : {
+              ...s,
+              points: s.points.map(p =>
+                p.year === 2019 || p.year === 2020 ? { ...p, value: null, flag: 'no_record' as const }
+                  : p.year === 2021 ? { ...p, value: null, flag: 'suppressed' as const }
+                    : p
+              ),
+            }
+      ),
+    }
+    render(<SeriesChart data={noRecord} preliminaryYears={[2025]} showPreliminary={false} compact />)
+    expect(screen.getByText('O IBGE não tem registro para 2019, 2020')).toBeInTheDocument()
+    expect(screen.getByText('SIDRA: sigilo em 2021')).toBeInTheDocument()
+  })
+
+  it('gives the reason even when there is no line to draw', () => {
+    const point = (year: number) => ({ year, value: null, min: null, max: null, preliminary: false, flag: 'no_record' as const })
+    const empty: TimeseriesResponse = { ...base, ratio: undefined, series: base.series.map(s => ({ ...s, points: s.source === 'pam' ? [2008, 2009].map(point) : [] })) }
+    render(<SeriesChart data={empty} preliminaryYears={[]} showPreliminary={false} compact />)
+    expect(screen.getByText('O IBGE não tem registro para 2008, 2009')).toBeInTheDocument()
+    expect(screen.queryByText(/SIDRA:/)).not.toBeInTheDocument()
   })
 
   it('has no flag line when no point carries a flag', () => {

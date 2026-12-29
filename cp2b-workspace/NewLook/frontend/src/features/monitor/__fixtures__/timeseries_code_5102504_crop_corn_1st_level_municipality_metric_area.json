@@ -1,6 +1,7 @@
 {
   "release_id": 4,
   "release_label": "SYNTHETIC B, Brazil (test data, not real)",
+  "release_version": "0.1.0",
   "crop": "corn_1st",
   "level": "municipality",
   "code": "5102504",

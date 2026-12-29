@@ -18,7 +18,7 @@ const UF_CODES: Record<string, string> = { sp: SP_UF_CODE, mg: MG_UF_CODE }
 const UF_ABBREVIATIONS: Record<string, string> = { [SP_UF_CODE]: 'SP', [MG_UF_CODE]: 'MG' }
 
 /** Lower case, no accents, words split on anything that is not a letter or digit. */
-const words = (text: string): string[] =>
+export const searchWords = (text: string): string[] =>
   text
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
@@ -33,7 +33,7 @@ export type MunicipalityQuery =
 
 /** What the visitor typed, read as a code or a name; null when there is nothing to look for. */
 export function parseMunicipalityQuery(raw: string): MunicipalityQuery | null {
-  const parts = words(raw)
+  const parts = searchWords(raw)
   if (parts.length === 0) return null
   const joined = parts.join('')
   if (/^\d+$/.test(joined)) return { kind: 'code', code: joined }
@@ -53,7 +53,7 @@ export function municipalityRank(
   const ibge = String(code)
   if (query.kind === 'code') return ibge.startsWith(query.code) ? 0 : null
   if (query.uf && !ibge.startsWith(query.uf)) return null
-  const parts = words(name)
+  const parts = searchWords(name)
   const compact = parts.join('')
   if (compact === query.name) return 0
   if (compact.startsWith(query.name)) return 1
@@ -74,7 +74,7 @@ export function searchMunicipalities<T>(
     .flatMap((item) => {
       const { name, code } = read(item)
       const rank = municipalityRank(query, name, code)
-      return rank === null ? [] : [{ item, rank, name, code: String(code), size: words(name).join('').length }]
+      return rank === null ? [] : [{ item, rank, name, code: String(code), size: searchWords(name).join('').length }]
     })
     // Among equally good matches the shortest name is the closest one: "campi"
     // wants Campinas before Campina do Monte Alegre, which A to Z gets wrong.

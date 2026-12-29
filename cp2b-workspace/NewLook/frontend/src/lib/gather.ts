@@ -67,8 +67,8 @@ export interface GatherResult {
   /** m³/yr over every member with biomethane. */
   total: number;
   bySource: Record<GatherSource, number>;
-  /** The five that give the most, with their share of the total. */
-  top: { code: string; name: string; share: number }[];
+  /** The five that give the most: m³/yr, and their share of the total. */
+  top: { code: string; name: string; amount: number; share: number }[];
   /** Members with no biomethane in this scenario. */
   withoutData: number;
   /** The circle takes municipalities of both states. */
@@ -79,6 +79,57 @@ const emptySources = (): Record<GatherSource, number> =>
   Object.fromEntries(GATHER_SOURCES.map((s) => [s, 0])) as Record<GatherSource, number>;
 
 const inStates = (code: string) => code.startsWith('35') || code.startsWith('31');
+
+const dominantOf = (bySource: Record<GatherSource, number>): GatherSource =>
+  GATHER_SOURCES.reduce((best, s) => (bySource[s] > bySource[best] ? s : best), GATHER_SOURCES[0]);
+
+/** The sums over a catchment's members. */
+function totalsOf(members: GatherMember[]): GatherResult {
+  const bySource = emptySources();
+  let total = 0;
+  for (const m of members) {
+    if (!m.biomethane) continue;
+    total += m.biomethane;
+    for (const s of GATHER_SOURCES) bySource[s] += m.bySource[s];
+  }
+  const top = members
+    .filter((m) => (m.biomethane ?? 0) > 0)
+    .sort((a, b) => (b.biomethane ?? 0) - (a.biomethane ?? 0))
+    .slice(0, 5)
+    .map((m) => ({ code: m.code, name: m.name, amount: m.biomethane ?? 0, share: total > 0 ? (m.biomethane ?? 0) / total : 0 }));
+  const states = new Set(members.map((m) => m.code.slice(0, 2)));
+  return {
+    members,
+    total,
+    bySource,
+    top,
+    withoutData: members.filter((m) => m.biomethane === null).length,
+    crossesBorder: states.size > 1,
+  };
+}
+
+/** How much of what is there the plant receives, in per cent. */
+export const GATHER_TAKES = [25, 50, 100] as const;
+export type GatherTake = (typeof GATHER_TAKES)[number];
+export const isGatherTake = (value: number): value is GatherTake => (GATHER_TAKES as readonly number[]).includes(value);
+export const gatherShareOf = (take: GatherTake): number => take / 100;
+
+/**
+ * The same catchment, for a plant that uses only some origins and receives only
+ * a part of them. An amount with no split by origin counts only while every
+ * origin is in use: which part of it to leave out is not known.
+ */
+export function narrowGather(result: GatherResult, sources: readonly SplitSector[], share: number): GatherResult {
+  const whole = SPLIT_SECTORS.every((s) => sources.includes(s));
+  if (whole && share === 1) return result;
+  return totalsOf(result.members.map((m) => {
+    if (m.biomethane === null) return m;
+    const bySource = emptySources();
+    for (const s of GATHER_SOURCES) if (s === 'unsplit' ? whole : sources.includes(s)) bySource[s] = m.bySource[s] * share;
+    const biomethane = GATHER_SOURCES.reduce((sum, s) => sum + bySource[s], 0);
+    return { ...m, bySource, biomethane, dominant: biomethane > 0 ? dominantOf(bySource) : null };
+  }));
+}
 
 export function gatherAround(
   features: readonly MunicipalityFeature[],
@@ -111,9 +162,6 @@ export function gatherAround(
         bySource.unsplit = biomethane;
       }
     }
-    const dominant = biomethane
-      ? GATHER_SOURCES.reduce((best, s) => (bySource[s] > bySource[best] ? s : best), GATHER_SOURCES[0])
-      : null;
     members.push({
       code,
       name: feature.properties?.name ?? code,
@@ -122,32 +170,12 @@ export function gatherAround(
       km,
       biomethane,
       bySource,
-      dominant,
+      dominant: biomethane ? dominantOf(bySource) : null,
     });
   }
   members.sort((a, b) => a.km - b.km);
 
-  const bySource = emptySources();
-  let total = 0;
-  for (const m of members) {
-    if (!m.biomethane) continue;
-    total += m.biomethane;
-    for (const s of GATHER_SOURCES) bySource[s] += m.bySource[s];
-  }
-  const top = members
-    .filter((m) => (m.biomethane ?? 0) > 0)
-    .sort((a, b) => (b.biomethane ?? 0) - (a.biomethane ?? 0))
-    .slice(0, 5)
-    .map((m) => ({ code: m.code, name: m.name, share: total > 0 ? (m.biomethane ?? 0) / total : 0 }));
-  const states = new Set(members.map((m) => m.code.slice(0, 2)));
-  return {
-    members,
-    total,
-    bySource,
-    top,
-    withoutData: members.filter((m) => m.biomethane === null).length,
-    crossesBorder: states.size > 1,
-  };
+  return totalsOf(members);
 }
 
 /**

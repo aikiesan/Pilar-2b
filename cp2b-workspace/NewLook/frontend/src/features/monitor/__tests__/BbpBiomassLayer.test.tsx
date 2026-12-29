@@ -65,7 +65,10 @@ jest.mock('leaflet', () => {
       },
       on: () => self,
       bindTooltip: () => self,
-      setStyle: () => self,
+      setStyle: (style: unknown) => {
+        self.style = style
+        return self
+      },
       bringToFront: () => {
         mockFront.push(self.kind)
         return self
@@ -102,6 +105,7 @@ const geometry = (level: 'rgint' | 'uf', codes: string[]): GeometryResponse =>
   ({
     release_id: 4,
     release_label: 'test',
+    release_version: '0.1.0',
     level,
     kind: 'outline',
     crs: 'EPSG:4674',
@@ -170,6 +174,18 @@ describe('BbpBiomassLayer', () => {
     expect(mockOnMap.size).toBeGreaterThan(0)
     unmount()
     expect(([...mockOnMap] as FakeLayer[]).map(l => l.kind)).toEqual([])
+  })
+
+  it('restyles the units when the opacity changes, without drawing them again', () => {
+    const same = geometry('rgint', ['1101', '1102'])
+    const { rerender } = render(<BbpBiomassLayer {...props({ display: 'fill', opacity: 0.55, geometry: same })} />)
+    const units = layersOnMap().find(l => l.kind === 'geojson')!
+    const fillOpacity = () =>
+      (units as unknown as { style: (f: unknown) => { fillOpacity: number } }).style({ properties: { code: '1101' } }).fillOpacity
+    expect(fillOpacity()).toBe(0.55)
+    rerender(<BbpBiomassLayer {...props({ display: 'fill', opacity: 0.2, geometry: same })} />)
+    expect(layersOnMap().find(l => l.kind === 'geojson')).toBe(units)
+    expect(fillOpacity()).toBe(0.2)
   })
 
   it('redraws the dots for the new level when the geometry changes', () => {

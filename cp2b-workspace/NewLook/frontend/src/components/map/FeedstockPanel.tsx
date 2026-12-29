@@ -58,7 +58,7 @@ export default function FeedstockPanel({ variable, data, area, place, unitsByCod
               onClick={embedded.onMinimize}
               aria-label={embedded.minimizeLabel}
               title={embedded.minimizeLabel}
-              className="flex h-8 w-8 items-center justify-center self-center border border-ink text-ink hover:bg-paper-sunken focus-ring"
+              className="flex h-8 w-8 items-center justify-center self-center rounded-lg border border-line-strong text-ink hover:bg-paper-sunken focus-ring"
             >
               <ChevronsRight size={16} strokeWidth={1.5} aria-hidden="true" />
             </button>
@@ -72,7 +72,7 @@ export default function FeedstockPanel({ variable, data, area, place, unitsByCod
 
       <div>
         {value === null || value === undefined ? (
-          <p className="border-l-[3px] border-ink bg-paper-sunken px-3 py-2 text-sm">{t('value_none')}</p>
+          <p className="rounded-lg bg-paper-sunken px-3 py-2 text-sm">{t('value_none')}</p>
         ) : (
           <p>
             <span className="text-[2.0625rem] font-bold leading-none">{format.number(value)}</span> <span>{unit}</span>
@@ -87,9 +87,12 @@ export default function FeedstockPanel({ variable, data, area, place, unitsByCod
       {ranked.length > 0 && area.uf && (
         <>
           <h3 className="text-base font-bold">{t('within', { uf: area.uf })}</h3>
-          <p className="text-[0.8125rem] text-ink-muted">
-            {own ? t('rank', { rank: own.rank, n: ranked.length, uf: area.uf }) : t('rank_none', { n: ranked.length, uf: area.uf })}
-          </p>
+          {/* A 0 has a value and no rank: neither sentence is true of it. */}
+          {(own || value !== 0) && (
+            <p className="text-[0.8125rem] text-ink-muted">
+              {own ? t('rank', { rank: own.rank, n: ranked.length, uf: area.uf }) : t('rank_none', { n: ranked.length, uf: area.uf })}
+            </p>
+          )}
           <ol className="m-0 flex list-none flex-col gap-0.5 p-0 text-[0.8125rem]">
             {shortList(ranked, area.code).map((row) => {
               const active = row.code === area.code;
@@ -99,7 +102,7 @@ export default function FeedstockPanel({ variable, data, area, place, unitsByCod
                     type="button"
                     onClick={() => onSelect(row.code)}
                     aria-current={active || undefined}
-                    className={`grid w-full grid-cols-[24px_minmax(0,1fr)_72px] items-center gap-2 rounded-none px-1 py-0.5 text-left hover:bg-paper-sunken focus-ring ${active ? 'bg-paper-sunken font-bold' : ''}`}
+                    className={`grid w-full grid-cols-[24px_minmax(0,1fr)_72px] items-center gap-2 rounded-md px-1 py-0.5 text-left hover:bg-paper-sunken focus-ring ${active ? 'bg-paper-sunken font-bold' : ''}`}
                   >
                     <span className="text-ink-muted">{row.rank}</span>
                     <span className="min-w-0">

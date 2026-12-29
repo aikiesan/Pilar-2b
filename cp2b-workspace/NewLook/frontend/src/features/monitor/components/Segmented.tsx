@@ -28,7 +28,7 @@ export default function Segmented<T extends string>({
     <div
       role='group'
       aria-label={label}
-      className='flex border border-ink'
+      className='flex overflow-hidden rounded-lg border border-line-strong'
     >
       {options.map(option => {
         const pressed = option.value === value
@@ -43,7 +43,7 @@ export default function Segmented<T extends string>({
               if (!option.disabled && !pressed) onChange(option.value)
             }}
             className={[
-              'inline-flex min-h-10 flex-1 items-center justify-center gap-1 whitespace-nowrap border-r border-ink px-1.5 text-[0.8125rem] transition-colors duration-100 last:border-r-0',
+              'inline-flex min-h-10 flex-1 items-center justify-center gap-1 whitespace-nowrap border-r border-line-strong px-1.5 text-[0.8125rem] transition-colors duration-100 last:border-r-0',
               'focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-terra-600',
               option.disabled
                 ? 'cursor-not-allowed bg-paper text-ink-muted line-through'
